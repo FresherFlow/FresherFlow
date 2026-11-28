@@ -15,6 +15,12 @@ function serializeError(error: unknown): unknown {
 }
 
 export const logger = {
+    debug(message: string, meta?: Record<string, unknown>): void {
+        // Expected protocol handshakes (an unauthenticated /mcp hit, a stale
+        // DCR client) are not incidents: OpenSEO logs these at debug so they
+        // stop looking like outages in the log stream.
+        console.debug(JSON.stringify({ level: 'debug', time: new Date().toISOString(), message, ...meta }));
+    },
     info(message: string, meta?: Record<string, unknown>): void {
         console.log(JSON.stringify({ level: 'info', time: new Date().toISOString(), message, ...meta }));
     },

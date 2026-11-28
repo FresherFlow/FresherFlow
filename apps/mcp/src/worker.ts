@@ -2,7 +2,7 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { createFresherFlowMcpServer } from './server.js';
 import { resolveConnectionIdentity } from './identity.js';
 import { bearerFromHeaders, runWithAccessToken } from './http/token.js';
-import { ApiHttpError, setApiBaseUrl } from './http/client.js';
+import { ApiHttpError, ApiUnavailableError, setApiBaseUrl } from './http/client.js';
 import { logger } from './logger.js';
 import { insufficientScopeChallenge } from './oauthMetadata.js';
 import { supportsMcpApps } from './ui-capabilities.js';
@@ -433,7 +433,14 @@ const handler: ExportedHandler<Env> = {
       // A supplied but invalid credential must never silently downgrade to anonymous.
       return token ? await runWithAccessToken(token, run) : await run();
     } catch (error) {
-      logger.error('MCP request failed', { error });
+      const isAuthHandshake = error instanceof ApiHttpError
+        && (error.status === 401 || error.status === 403);
+      const isOutage = error instanceof ApiUnavailableError
+        || (error instanceof ApiHttpError && error.status >= 500);
+      if (isAuthHandshake) logger.debug('MCP auth handshake', { error });
+      else if (isOutage) logger.error('FresherFlow API unavailable', { error });
+      else logger.error('MCP request failed', { error });
+
       if (error instanceof ApiHttpError && error.status === 401) {
         return unauthorized(
           env,
@@ -458,11 +465,18 @@ const handler: ExportedHandler<Env> = {
           { 'Retry-After': '60' },
         );
       }
+      // An outage is not a client credential problem: say so, and echo the
+      // real JSON-RPC id so the client fails only that call, not the connection.
       return jsonResponse(
         {
           jsonrpc: '2.0',
-          error: { code: -32603, message: 'Internal server error' },
-          id: null,
+          error: {
+            code: -32603,
+            message: isOutage
+              ? 'FresherFlow is temporarily unavailable. Your connection is still valid — retry shortly.'
+              : 'Internal server error',
+          },
+          id: await jsonRpcId(errorRequestBody),
         },
         500,
       );

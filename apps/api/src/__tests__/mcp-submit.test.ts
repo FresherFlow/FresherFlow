@@ -511,6 +511,35 @@ describe('every field rule is enforced, not only documented', () => {
         expect(JSON.stringify(res.body)).toContain('employment');
     });
 
+    it('stores PART_TIME and FREELANCE as exact employment types', async () => {
+        const partTime = await submit('member-token', {
+            title: 'Part-time Data Analyst',
+            companyName: 'Acme',
+            jobUrl: nextJobUrl(),
+            employmentTypes: 'PART_TIME',
+        });
+        expect(partTime.status).toBe(201);
+        expect(prismaMock.opportunity.create).toHaveBeenCalledWith(
+            expect.objectContaining({
+                data: expect.objectContaining({ employmentTypes: ['PART_TIME'] }),
+            }),
+        );
+
+        prismaMock.opportunity.create.mockClear();
+        const freelance = await submit('member-token', {
+            title: 'Freelance Technical Writer',
+            companyName: 'Acme',
+            jobUrl: nextJobUrl(),
+            employmentType: 'Freelance',
+        });
+        expect(freelance.status).toBe(201);
+        expect(prismaMock.opportunity.create).toHaveBeenCalledWith(
+            expect.objectContaining({
+                data: expect.objectContaining({ employmentTypes: ['FREELANCE'] }),
+            }),
+        );
+    });
+
     it('rejects a deadline that has already passed', async () => {
         const res = await submit('member-token', {
             title: 'Software Engineer',

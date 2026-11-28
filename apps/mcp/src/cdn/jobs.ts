@@ -23,10 +23,73 @@ export type JobsSort = 'newest' | 'closing-soon';
 
 export type JobsQuery = {
     q?: string; city?: string; company?: string; type?: string;
+    /** User-facing category, same names as the website hubs. */
+    category?: string;
+    /** Exact EmploymentType value, e.g. PART_TIME, FREELANCE, FULL_TIME. */
+    employmentType?: string;
+    /** Exact RecruitmentMethod value, e.g. WALK_IN, OFF_CAMPUS. */
+    recruitmentMethod?: string;
     degree?: string; skill?: string; workMode?: string;
     postedWithinDays?: number; closesWithinDays?: number;
     sort?: JobsSort; page?: number; limit?: number;
 };
+
+/**
+ * Category predicates mirror apps/web/src/features/jobs/utils/walkinMapUtils.ts
+ * (matchesFeedType). The axes are independent in the DB: a listing can be both
+ * an internship and a walk-in, or part-time and remote. `job` is the remaining
+ * EMPLOYMENT category after the other dimensions are removed — it is not a
+ * stored category value.
+ */
+function categoriesOf(item: FeedOpportunity) {
+    const types = asTextList(item.employmentTypes).map((value) => value.toUpperCase());
+    const method = asText(item.recruitmentMethod).toUpperCase();
+    const workMode = asText(item.workMode).toUpperCase();
+    const title = asText(item.title);
+    const locations = asTextList(item.locations);
+    const kind = asText(item.type).toUpperCase();
+    const sector = asText(item.sector).toUpperCase();
+    const drive = item.driveDetails !== null && item.driveDetails !== undefined;
+    const governmentDetails = item.governmentJobDetails !== null && item.governmentJobDetails !== undefined;
+
+    const isGovernment = sector === 'GOVERNMENT' || governmentDetails;
+    const isWalkIn = method === 'WALK_IN' || drive || kind.includes('WALK');
+    const isOffCampus = ['OFF_CAMPUS', 'ON_CAMPUS', 'POOL_CAMPUS'].includes(method);
+    const isDrive = isWalkIn || isOffCampus;
+    const isInternship = types.includes('INTERNSHIP') || kind.includes('INTERN');
+    const isRemote = workMode === 'REMOTE'
+        || locations.some((value) => /remote|work from home|wfh|pan india/i.test(value))
+        || /remote/i.test(title);
+    const isFullTime = types.includes('FULL_TIME');
+    const isPartTime = types.includes('PART_TIME');
+    const isFreelance = types.includes('FREELANCE');
+    const category = asText(item.category).toUpperCase() || 'EMPLOYMENT';
+    const isJob = category === 'EMPLOYMENT'
+        && !isInternship && !isDrive && !isGovernment && !isRemote;
+
+    return {
+        government: isGovernment, walkIn: isWalkIn, offCampus: isOffCampus,
+        internship: isInternship, remote: isRemote, fullTime: isFullTime,
+        partTime: isPartTime, freelance: isFreelance, job: isJob,
+        types, method,
+    };
+}
+
+/** Map the user-facing category names advertised by get_jobs to a predicate. */
+function matchesCategory(c: ReturnType<typeof categoriesOf>, category: string): boolean {
+    switch (category) {
+        case 'job': return c.job;
+        case 'internship': return c.internship;
+        case 'remote': return c.remote;
+        case 'full-time': return c.fullTime;
+        case 'part-time': return c.partTime;
+        case 'freelance': return c.freelance;
+        case 'off-campus': return c.offCampus;
+        case 'walk-in': return c.walkIn;
+        case 'government': return c.government;
+        default: return false;
+    }
+}
 export type JobsResponse = { jobs: JobSummary[]; total: number; page: number; limit: number; hasMore: boolean; nextPage: number | null };
 
 export type FeedOpportunity = Record<string, unknown>;
@@ -123,6 +186,9 @@ export async function getJobs(query: JobsQuery = {}, baseUrl?: string, siteUrl =
     const degree = query.degree?.toUpperCase();
     const skill = query.skill?.toLowerCase();
     const workMode = query.workMode?.toUpperCase();
+    const category = query.category?.toLowerCase();
+    const employmentType = query.employmentType?.toUpperCase();
+    const recruitmentMethod = query.recruitmentMethod?.toUpperCase();
     const postedAfter = query.postedWithinDays ? now - query.postedWithinDays * 86_400_000 : null;
     const closesBefore = query.closesWithinDays ? now + query.closesWithinDays * 86_400_000 : null;
 
@@ -130,6 +196,7 @@ export async function getJobs(query: JobsQuery = {}, baseUrl?: string, siteUrl =
     // guarantee, so sorting here is what makes the pagination contract true:
     // page 2 must be older than page 1.
     const filtered = all.filter((item) => {
+        const dims = categoriesOf(item);
         const title = asText(item.title); const employer = asText(item.company);
         const locations = asTextList(item.locations);
         const types = asTextList(item.employmentTypes);
@@ -157,6 +224,9 @@ export async function getJobs(query: JobsQuery = {}, baseUrl?: string, siteUrl =
             && (!degree || degrees.length === 0 || degrees.includes(degree))
             && (!skill || skills.some((value) => value.toLowerCase().includes(skill)))
             && (!workMode || asText(item.workMode).toUpperCase() === workMode)
+            && (!category || matchesCategory(dims, category))
+            && (!employmentType || dims.types.includes(employmentType))
+            && (!recruitmentMethod || dims.method === recruitmentMethod)
             && (postedAfter === null || (Number.isFinite(posted) && posted >= postedAfter))
             && (closesBefore === null || (Number.isFinite(closes) && closes > now && closes <= closesBefore));
     }).sort(query.sort === 'closing-soon'

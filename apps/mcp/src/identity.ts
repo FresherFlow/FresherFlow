@@ -1,5 +1,6 @@
 import { whoami } from './api/identity.js';
 import { currentAccessToken } from './http/token.js';
+import { logger } from './logger.js';
 
 /**
  * Who this MCP connection is acting as, and what that account may do.
@@ -72,6 +73,11 @@ function toIdentity(identity: Awaited<ReturnType<typeof whoami>>): ConnectionIde
 // per initialize / tools/list / ping / tool call. RBAC changes still land within
 // the TTL, and a revoked token's cached identity dies with the isolate.
 const IDENTITY_TTL_MS = 60_000;
+// OpenSEO keeps the last good value on an upstream failure (DashboardCacheService
+// stale-on-error). A sleeping API must not take down tools that need no API, so
+// reuse a previously granted identity for a bounded grace window. Never
+// synthesise or elevate capabilities: only what the API already granted.
+const IDENTITY_STALE_GRACE_MS = 5 * 60_000;
 const IDENTITY_CACHE_MAX_KEYS = 2_000;
 const identityCache = new Map<string, { identity: ConnectionIdentity; expiresAt: number }>();
 
@@ -97,13 +103,24 @@ export async function resolveConnectionIdentity(): Promise<ConnectionIdentity> {
 
     const key = await tokenKey(token);
     const cached = identityCache.get(key);
-    if (cached && cached.expiresAt > Date.now()) return cached.identity;
+    const now = Date.now();
+    if (cached && cached.expiresAt > now) return cached.identity;
 
-    const identity = toIdentity(await whoami());
-    if (identityCache.size >= IDENTITY_CACHE_MAX_KEYS) {
-        const oldest = identityCache.keys().next().value;
-        if (oldest !== undefined) identityCache.delete(oldest);
+    try {
+        const identity = toIdentity(await whoami());
+        if (identityCache.size >= IDENTITY_CACHE_MAX_KEYS) {
+            const oldest = identityCache.keys().next().value;
+            if (oldest !== undefined) identityCache.delete(oldest);
+        }
+        identityCache.set(key, { identity, expiresAt: Date.now() + IDENTITY_TTL_MS });
+        return identity;
+    } catch (error) {
+        if (cached && cached.expiresAt + IDENTITY_STALE_GRACE_MS > now) {
+            logger.warn('Using cached identity while the FresherFlow API is unavailable', {
+                tokenHashPrefix: key.slice(0, 8),
+            });
+            return cached.identity;
+        }
+        throw error;
     }
-    identityCache.set(key, { identity, expiresAt: Date.now() + IDENTITY_TTL_MS });
-    return identity;
 }

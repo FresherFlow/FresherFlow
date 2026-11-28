@@ -51,6 +51,13 @@ export function registerGetJobs(server: McpServer, catalogBaseUrl: string, siteU
                 + 'Filters: `q` matches title or company, `city` matches a listed location by '
                 + 'substring (partial city names work), `company` matches the company name by '
                 + 'substring, and `type` accepts internship, walk-in or government. '
+                + '`category` answers the nine user-facing hubs in one filter: job, internship, remote, '
+                + 'full-time, part-time, freelance, off-campus, walk-in, government. These are dimensions, '
+                + 'not one enum: an internship can also be a walk-in, a job can be part-time and remote. '
+                + 'For precise matching use `employmentType` (FULL_TIME, PART_TIME, FREELANCE, INTERNSHIP, '
+                + 'CONTRACT, TEMPORARY, APPRENTICESHIP, VOLUNTEER, PER_DIEM, OTHER) or `recruitmentMethod` '
+                + '(REGULAR, ON_CAMPUS, OFF_CAMPUS, POOL_CAMPUS, WALK_IN, REFERRAL). '
+                + 'Freelance is an employment type and has no dedicated hub. '
                 + 'Eligibility filters: `degree` matches the listing\'s allowed level buckets '
                 + '(TENTH, INTER, DIPLOMA, DEGREE, PG), `skill` matches required skills by substring, '
                 + '`workMode` is ONSITE, HYBRID or REMOTE, `postedWithinDays` bounds the posting date, '
@@ -85,7 +92,19 @@ export function registerGetJobs(server: McpServer, catalogBaseUrl: string, siteU
                             type: z
                                 .enum(['internship', 'walk-in', 'government'])
                                 .optional()
-                                .describe('Restrict to internships, walk-in drives, or government vacancies'),
+                                .describe('Legacy filter: internship, walk-in or government. Prefer `category` for the full set.'),
+                            category: z
+                                .enum(['job', 'internship', 'remote', 'full-time', 'part-time', 'freelance', 'off-campus', 'walk-in', 'government'])
+                                .optional()
+                                .describe('User-facing job hub. job = regular EMPLOYMENT after internships, drives, government and remote are removed.'),
+                            employmentType: z
+                                .enum(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'TEMPORARY', 'FREELANCE', 'INTERNSHIP', 'APPRENTICESHIP', 'VOLUNTEER', 'PER_DIEM', 'OTHER'])
+                                .optional()
+                                .describe('Exact EmploymentType stored on the listing'),
+                            recruitmentMethod: z
+                                .enum(['REGULAR', 'ON_CAMPUS', 'OFF_CAMPUS', 'POOL_CAMPUS', 'WALK_IN', 'REFERRAL'])
+                                .optional()
+                                .describe('Exact RecruitmentMethod. OFF_CAMPUS, ON_CAMPUS and POOL_CAMPUS are all campus drives.'),
                             degree: z
                                 .enum(['TENTH', 'INTER', 'DIPLOMA', 'DEGREE', 'PG'])
                                 .optional()
@@ -158,6 +177,9 @@ export function registerGetJobs(server: McpServer, catalogBaseUrl: string, siteU
                     ...(input.city ? { city: input.city } : {}),
                     ...(input.company ? { company: input.company } : {}),
                     ...(input.type ? { type: input.type } : {}),
+                    ...(input.category ? { category: input.category } : {}),
+                    ...(input.employmentType ? { employmentType: input.employmentType } : {}),
+                    ...(input.recruitmentMethod ? { recruitmentMethod: input.recruitmentMethod } : {}),
                     ...(input.degree ? { degree: input.degree } : {}),
                     ...(input.skill ? { skill: input.skill } : {}),
                     ...(input.workMode ? { workMode: input.workMode } : {}),

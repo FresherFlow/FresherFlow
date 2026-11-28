@@ -139,6 +139,14 @@ function discardResponseBody(res: Response): void {
  * unparseable body) stay plain `Error`s: they have no upstream status and
  * map to a generic internal error.
  */
+/** A transport-level failure: the API did not return an HTTP status at all. */
+export class ApiUnavailableError extends Error {
+    constructor(message = 'Cannot reach the FresherFlow API. Please try again shortly.') {
+        super(message);
+        this.name = 'ApiUnavailableError';
+    }
+}
+
 export class ApiHttpError extends Error {
     readonly status: number;
     /** Field-level issues from the API, when the error carries them. */
@@ -247,8 +255,8 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
         }
     } catch (error) {
         if (error instanceof ApiHttpError) throw error;
-        logger.error('FresherFlow API unreachable or timed out', { path });
-        throw new Error('Cannot reach the FresherFlow API. Please try again shortly.');
+        logger.error('FresherFlow API unreachable or timed out', { path, error });
+        throw new ApiUnavailableError();
     } finally {
         clearTimeout(timeoutId);
     }

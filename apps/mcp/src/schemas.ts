@@ -23,7 +23,7 @@ export const SubmitOpportunityInput = z.object({
     locations: z.array(z.string().trim().min(1).max(120)).max(15).optional()
         .describe('Every city the posting names, one entry each, e.g. ["Hyderabad", "Bangalore"]. City only — never state/country ("Hyderabad Telangana India"). Never put "Hyderabad and Bangalore" in one entry. "Remote"/"WFH" is a workMode, not a city, and is rejected here.'),
     employmentType: z.string().trim().max(80).optional()
-        .describe('Employment type, max 80 chars, e.g. "Full-time", "Internship", "Full-time, Internship". Must contain at least one recognised enum value (FULL_TIME, PART_TIME, CONTRACT, TEMPORARY, FREELANCE, INTERNSHIP, APPRENTICESHIP, VOLUNTEER, PER_DIEM, OTHER) — an unknown value is rejected with a 400, not dropped.'),
+        .describe('Employment type, max 80 chars. Send exactly one enum word: FULL_TIME, PART_TIME, CONTRACT, TEMPORARY, FREELANCE, INTERNSHIP, APPRENTICESHIP, VOLUNTEER, PER_DIEM or OTHER. Human wording such as "Part-time" is normalised. No recognised token is rejected with a 400; extra unrecognised tokens in an otherwise valid string are silently dropped at storage.'),
     /** Alias so an agent that guesses the plural name is not silently stripped. */
     employmentTypes: z.string().trim().max(80).optional()
         .describe('Alias of employmentType. Send only one of the two. Same rule: max 80 chars and at least one recognised enum value; an unrecognised value is a 400.'),
