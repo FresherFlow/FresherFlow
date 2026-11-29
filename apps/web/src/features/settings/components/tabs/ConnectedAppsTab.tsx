@@ -46,6 +46,14 @@ export default function ConnectedAppsTab() {
             const data = await apiClient<{ connections: Connection[] }>('/oauth/connections');
             setConnections(data.connections ?? []);
         } catch (err) {
+            const status = (err as { status?: number } | null)?.status
+                ?? (err instanceof Error && /\(404\)/.test(err.message) ? 404 : undefined);
+            if (status === 404) {
+                // No grants endpoint/rows yet: show the calm empty state, never a raw 404.
+                setConnections([]);
+                setError(null);
+                return;
+            }
             setConnections(null);
             setError(err instanceof Error ? err.message : 'Could not load your connected apps.');
         }

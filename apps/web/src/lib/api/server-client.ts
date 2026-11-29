@@ -12,6 +12,11 @@ function resolveApiBase(endpoint: string) {
 function shouldBypassCache(endpoint: string, method: string) {
     if (method !== 'GET' && method !== 'HEAD') return true;
 
+    // The public profile payload is anonymous. Treating it as private would read
+    // cookies during render, which opts /u/[username] out of ISR and makes every
+    // visitor and crawler pay for a full render.
+    if (endpoint.startsWith('/api/profile/public/')) return false;
+
     const privatePrefixes = [
         '/api/auth',
         '/api/admin',

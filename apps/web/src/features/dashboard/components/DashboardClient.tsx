@@ -38,7 +38,6 @@ import {
 } from '@heroicons/react/24/outline';
 import { Input } from '@/ui/Input';
 import { promptLoginToast } from '@/lib/utils/toastUtils';
-import { PublicPageStatusBanner } from '@/features/dashboard/components/PublicPageStatusBanner';
 
 // Components
 import { DashboardHeader } from '@/features/dashboard/components/DashboardHeader';
@@ -399,7 +398,6 @@ export default function DashboardClient({ initialData }: { initialData?: { oppor
                         />
                     </div>
 
-                    <PublicPageStatusBanner />
 
                     {showSyncError && (
                         <div className="w-full max-w-xl mx-auto flex flex-col sm:flex-row items-center justify-center text-center gap-3 p-4 border border-primary/20 bg-primary/5 rounded-xl">
