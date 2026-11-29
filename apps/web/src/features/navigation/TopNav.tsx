@@ -180,7 +180,7 @@ export default function TopNav() {
                                             Account
                                         </Link>
                                         <Link
-                                            href="/account?tab=profile"
+                                            href="/profile"
                                             onClick={() => setIsDropdownOpen(false)}
                                             className="block px-4 py-2 text-sm text-foreground hover:bg-muted"
                                         >

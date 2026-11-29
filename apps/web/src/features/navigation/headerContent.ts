@@ -42,7 +42,7 @@ export function getAdminTitle(segments: string[]): string {
 }
 
 /**
- * Feed routes render the Home > X + search skeleton instead of a breadcrumb.
+ * Feed routes render a compact Home > X breadcrumb in the header.
  */
 export function isFeedHeaderRoute(segments: string[]): boolean {
     const first = segments[0];

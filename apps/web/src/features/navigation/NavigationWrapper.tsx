@@ -1,16 +1,13 @@
 'use client';
 
 import React from 'react';
-import { usePathname } from 'next/navigation';
-import { Navbar, MobileNav, isSidebarPage } from '@/features/navigation/Navigation';
+import { Navbar, MobileNav } from '@/features/navigation/Navigation';
 import { cn } from "@/ui/cn";
 
 import { FeedHeaderProvider } from '@/lib/providers/FeedHeaderProvider';
-import { SidebarProvider, useSidebar } from '@/ui/sidebar';
-import { AppLayoutProvider, useAppLayout } from '@/features/navigation/AppLayoutProvider';
+import { SidebarProvider } from '@/ui/sidebar';
+import { AppLayoutProvider } from '@/features/navigation/AppLayoutProvider';
 import { ensureSidebarRepeatGuard, SIDEBAR_W_VAR, useSidebarOpenState } from '@/features/navigation/sidebarState';
-import { SiteHeader } from '@/features/navigation/SiteHeader';
-import { MARQUEE_ENABLED } from '@/features/landing/LandingMarquee';
 
 // Module scope (not an effect): effects in the shadcn provider mount
 // before ours, so only import-time registration gets ahead of its
@@ -27,61 +24,23 @@ ensureSidebarRepeatGuard();
  * reads the provider-level token exactly as before.
  */
 function AppShell({ children }: { children: React.ReactNode }) {
-    const pathname = usePathname();
-    const normalizedPathname = pathname?.toLowerCase() || '';
-
-    // Only keep logic related to layout structure inside (app)
-    const isSidebarRoute = isSidebarPage(normalizedPathname);
-    const { collapsible, variant } = useAppLayout();
-    const { open } = useSidebar();
-    // `pt-22` (88px) reserves the 60px header plus the 28px announcement band
-    // the landing sits under. With the band off, the landing reserves exactly
-    // the header, so the page stops starting 28px lower than the nav.
-    const landingTopPad =
-        normalizedPathname === '/' && !MARQUEE_ENABLED ? 'lg:pt-15' : 'lg:pt-22';
-
-    const mainEl = (
-        <main
-            suppressHydrationWarning
-            className={cn(
-                "relative w-full overflow-x-hidden flex-1 flex flex-col",
-                "pt-14",
-                isSidebarRoute ? "lg:pt-0" : landingTopPad,
-                isSidebarRoute ? "pb-0" : "pb-0 lg:pb-0",
-            )}
-        >
-            <FeedHeaderProvider>
-                <div className={cn(
-                    "flex-1 flex flex-col"
-                )}>
-                    {children}
-                </div>
-            </FeedHeaderProvider>
-        </main>
-    );
-
+    // One fixed 60px top bar on desktop for every route; the mobile header is
+    // 3.5rem. No rail gap and no in-flow second header.
     return (
         <>
             <Navbar />
-
-            {isSidebarRoute ? (
-                <div
-                    className={cn(
-                        'flex min-w-0 flex-1 flex-col bg-background md:bg-muted/10',
-                        // Same inset-card mirror as the admin shell: the
-                        // primitive's peer selectors can't reach here, so the
-                        // card styling is mirrored from layout context.
-                        variant === 'inset' &&
-                            collapsible !== 'none' &&
-                            (open ? 'md:m-2 md:ml-0 md:rounded-xl md:shadow' : 'md:m-2 md:rounded-xl md:shadow'),
-                    )}
-                >
-                    <SiteHeader />
-                    {mainEl}
-                </div>
-            ) : (
-                mainEl
-            )}
+            <main
+                id="main-content"
+                suppressHydrationWarning
+                className={cn(
+                    "relative w-full overflow-x-hidden flex-1 flex flex-col",
+                    "pt-14 lg:pt-15",
+                )}
+            >
+                <FeedHeaderProvider>
+                    <div className="flex-1 flex flex-col">{children}</div>
+                </FeedHeaderProvider>
+            </main>
             <MobileNav />
         </>
     );

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { AuthContext } from '@/lib/auth/AuthContext';
 import { cn } from "@/ui/cn";
 import { ThemeSwitcher } from '@/ui/ThemeSwitcher';
@@ -11,9 +11,39 @@ import { useOfflineActionQueue } from '@/hooks/useOfflineActionQueue';
 import { getNavRoutes } from './routeConfig';
 import { useMarqueeHidden } from '@/hooks/useMarqueeHidden';
 import { MARQUEE_ENABLED } from '@/features/landing/LandingMarquee';
-import { NavMegaMenu } from './NavMegaMenu';
 import { LoginButton } from './LoginButton';
+import { NavMegaMenu } from './NavMegaMenu';
 
+/** Compact hover cards for the landing/non-sidebar header, one per top link. */
+const NAV_CARDS: Record<string, Array<{ label: string; href: string }>> = {
+    '/jobs': [
+        { label: 'All Jobs', href: '/jobs' },
+        { label: 'Saved Jobs', href: '/jobs?tab=saved' },
+        { label: 'Tracker', href: '/jobs?tab=applied' },
+    ],
+    '/jobs/internships': [
+        { label: 'Internships', href: '/jobs/internships' },
+        { label: 'Full-Time', href: '/jobs/full-time' },
+        { label: 'Part-Time', href: '/jobs/part-time' },
+    ],
+    '/drives/walk-in': [
+        { label: 'Walk-in Drives', href: '/drives/walk-in' },
+        { label: 'Off-Campus', href: '/drives/off-campus' },
+        { label: 'All Drives', href: '/drives' },
+    ],
+    '/jobs/remote': [{ label: 'Remote Jobs', href: '/jobs/remote' }],
+    '/govt': [
+        { label: 'All Government Jobs', href: '/govt' },
+        { label: 'UPSC', href: '/govt?category=UPSC' },
+        { label: 'SSC', href: '/govt?category=SSC' },
+        { label: 'Banking', href: '/govt?category=Banking' },
+    ],
+    '/resources': [
+        { label: 'Resources', href: '/resources' },
+        { label: 'Companies', href: '/companies' },
+        { label: 'Browse Boards', href: '/jobs/browse' },
+    ],
+};
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { Button } from '@/ui/Button';
@@ -26,9 +56,21 @@ export function DesktopNav() {
     const [isMounted, setIsMounted] = useState(false);
     const pendingSyncCount = useOfflineActionQueue(isMounted ? user?.id : undefined);
     const [scrolled, setScrolled] = useState(false);
+    const [openNav, setOpenNav] = useState<string | null>(null);
+    const headerRef = useRef<HTMLElement>(null);
     const isAuthRoute = pathname === '/login' || pathname === '/register' || pathname === '/choose-username';
 
     useEffect(() => { setIsMounted(true); }, []);
+
+    useEffect(() => {
+        const closeOnOutside = (event: MouseEvent) => {
+            if (headerRef.current && !headerRef.current.contains(event.target as Node)) setOpenNav(null);
+        };
+        document.addEventListener('mousedown', closeOnOutside);
+        return () => document.removeEventListener('mousedown', closeOnOutside);
+    }, []);
+
+    useEffect(() => setOpenNav(null), [pathname]);
 
     // Before mount: render unauthenticated routes so SSR and first client paint match
     const resolvedUser = isMounted ? user : null;
@@ -65,8 +107,8 @@ export function DesktopNav() {
     // ONE header everywhere: same 60px height, same border, same actions.
     // Only the landing sits under the marquee (top-7 → top-0 on scroll).
     return (
-        <header className={cn(
-            "fixed top-0 left-0 right-0 z-50 h-15 items-center bg-background border-b border-border/60 hidden lg:flex transition-transform duration-300 ease-out motion-reduce:transition-none",
+        <header ref={headerRef} className={cn(
+            "fixed top-0 left-0 right-0 z-50 h-15 items-center bg-background hidden lg:flex transition-transform duration-300 ease-out motion-reduce:transition-none",
             // Translate instead of animating `top`: transform is composited,
             // and this moves on every scroll direction change.
             underMarquee ? 'translate-y-7' : 'translate-y-0'
@@ -85,7 +127,7 @@ export function DesktopNav() {
                     aria-label="FresherFlow home"
                     className="flex items-center gap-2.5 shrink-0 group z-10 ff-press transition-transform duration-150 ease-out motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded"
                 >
-                    <LogoImage width={28} height={28} className="w-7 h-7 object-contain" />
+                    <LogoImage width={28} height={28} className="w-7 h-7 object-contain" priority />
                     <span className="text-lg font-semibold tracking-wide text-foreground leading-none">
                         FresherFlow
                     </span>
@@ -98,33 +140,59 @@ export function DesktopNav() {
                     // the seven desktop routes plus brand and actions need
                     // ~40px more than the bar has, so the last link was clipped
                     // by the overflow container with no scroll affordance.
-                    'flex-1 flex items-center gap-1 xl:gap-2 overflow-x-auto no-scrollbar',
+                    'flex-1 flex items-center gap-1 xl:gap-2 overflow-visible',
                     !isLandingPage && 'justify-center px-2'
                 )}>
                     {!isAuthRoute && (
                         <div className="mx-auto flex items-center gap-1 xl:gap-2">
                             <NavMegaMenu isLanding={isLandingPage} marqueeHidden={marqueeHidden} />
                             {desktopRoutes.map((route) => {
-                        const isActive = pathname === route.href || pathname.startsWith(`${route.href}/`);
-                        return (
-                            <Link
-                                key={route.href}
-                                href={route.href}
-                                onClick={(event) => {
-                                    if (isActive) event.preventDefault();
-                                }}
-                                aria-current={isActive ? 'page' : undefined}
-                                className={cn(
-                                    'px-2 lg:px-2.5 xl:px-3 py-1.5 text-xs md:text-sm font-medium whitespace-nowrap transition duration-150 ease-out ff-press relative shrink-0 motion-reduce:transform-none after:absolute after:bottom-0 after:left-2.5 after:right-2.5 after:h-0.5 after:rounded-full after:bg-foreground/40 after:transition-transform after:duration-300 after:ease-out after:origin-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded',
-                                    isActive
-                                        ? 'text-foreground after:scale-x-100'
-                                        : 'text-muted-foreground hover:text-foreground after:scale-x-0'
-                                )}
-                            >
-                                {route.label}
-                            </Link>
-                        );
-                    })}
+                                const isActive = pathname === route.href || pathname.startsWith(`${route.href}/`);
+                                const isOpen = openNav === route.href;
+                                const cards = NAV_CARDS[route.href] ?? [{ label: route.label, href: route.href }];
+                                return (
+                                    <div
+                                        key={route.href}
+                                        className="relative shrink-0"
+                                        onMouseEnter={() => setOpenNav(route.href)}
+                                        onMouseLeave={() => setOpenNav(null)}
+                                    >
+                                        <Link
+                                            href={route.href}
+                                            aria-current={isActive ? 'page' : undefined}
+                                            aria-expanded={isOpen}
+                                            aria-haspopup="true"
+                                            onFocus={() => setOpenNav(route.href)}
+                                            onClick={(event) => {
+                                                if (isActive) event.preventDefault();
+                                                setOpenNav(null);
+                                            }}
+                                            className={cn(
+                                                'px-2 lg:px-2.5 xl:px-3 py-1.5 text-xs md:text-sm font-medium whitespace-nowrap transition duration-150 ease-out ff-press relative motion-reduce:transform-none after:absolute after:bottom-0 after:left-2.5 after:right-2.5 after:h-0.5 after:rounded-full after:bg-primary after:transition-transform after:duration-150 after:ease-out after:origin-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded',
+                                                isActive || isOpen
+                                                    ? 'text-foreground after:scale-x-100'
+                                                    : 'text-muted-foreground hover:text-foreground after:scale-x-0'
+                                            )}
+                                        >
+                                            {route.label}
+                                        </Link>
+                                        {isOpen && (
+                                            <div className="absolute left-0 top-full z-50 w-max min-w-44 max-w-80 rounded-lg border border-border bg-card p-2 shadow-lg">
+                                                {cards.map((card) => (
+                                                    <Link
+                                                        key={card.href}
+                                                        href={card.href}
+                                                        onClick={() => setOpenNav(null)}
+                                                        className="block rounded-md px-3 py-2 text-sm text-foreground transition-colors hover:bg-muted"
+                                                    >
+                                                        {card.label}
+                                                    </Link>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
                         </div>
                     )}
                 </div>

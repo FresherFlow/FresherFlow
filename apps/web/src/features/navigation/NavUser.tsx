@@ -131,7 +131,7 @@ export function NavUser() {
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
-                  <Link href="/account?tab=profile">
+                  <Link href="/profile">
                     <UserCircle className="size-4 shrink-0" />
                     Profile
                   </Link>

@@ -116,7 +116,7 @@ export function MobileTopNav() {
                         aria-label="FresherFlow home"
                         className="flex items-center gap-2 min-w-0 ff-press transition-transform duration-150 ease-out motion-reduce:transform-none"
                     >
-                        <LogoImage width={24} height={24} className="w-6 h-6 object-contain shrink-0" />
+                        <LogoImage width={24} height={24} className="w-6 h-6 object-contain shrink-0" priority />
                         <span className="text-base font-semibold tracking-wide text-foreground/95 truncate leading-none">
                             {isAdminRoute && adminPage ? adminPage : headerTitle}
                         </span>

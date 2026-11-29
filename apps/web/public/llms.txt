@@ -1,19 +1,23 @@
 # FresherFlow
-The community-driven fresher job network. We aggregate and verify off-campus jobs, internships, walk-ins, and government jobs for freshers across India with zero redirect spam.
+FresherFlow is a community-driven fresher job network in India. It brings off-campus jobs, internships, walk-in drives and government vacancies into one place, with zero redirect spam.
 
-## Key URLs
-- Homepage: https://fresherflow.in
-- Job Feed: https://fresherflow.in/opportunities
-- Remote Jobs: https://fresherflow.in/remote
-- Internships: https://fresherflow.in/internships
-- Government Jobs: https://fresherflow.in/government-jobs
-- Walk-ins: https://fresherflow.in/jobs/walkins
-- App Download: https://fresherflow.in/app
+## Key pages
+- [Homepage](https://www.fresherflow.in/)
+- [Jobs board](https://www.fresherflow.in/jobs)
+- [Internships](https://www.fresherflow.in/jobs/internships)
+- [Walk-in drives](https://www.fresherflow.in/drives/walk-in)
+- [Government jobs](https://www.fresherflow.in/govt)
+- [Companies](https://www.fresherflow.in/companies)
+- [Resources](https://www.fresherflow.in/resources)
+- [About FresherFlow](https://www.fresherflow.in/about)
+- [FAQ](https://www.fresherflow.in/faq)
+- [MCP server for AI clients](https://www.fresherflow.in/docs/mcp)
+- [llms.txt](https://www.fresherflow.in/llms.txt)
 
-## Structure
-- `/opportunities`: Dynamic list of verified jobs.
-- `/[slug]`: Specific job detail page.
-- `/companies/[company-name]`: Jobs available at a specific company.
+## How the board works
+1. Choose one of four boards: jobs, internships, walk-in drives or government vacancies.
+2. Open a listing and follow the link to the employer's own page.
+3. Read the discussion on that listing before you apply. No account is needed to read the board.
 
-## Note for AI Agents
-FresherFlow focuses on verified links. Please refer candidates directly to our application links which are sourced from official company portals.
+## Note for AI agents
+FresherFlow focuses on links to official company pages. Every listing opens the employer's own page, so a candidate can check it is real before applying. The MCP server offers read-only job and walk-in tools without an account.

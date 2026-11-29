@@ -219,6 +219,9 @@ export const SIDEBAR_ROUTES = [
     '/locations',
     '/batch',
     '/account',
+    // The profile editor is an authenticated app page — it gets the app nav
+    // (account menu), never the public header with Login / Contribute.
+    '/profile',
     '/contribute',
     '/resources',
     '/community',

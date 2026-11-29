@@ -898,6 +898,96 @@ html.ff-smooth {
   -webkit-text-fill-color: transparent;
 }
 
+/* First impression: four pinned slips on one board. Slips arrive once on load,
+   in reading order; no ambient motion after that. */
+.ff-flow-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px;
+  align-items: stretch;
+  width: 100%;
+  max-width: 520px;
+}
+.ff-flow-sources { display: grid; gap: 12px; }
+.ff-flow-source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 48px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-card);
+  color: var(--color-muted-foreground);
+  font-size: 14px;
+  line-height: 20px;
+  animation: ff-slip-in 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--flow-index) * 60ms);
+}
+.ff-flow-label { color: var(--color-muted-foreground); }
+.ff-flow-count { color: var(--color-foreground); font-weight: 600; }
+.ff-flow-rail {
+  position: relative;
+  height: 2px;
+  background: var(--color-border);
+  overflow: hidden;
+}
+.ff-flow-dot {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--color-primary);
+  animation: ff-flow-travel 2.8s linear infinite;
+  animation-delay: calc(var(--flow-index) * 400ms);
+}
+@keyframes ff-flow-travel {
+  from { transform: translate3d(-8px, 0, 0); opacity: 0; }
+  20% { opacity: 1; }
+  to { transform: translate3d(48px, 0, 0); opacity: 0; }
+}
+.ff-flow-target {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  justify-content: center;
+  min-width: 168px;
+  padding: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-card);
+  color: var(--color-card-foreground);
+  animation: ff-slip-in 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: 240ms;
+}
+.ff-flow-stamp {
+  align-self: flex-start;
+  margin-bottom: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 9999px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--color-muted-foreground);
+}
+.ff-flow-target-label { font-size: 14px; line-height: 20px; font-weight: 600; }
+.ff-flow-target-count { font-size: 30px; line-height: 36px; font-weight: 600; }
+.ff-flow-target-note { font-size: 12px; line-height: 16px; color: var(--color-muted-foreground); }
+@keyframes ff-slip-in {
+  from { transform: translate3d(0, 16px, 0); opacity: 0; }
+  to { transform: translate3d(0, 0, 0); opacity: 1; }
+}
+@media (max-width: 639px) {
+  .ff-flow-board { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ff-flow-source,
+  .ff-flow-target { animation: none; }
+  .ff-flow-dot { animation: none; left: 20px; opacity: 1; }
+}
+
 /* Raised surface — the border goes all the way around, never one side. */
 .ff-surface {
   background: var(--color-card);
@@ -1629,4 +1719,16 @@ html.ff-smooth {
   font-size: 1.125rem;
   line-height: 1.75;
   color: var(--color-muted-foreground);
+}
+
+/* Profile editor: two panes that scroll independently below the app header. */
+@utility ff-editor-shell {
+  height: calc(100svh - 3.75rem);
+  overflow: hidden;
+}
+
+@utility ff-editor-pane {
+  max-height: calc(100svh - 3.75rem);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }

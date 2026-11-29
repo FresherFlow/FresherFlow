@@ -33,6 +33,7 @@ import { SITE_URL, API_URL } from "@/lib/utils/runtimeConfig";
 import { cn } from "@/ui/cn";
 import { AuthFormDataProvider } from '@/lib/auth/AuthFormDataContext';
 import { ErrorBoundary } from '@/features/shell/ErrorBoundary';
+import { APP_LINKS } from '@/lib/config/links';
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 
@@ -62,7 +63,7 @@ const SITE_DESCRIPTION =
  *  twitter and og:image alt below; each edit left the others stale. */
 export const SITE_TITLE = "FresherFlow — Fresher jobs, internships and walk in drives";
 
-const SITE_ORIGIN = SITE_URL;
+export const SITE_ORIGIN = SITE_URL;
 const METADATA_BASE = SITE_ORIGIN ? new URL(SITE_ORIGIN) : undefined;
 const OG_IMAGE_URL = SITE_ORIGIN ? `${SITE_ORIGIN}/opengraph-image` : '/opengraph-image';
 const TWITTER_IMAGE_URL = SITE_ORIGIN ? `${SITE_ORIGIN}/twitter-image` : '/twitter-image';
@@ -83,7 +84,17 @@ const ORGANIZATION_JSON_LD = {
   ...(SITE_ORIGIN ? { url: SITE_ORIGIN } : {}),
   logo: LOGO_URL,
   description: SITE_DESCRIPTION,
-  sameAs: ['https://x.com/fresherflowin', 'https://linkedin.com/company/fresherflow'],
+  sameAs: [
+    APP_LINKS.linkedin,
+    APP_LINKS.x,
+    'https://github.com/FresherFlow/FresherFlow',
+  ],
+  contactPoint: {
+    "@type": "ContactPoint",
+    contactType: "support",
+    email: "support@fresherflow.in",
+    availableLanguage: ["en"],
+  },
 };
 
 export const viewport: Viewport = {
@@ -160,6 +171,9 @@ export default async function RootLayout({
         />
       </head>
       <body className={`${inter.variable} min-h-screen flex flex-col antialiased bg-background text-foreground selection:bg-primary/20`} suppressHydrationWarning>
+        <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:border focus:border-border-strong focus:bg-card focus:px-4 focus:py-2 focus:text-foreground">
+            Skip to content
+        </a>
         <ThemeProvider>
             <PageTransitionWrapper>
               <AuthFormDataProvider>

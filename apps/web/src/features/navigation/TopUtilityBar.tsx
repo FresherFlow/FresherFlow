@@ -78,7 +78,7 @@ export function TopUtilityBar() {
                                     <Squares2X2Icon className="mr-2 h-4 w-4" />
                                     <span>Account</span>
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => router.push('/account?tab=profile')} className="cursor-pointer flex items-center">
+                                <DropdownMenuItem onClick={() => router.push('/profile')} className="cursor-pointer flex items-center">
                                     <UserCircleIcon className="mr-2 h-4 w-4" />
                                     <span>Profile</span>
                                 </DropdownMenuItem>

@@ -2,8 +2,8 @@
 
 import { Suspense } from 'react';
 import { usePathname } from 'next/navigation';
-import { AppSidebar } from '@/features/navigation/AppSidebar';
 import { DesktopNav } from './DesktopNav';
+import { FeedNav } from './FeedNav';
 import { MobileTopNav } from './MobileTopNav';
 import { MobileBottomTabs } from './MobileBottomTabs';
 import { SocialSidebar } from './SocialSidebar';
@@ -39,12 +39,9 @@ export function isFeedPage(pathname: string): boolean {
 export function Navbar() {
     const pathname = usePathname();
     const normalizedPathname = pathname?.toLowerCase() || '';
-    
-    if (isSidebarPage(normalizedPathname)) {
-        return <AppSidebar />;
-    }
-
-    return <DesktopNav />;
+    // Two distinct desktop navs: converted sidebar pages get FeedNav, every
+    // other page keeps DesktopNav. Mobile nav is untouched.
+    return isSidebarPage(normalizedPathname) ? <FeedNav /> : <DesktopNav />;
 }
 
 export function MobileNav() {
@@ -57,9 +54,11 @@ export function MobileNav() {
                 <Suspense fallback={null}>
                     <MobileTopNav />
                 </Suspense>
-                <Suspense fallback={null}>
-                    <MobileBottomTabs />
-                </Suspense>
+                {normalizedPathname !== '/profile' && (
+                    <Suspense fallback={null}>
+                        <MobileBottomTabs />
+                    </Suspense>
+                )}
             </>
         );
     }
