@@ -3,35 +3,58 @@ import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import PublicProfileClient from '@/features/profile/components/public/PublicProfileClient';
 import { type PublicProfile } from '@/features/profile/publicProfile';
-import { toPublicProfileData } from '@/features/profile/mapToPublicProfile';
+import { toPublicProfile, toPublicProfileData } from '@/features/profile/mapToPublicProfile';
 import { serverApiClient } from '@/lib/api/server-client';
 
-// Profile data changes infrequently and there is no API→web
-// notification on profile save, so no ISR revalidation timer.
-// Page is cached after first generation until explicitly revalidated.
+// Public profiles have no API→web invalidation channel, so this is the one route
+// allowlisted for a time-based window (root AGENTS.md → ISR and caching policy).
+// 300s keeps a profile off the hot path — visitors and crawlers get the cached
+// page — while still letting an edit reach the page within five minutes.
+// A fetched username is generated on demand and then cached like a job page.
 export const dynamicParams = true;
+export const revalidate = 300;
+
+// No handles are known at build time. An empty, bounded list still tells Next
+// this segment is on-demand ISR rather than a per-request dynamic render.
+export function generateStaticParams() {
+    return [];
+}
 
 interface PageProps {
     params: Promise<{ username: string }>;
 }
 
 // Shared by generateMetadata + the page, so one request fetches once.
-// Returns null only for unknown handles and never-published profiles (the API
-// answers both with 404); transport failures and 5xx rethrow so the error
-// boundary renders instead of the not-found copy.
+// Returns null only for unknown handles and profiles that are not publicly
+// visible (the API answers both with 404); transport failures and 5xx rethrow so
+// the error boundary renders instead of the not-found copy.
 //
-// A lapsed boost is deliberately NOT a 404 — the page stays up. `revalidate = 60`
-// then only governs how fast an edit lands, not whether the URL resolves.
+// There is no boost or publish state here. The 300s window only governs how fast
+// an edit lands, not whether the URL resolves.
+type PublicProfileResponse = {
+    // The live API returns `user` + `profile` directly. Older/CDN payloads may
+    // still carry the flat `{ success, data }` envelope — accept both.
+    success?: boolean;
+    data?: PublicProfile;
+    user?: Parameters<typeof toPublicProfile>[1];
+    profile?: Parameters<typeof toPublicProfile>[0];
+};
+
 const getProfile = cache(async (username: string): Promise<PublicProfile | null> => {
     try {
-        const res = await serverApiClient<{ success: boolean; data: PublicProfile }>(
+        const res = await serverApiClient<PublicProfileResponse>(
             `/api/profile/public/${encodeURIComponent(username.toLowerCase())}`,
-            // Align with this page's revalidate window. The server client otherwise caches
-            // public reads for 30 minutes, so a profile the owner just republished would
-            // keep serving the previous version long after the page itself refreshed.
-            { next: { revalidate: 60 } },
+            // Match the page's ISR window so data and HTML refresh together. A
+            // shorter fetch timer would make every page render refetch; a longer
+            // one would keep serving stale data after the HTML had refreshed.
+            { next: { revalidate: 300 } },
         );
-        return res?.data ?? null;
+        if (!res) return null;
+        if (res.data) return res.data;
+        if (!res.user || !res.profile) return null;
+        return toPublicProfile(res.profile, res.user, {
+            completionPercentage: res.profile.completionPercentage,
+        });
     } catch (error) {
         if ((error as { status?: number } | null)?.status === 404) return null;
         throw error;
@@ -78,10 +101,9 @@ export default async function PublicProfilePage({ params }: PageProps) {
     const profile = await getProfile(username);
 
     if (!profile) {
-        // Never cache the miss: the owner may publish this page moments from now, and a
-        // cached 404 would keep their own link broken for the whole revalidate window.
-        const { unstable_noStore } = await import('next/cache');
-        unstable_noStore();
+        // A miss is cached for the same short window as the page. Calling noStore()
+        // here would opt the whole route out of ISR (and throw E132), so the 404
+        // self-heals on the next revalidation instead.
         notFound();
     }
 

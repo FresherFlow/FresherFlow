@@ -62,22 +62,32 @@ export function toPublicProfile(
         memberSince: toIsoString(user?.createdAt) ?? undefined,
         headline: profile?.headline ?? null,
         about: profile?.about ?? null,
-        // The public page labels these "degree / specialization"; the editor calls them
-        // grad course / grad specialization. Same field, two vocabularies.
+        // The education ladder is mapped field-for-field: the page renders school,
+        // class 12, graduation and post-graduation from the same values the editor saves.
+        tenthYear: profile?.tenthYear ?? null,
+        twelfthYear: profile?.twelfthYear ?? null,
+        educationLevel: profile?.educationLevel ?? null,
         degree: profile?.gradCourse ?? null,
         specialization: profile?.gradSpecialization ?? null,
         gradYear: profile?.gradYear ?? null,
         collegeName: profile?.collegeName ?? null,
-        educationLevel: profile?.educationLevel ?? null,
+        collegeState: profile?.collegeState ?? null,
+        pgCourse: profile?.pgCourse ?? null,
+        pgSpecialization: profile?.pgSpecialization ?? null,
+        pgYear: profile?.pgYear ?? null,
+        homeState: profile?.homeState ?? null,
         skills: profile?.skills ?? [],
         availability: profile?.availability ?? null,
         preferredCities: profile?.preferredCities ?? [],
         workModes: profile?.workModes ?? [],
         expectedCtc: profile?.expectedCtc ?? null,
         resumeUrl: profile?.resumeUrl ?? null,
+        githubUrl: profile?.githubUrl ?? null,
+        linkedinUrl: profile?.linkedinUrl ?? null,
+        portfolioUrl: profile?.portfolioUrl ?? null,
         willingToRelocate: profile?.willingToRelocate ?? null,
-        // Recruiters are opted out only when explicitly set to false, matching the page.
-            openToRecruiters: profile?.openToRecruiters ?? false,
+        // Only an explicit false opts a profile out of the recruiter directory.
+        openToRecruiters: profile?.openToRecruiters ?? false,
         lastActivatedAt: toIsoString(options.lastActivatedAt),
         completionPercentage: options.completionPercentage,
         projects: toPublicProjects(profile?.projects),
@@ -90,10 +100,10 @@ export function toPublicProfile(
  * page and the editor preview both reach the component through the same shape and
  * cannot drift.
  *
- * Fields the flat API deliberately does not carry map to `null`/omitted rather than
- * being invented — the page already treats every one of them as optional: social
- * links, PG/10th/12th years, target roles, work modes, CTC and the resume URL. Those
- * are private by decision, not pending work, so do not "restore" them here.
+ * Fields the anonymous API deliberately does not carry map to `null`/omitted rather
+ * than being invented. Today that is only the resume URL and CTC — both stay owner-only.
+ * Education years and social links are served publicly and must be carried through,
+ * or the page would silently drop them.
  */
 export function toPublicProfileData(profile: PublicProfile): PublicProfileData {
     return {
@@ -109,16 +119,23 @@ export function toPublicProfileData(profile: PublicProfile): PublicProfileData {
             skills: profile.skills,
             // The public page labels these "degree / specialization"; the API payload
             // calls them grad course / grad specialization. Same field, two vocabularies.
+            tenthYear: profile.tenthYear,
+            twelfthYear: profile.twelfthYear,
+            educationLevel: profile.educationLevel,
             gradCourse: profile.degree,
             gradSpecialization: profile.specialization,
             gradYear: profile.gradYear,
             collegeName: profile.collegeName,
-            educationLevel: profile.educationLevel,
-            githubUrl: null,
-            linkedinUrl: null,
-            portfolioUrl: null,
+            collegeState: profile.collegeState,
+            pgCourse: profile.pgCourse,
+            pgSpecialization: profile.pgSpecialization,
+            pgYear: profile.pgYear,
+            homeState: profile.homeState,
+            githubUrl: profile.githubUrl,
+            linkedinUrl: profile.linkedinUrl,
+            portfolioUrl: profile.portfolioUrl,
             avatarUrl: profile.avatarUrl,
-            // Owner-preview only. The live payload never carries a resume URL.
+            // Owner-preview only. The anonymous payload never carries a resume URL.
             resumeUrl: profile.resumeUrl,
             availability: profile.availability,
             preferredCities: profile.preferredCities,

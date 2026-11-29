@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowRightIcon } from '@heroicons/react/24/outline';
 import { usernameApi } from '@fresherflow/api-client';
-import { isValidUsername, PROFILE_BOOST_DAYS } from '@fresherflow/utils';
+import { isValidUsername } from '@fresherflow/utils';
 import { SiteFooter } from '@/features/shell/SiteFooter';
 import { SmoothScroll } from '@/features/landing/SmoothScroll';
 import { useAuth } from '@/lib/auth/AuthContext';
@@ -189,7 +189,7 @@ export function UPageClient() {
                             </div>
                         </div>
                         <div className="flex items-center gap-2">
-                            <span className="px-3 py-1.5 rounded-full bg-primary text-primary-foreground text-xs font-bold">Request intro</span>
+                            <span className="px-3 py-1.5 rounded-full bg-primary text-primary-foreground text-xs font-bold">Open page</span>
                             <span className="px-3 py-1.5 rounded-full border border-border bg-card text-xs font-medium">Share →</span>
                         </div>
                     </div>
@@ -226,13 +226,13 @@ export function UPageClient() {
                                 <div className="rounded-xl bg-card border border-border p-4 space-y-3">
                                     <div><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Cities</p><p className="text-sm font-medium">Bengaluru, Hyderabad, Remote</p></div>
                                     <div><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Availability</p><p className="text-sm font-bold text-primary">Actively looking</p></div>
-                                    <p className="text-xs text-muted-foreground">Resume, CTC and full education stay private on the public page.</p>
+                                    <p className="text-xs text-muted-foreground">Resume and CTC stay private on the public page.</p>
                                 </div>
                             </div>
                             <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-center space-y-2">
-                                <p className="text-sm font-bold">Hiring Krish?</p>
-                                <p className="text-xs text-muted-foreground">Public profile · send an intro</p>
-                                <span className="inline-flex px-4 py-2 rounded-full bg-primary text-primary-foreground text-xs font-bold">Request intro</span>
+                                <p className="text-sm font-bold">One link to share</p>
+                                <p className="text-xs text-muted-foreground">Public profile · skills, projects, education</p>
+                                <span className="inline-flex px-4 py-2 rounded-full bg-primary text-primary-foreground text-xs font-bold">Copy link</span>
                             </div>
                         </div>
                     </div>
@@ -271,9 +271,9 @@ export function UPageClient() {
                     <div className="space-y-3">
                         {[
                             { q: "Is it really free?", a: "Yes — 100% free for students & freshers." },
-                            { q: "Who can see it?", a: "Anyone with your fresherflow.in/u/username link. They see a short profile — name, headline, skills, batch, education and your first two projects. Your resume, CTC expectation and full education never go public. Once published the link keeps working for good." },
-                            { q: "How do recruiters find me?", a: `Publishing puts you in the recruiter directory for ${PROFILE_BOOST_DAYS} days, near the top of it. When the boost runs out your page stays online and the link still works — you just drop out of the directory until you re-boost, which takes one tap.` },
-                            { q: "Can I edit after?", a: "Yes — edit from /profile, live instantly." },
+                            { q: "Who can see it?", a: "Anyone with your fresherflow.in/u/username link. They see your headline, skills, education, links and first two projects. Your resume and CTC expectation stay private." },
+                            { q: "How do recruiters find me?", a: "Opt in from your profile page to appear in the recruiter directory. Your public link works whether or not you opt in." },
+                            { q: "Can I edit after?", a: "Yes — edit any section on your profile page and the public page updates." },
                             { q: "What do recruiters see?", a: "The same public profile — skills, up to two projects with live or GitHub links, batch, education and availability." },
                         ].map((item) => (
                             <details key={item.q} className="group rounded-2xl border border-border/60 bg-card p-5 open:bg-card">

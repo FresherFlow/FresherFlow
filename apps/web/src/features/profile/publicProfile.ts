@@ -14,22 +14,33 @@ export interface PublicProfile {
     memberSince?: string;
     headline: string | null;
     about: string | null;
+    /** Full education ladder, from school to post-graduation, as the API serves it. */
+    tenthYear: number | null;
+    twelfthYear: number | null;
+    educationLevel: string | null;
     degree: string | null;
     specialization: string | null;
     gradYear: number | null;
     collegeName: string | null;
-    educationLevel: string | null;
+    collegeState: string | null;
+    pgCourse: string | null;
+    pgSpecialization: string | null;
+    pgYear: number | null;
+    homeState: string | null;
     skills: string[];
     availability: string | null;
     preferredCities: string[];
     workModes: string[];
     /**
-     * Owner-preview only. The public endpoint stopped serving these two when the page
-     * became minimal: a downloadable resume and a CTC number are exactly the fields
-     * scrapers harvest, and neither survives a "do not crawl" request.
+     * Owner-preview only. A downloadable resume and a CTC number are exactly the
+     * fields scrapers harvest, so the anonymous payload deliberately omits them.
      */
     expectedCtc: number | null;
     resumeUrl: string | null;
+    /** Public social and portfolio links, shown with icons on the profile page. */
+    githubUrl: string | null;
+    linkedinUrl: string | null;
+    portfolioUrl: string | null;
     willingToRelocate: boolean | null;
     openToRecruiters: boolean;
     /** Last boost stamp. Present only while the boost window is open — a freshness signal,
@@ -77,33 +88,4 @@ export function whatsappShareHref(shareText: string): string {
 
 export function linkedinShareHref(profileUrl: string): string {
     return `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(profileUrl)}`;
-}
-
-export interface IntroForm {
-    name: string;
-    company: string;
-    email: string;
-    phone: string;
-    message: string;
-}
-
-export const EMPTY_INTRO_FORM: IntroForm = {
-    name: '',
-    company: '',
-    email: '',
-    phone: '',
-    message: '',
-};
-
-/**
- * Validation rules for the intro request.
- *
- * Returned as a message rather than thrown so the caller decides how to surface it, and stated
- * once here rather than inline in the submit handler.
- */
-export function validateIntroRequest(form: IntroForm, isRecruiter: boolean): string | null {
-    if (!isRecruiter) return 'Please confirm you are contacting about a role.';
-    if (!form.name.trim()) return 'Please add your name and an email or phone number.';
-    if (!form.email.trim() && !form.phone.trim()) return 'Please add your name and an email or phone number.';
-    return null;
 }

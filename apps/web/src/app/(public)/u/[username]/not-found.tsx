@@ -9,12 +9,9 @@ export const revalidate = false;
 
 /**
  * Rendered when `notFound()` is thrown by the profile page: the handle does not exist, or
- * the profile was never published. The API answers both identically so the copy must cover
- * both without confirming whether a handle exists.
- *
- * It deliberately does not mention any window. Publishing is permanent, and a checkpoint
- * that a working page could be mistaken for an expired one would send visitors away from a
- * URL that is perfectly fine.
+ * the profile is not publicly visible. The API answers both identically so the copy must
+ * cover both without confirming whether a handle exists. No boost window or publish step
+ * is mentioned — a profile becomes public by being filled in.
  */
 export default function ProfilePageNotFound() {
     return (
@@ -32,16 +29,16 @@ export default function ProfilePageNotFound() {
                         We couldn&apos;t find that fresher
                     </h1>
                     <p className="text-sm leading-relaxed text-muted-foreground">
-                        No published profile lives at this handle. It may never have been published,
-                        or the handle may have changed — published pages keep their link for good.
+                        No public profile lives at this handle. The username may have changed, or this
+                        person has not filled in a profile yet.
                     </p>
 
                     <div className="flex flex-col gap-2 pt-2 sm:flex-row">
                         <Link
-                            href="/login?redirect=/account?tab=profile"
+                            href="/login?redirect=/profile"
                             className="inline-flex h-10 items-center justify-center rounded-xs bg-primary px-5 text-xs font-semibold text-primary-foreground transition-transform duration-150 ease-out hover:-translate-y-px active-press-soft"
                         >
-                            Sign in to publish
+                            Sign in to claim your link
                         </Link>
                         <Link
                             href="/jobs"
@@ -53,8 +50,7 @@ export default function ProfilePageNotFound() {
                 </div>
 
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                    Is this your page? Signing in takes you straight to the publish control on your
-                    profile — your handle and link stay reserved either way.
+                    Is this your page? Sign in to fill in your profile and claim your public link.
                 </p>
             </div>
         </div>

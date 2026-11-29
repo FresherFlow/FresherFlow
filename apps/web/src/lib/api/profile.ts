@@ -53,10 +53,9 @@ export const profileApi = {
             body: JSON.stringify({ username })
         }),
 
-    // No `updateVisibility` here on purpose. Publishing a page is one-way in practice —
-    // crawlers and caches keep what they copied — so the app does not ship a control that
-    // claims to un-publish one. See features/profile/profileSummary.ts. The endpoint still
-    // exists for admin moderation.
+    // No `updateVisibility` here on purpose. A profile becomes public by being filled in;
+    // there is no user-facing private state to toggle. The endpoint still exists for admin
+    // moderation.
 
     publishProfile: () =>
         apiClient<{ publishedAt: string }>('/api/profile/publish', {

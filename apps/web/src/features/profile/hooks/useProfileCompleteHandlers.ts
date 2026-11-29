@@ -36,7 +36,7 @@ export interface ProfileCompleteForm {
  *
  * Both resolve to `true` only when the save actually happened, so the section
  * that submitted can report real saving/saved state, and both are awaited —
- * publishing before the writes land would ship a page missing this data.
+ * navigating away before the writes land would show a page missing this data.
  *
  * The onboarding steps themselves no longer exist: onboarding collects the same
  * fields as the profile editor, so it renders the same sections and injects
@@ -100,7 +100,7 @@ export function useProfileCompleteHandlers(
 
         try {
             // Awaited so a failed save is surfaced here instead of being swallowed and
-            // then published as a page missing the education the user just entered.
+            // then shown on a page missing the education the user just entered.
             await profileApi.updateEducation(payload);
             updateProfileState(payload as any);
             onEducationSaved();
@@ -164,14 +164,9 @@ export function useProfileCompleteHandlers(
 
             const username = user?.username;
             if (username) {
-                try {
-                    await profileApi.publishProfile();
-                    toast.success('Profile complete — your page is live and boosted for recruiters.');
-                    router.push(`/u/${username}`);
-                    return true;
-                } catch {
-                    toast.error('Saved. Publishing your page failed — retry it from your profile.');
-                }
+                toast.success('Your profile is ready — here is your public page.');
+                router.push(`/u/${username}`);
+                return true;
             }
             router.push('/jobs');
             return true;

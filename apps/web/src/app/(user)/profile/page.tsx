@@ -1,6 +1,7 @@
-import { permanentRedirect } from 'next/navigation';
+import ProfileEditor from '@/features/profile/components/editor/ProfileEditor';
 
-// Consolidated into the single /settings page (unlistedjobs-style tabs).
-export default function Page() {
-    permanentRedirect('/account?tab=profile');
+export const dynamic = 'force-dynamic';
+
+export default function ProfilePage() {
+    return <ProfileEditor />;
 }
