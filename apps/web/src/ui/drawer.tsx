@@ -47,12 +47,14 @@ const DRAWER_CONTENT_VARIANTS = {
    *  only, lifted shadow. Its overlay stays transparent so the page behind the
    *  sheet keeps showing through. */
   panel: "mt-0 max-h-96 rounded-t-3xl border-0 border-t pb-4 shadow-2xl",
+  panelTall: "mt-0 max-h-[85svh] rounded-t-3xl border-0 border-t pb-4 shadow-2xl",
 } as const
 
 /** Overlay each content variant brings with it. */
 const DRAWER_OVERLAY_VARIANTS = {
   default: "default",
   panel: "transparent",
+  panelTall: "transparent",
 } as const
 
 const DrawerContent = React.forwardRef<

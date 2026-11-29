@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Input as UiInput } from "@ui-sdk/react/input";
 import { cn } from "@/ui/cn";
 
 /**
@@ -58,7 +59,8 @@ export type InputProps = React.InputHTMLAttributes<HTMLInputElement> & {
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
     ({ className, type, variant = "default", bare = false, ...props }, ref) => {
         return (
-            <input
+            <UiInput
+                {...(props as unknown as React.ComponentProps<typeof UiInput>)}
                 type={type}
                 className={cn(
                     "flex h-11 w-full rounded-xl border border-border bg-card px-4 py-2 text-base sm:text-sm",
@@ -71,7 +73,6 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
                     className
                 )}
                 ref={ref}
-                {...props}
             />
         );
     }

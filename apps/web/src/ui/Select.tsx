@@ -19,6 +19,11 @@ const SelectValue = SelectPrimitive.Value
  * visibly a different control. The job detail rail had one rail with a 40px
  * sharp button directly above a 36px rounded select, which read as a mistake.
  */
+const selectItemVariants = {
+  default: "py-1.5 pl-2 pr-8 text-sm",
+  compact: "py-1 pl-2 pr-7 text-xs",
+} as const
+
 const selectTriggerVariants = {
   default:
     "h-9 rounded-lg px-3 py-2 text-xs",
@@ -138,12 +143,15 @@ SelectLabel.displayName = SelectPrimitive.Label.displayName
 
 const SelectItem = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Item>,
-  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item>
->(({ className, children, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Item> & {
+    itemVariant?: keyof typeof selectItemVariants
+  }
+>(({ className, children, itemVariant = "default", ...props }, ref) => (
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-2 pr-8 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex w-full cursor-default select-none items-center rounded-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      selectItemVariants[itemVariant],
       className
     )}
     {...props}

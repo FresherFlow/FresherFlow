@@ -7,14 +7,13 @@ export interface SmartInputProps
     label?: string;
     icon?: React.ReactNode;
     containerClassName?: string;
-    labelClassName?: string;
     helpText?: React.ReactNode;
     error?: React.ReactNode;
     required?: boolean;
 }
 
 const SmartInput = React.forwardRef<HTMLInputElement, SmartInputProps>(
-    ({ className, value, label, icon, containerClassName, labelClassName, helpText, error, required, id, ...props }, ref) => {
+    ({ className, value, label, icon, containerClassName, helpText, error, required, id, ...props }, ref) => {
         const fallbackId = React.useId();
         const inputId = id ?? fallbackId;
 
@@ -35,7 +34,6 @@ const SmartInput = React.forwardRef<HTMLInputElement, SmartInputProps>(
                           : undefined
                 }
                 label={label}
-                labelClassName={labelClassName}
                 icon={icon}
                 description={helpText}
                 descriptionId={descriptionId}

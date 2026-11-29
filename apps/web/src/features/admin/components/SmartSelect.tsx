@@ -14,7 +14,6 @@ export interface SmartSelectProps extends Omit<React.SelectHTMLAttributes<HTMLBu
     label?: string;
     icon?: React.ReactNode;
     containerClassName?: string;
-    labelClassName?: string;
     helpText?: React.ReactNode;
     error?: React.ReactNode;
     required?: boolean;
@@ -28,7 +27,6 @@ export const SmartSelect = React.forwardRef<HTMLButtonElement, SmartSelectProps>
     label,
     icon,
     containerClassName,
-    labelClassName,
     helpText,
     error,
     required,
@@ -51,7 +49,6 @@ export const SmartSelect = React.forwardRef<HTMLButtonElement, SmartSelectProps>
                       : undefined
             }
             label={label}
-            labelClassName={labelClassName}
             icon={icon}
             description={helpText}
             error={error}

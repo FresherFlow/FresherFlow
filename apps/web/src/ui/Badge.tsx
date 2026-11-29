@@ -13,7 +13,7 @@ const badgeVariants = cva(
                 // text-primary`, which painted the ink colour onto a plane; the
                 // navy tint made every badge compete with actual action buttons.
                 default:
-                    "border-transparent bg-muted text-foreground hover:bg-accent",
+                    "border-transparent bg-muted text-foreground",
                 secondary:
                     "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
                 destructive:

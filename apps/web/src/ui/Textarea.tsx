@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Textarea as UiTextarea } from "@ui-sdk/react/textarea";
 import { cn } from "@/ui/cn";
 
 /**
@@ -9,7 +10,8 @@ export type TextareaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement>;
 const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
     ({ className, ...props }, ref) => {
         return (
-            <textarea
+            <UiTextarea
+                {...(props as unknown as React.ComponentProps<typeof UiTextarea>)}
                 className={cn(
                     // Semantic tokens, not the pre-v4 indirection. Tailwind v4
                     // defines `--color-border` / `--color-card` (see
@@ -26,7 +28,6 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
                     className
                 )}
                 ref={ref}
-                {...props}
             />
         );
     }

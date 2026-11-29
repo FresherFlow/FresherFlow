@@ -8,14 +8,13 @@ export interface SmartTextareaProps
     label?: string;
     icon?: React.ReactNode;
     containerClassName?: string;
-    labelClassName?: string;
     helpText?: React.ReactNode;
     error?: React.ReactNode;
     required?: boolean;
 }
 
 const SmartTextarea = React.forwardRef<HTMLTextAreaElement, SmartTextareaProps>(
-    ({ className, value, label, icon, containerClassName, labelClassName, helpText, error, required, id, ...props }, ref) => {
+    ({ className, value, label, icon, containerClassName, helpText, error, required, id, ...props }, ref) => {
         const fallbackId = React.useId();
         const inputId = id ?? fallbackId;
         const isEmpty = value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0);
@@ -30,7 +29,6 @@ const SmartTextarea = React.forwardRef<HTMLTextAreaElement, SmartTextareaProps>(
                           : undefined
                 }
                 label={label}
-                labelClassName={labelClassName}
                 icon={icon}
                 description={helpText}
                 error={error}

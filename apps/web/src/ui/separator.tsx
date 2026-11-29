@@ -1,19 +1,22 @@
 "use client"
 
 import * as React from "react"
-import * as SeparatorPrimitive from "@radix-ui/react-separator"
+import { Separator as UiSeparator } from "@ui-sdk/react/separator"
 
 import { cn } from "@/ui/cn"
 
-const Separator = React.forwardRef<
-  React.ElementRef<typeof SeparatorPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof SeparatorPrimitive.Root>
->(
+type SeparatorProps = React.ComponentPropsWithoutRef<"div"> & {
+  orientation?: "horizontal" | "vertical"
+  decorative?: boolean
+}
+
+const Separator = React.forwardRef<HTMLDivElement, SeparatorProps>(
   (
     { className, orientation = "horizontal", decorative = true, ...props },
     ref
   ) => (
-    <SeparatorPrimitive.Root
+    <UiSeparator
+      {...(props as unknown as React.ComponentProps<typeof UiSeparator>)}
       ref={ref}
       decorative={decorative}
       orientation={orientation}
@@ -22,10 +25,9 @@ const Separator = React.forwardRef<
         orientation === "horizontal" ? "h-px w-full" : "h-full w-px",
         className
       )}
-      {...props}
     />
   )
 )
-Separator.displayName = SeparatorPrimitive.Root.displayName
+Separator.displayName = "Separator"
 
 export { Separator }
