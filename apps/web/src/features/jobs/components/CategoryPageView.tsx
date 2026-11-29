@@ -36,7 +36,6 @@ import BookmarkIcon from '@heroicons/react/24/outline/BookmarkIcon';
 import ChevronUpIcon from '@heroicons/react/24/solid/ChevronUpIcon';
 import MapIcon from '@heroicons/react/24/outline/MapIcon';
 import ListBulletIcon from '@heroicons/react/24/outline/ListBulletIcon';
-import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/ui/Breadcrumb';
 import { SkillPill } from '@/features/jobs/components/SkillPill';
 import { Button } from '@/ui/Button';
 import { Hint } from '@/ui/Tooltip';
@@ -75,6 +74,56 @@ const CATEGORY_CONFIG = {
     FULL_TIME:  { title: 'Full-Time Jobs',             subtitle: 'Permanent entry-level roles across India',         icon: BriefcaseIcon },
     PART_TIME:  { title: 'Part-Time Jobs',             subtitle: 'Flexible entry-level roles across India',          icon: ClockIcon },
 } satisfies Record<CategoryFeedType, { title: string; subtitle: string; icon: typeof BriefcaseIcon }>;
+
+/** City input with live suggestions drawn from the feed's own location facets. */
+function LocationSearchField({
+    value, onChange, onKeyDown, suggestions,
+}: {
+    value: string;
+    onChange: (value: string) => void;
+    onKeyDown: () => void;
+    suggestions: Record<string, number>;
+}) {
+    const [focused, setFocused] = useState(false);
+    const query = value.trim().toLowerCase();
+    const matches = query
+        ? Object.keys(suggestions).filter((city) => city.toLowerCase().includes(query)).slice(0, 8)
+        : [];
+
+    return (
+        <div className="relative w-full min-w-0">
+            <MapPinIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+                type="text"
+                placeholder="City or location"
+                value={value}
+                onChange={e => onChange(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') onKeyDown(); }}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
+                variant="search"
+                className="pl-9 h-9 w-full"
+            />
+            {focused && matches.length > 0 && (
+                <ul className="absolute left-0 right-0 top-full z-50 mt-1 max-h-56 overflow-auto rounded-xl border border-border bg-card p-1 shadow-lg">
+                    {matches.map((city) => (
+                        <li key={city}>
+                            <button
+                                type="button"
+                                onMouseDown={e => e.preventDefault()}
+                                onClick={() => { onChange(city); setFocused(false); onKeyDown(); }}
+                                className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-foreground hover:bg-muted"
+                            >
+                                <span>{city}</span>
+                                <span className="text-xs text-muted-foreground">{suggestions[city]}</span>
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
 
 // Ticker tag styles per applicationStatus
 const TICKER_TAG_MAP: Record<string, { tag: string; color: string }> = {
@@ -306,82 +355,18 @@ export function CategoryPageView({
         search: search
     }) || config.title;
 
-    const headerPortalContent = type === 'GOVERNMENT' ? (
-        <>
-            <div className="flex items-center shrink-0">
-                <Breadcrumb>
-                    <BreadcrumbList>
-                        <BreadcrumbItem>
-                            <BreadcrumbLink href="/">Home</BreadcrumbLink>
-                        </BreadcrumbItem>
-                        <BreadcrumbSeparator />
-                        <BreadcrumbItem>
-                            <BreadcrumbPage>{config.title}</BreadcrumbPage>
-                        </BreadcrumbItem>
-                    </BreadcrumbList>
-                </Breadcrumb>
-            </div>
-
-            <div className="relative group w-full max-w-xl mx-auto flex-1 lg:ml-6">
-                    <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <Input
-                        type="text"
-                        placeholder="Search exams, posts, departments..."
-                        value={search}
-                        onChange={e => setSearch(e.target.value)}
-                        onKeyDown={e => { if (e.key === 'Enter') submitLiveSearch(); }}
-                        variant="search"
-                        className="pl-9 h-9 w-full"
-                    />
-                    {search && (
-                        <button
-                            onClick={() => { setSearch(''); clearLiveSearch(); }}
-                            aria-label="Clear search"
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-full bg-card border border-border text-muted-foreground p-0.5"
-                        >
-                            <XMarkIcon className="w-3 h-3" />
-                        </button>
-                    )}
-                </div>
-        </>
-    ) : (
-        <>
-            <div className={cn("flex items-center", selectedOpp && isDesktop !== false && "hidden lg:flex")}>
-                <Breadcrumb>
-                    <BreadcrumbList>
-                        <BreadcrumbItem>
-                            <BreadcrumbLink href="/">Home</BreadcrumbLink>
-                        </BreadcrumbItem>
-                        <BreadcrumbSeparator />
-                        <BreadcrumbItem>
-                            <BreadcrumbPage>{config.title}</BreadcrumbPage>
-                        </BreadcrumbItem>
-                    </BreadcrumbList>
-                </Breadcrumb>
-            </div>
-            
-            <div className={cn("relative group w-full max-w-xl mx-auto flex-1 lg:ml-6", selectedOpp && isDesktop !== false && "hidden lg:block")}>
-                    <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                    <Input
-                        type="text"
-                        placeholder="Search roles, companies, skills..."
-                        value={search}
-                        onChange={e => setSearch(e.target.value)}
-                        onKeyDown={e => { if (e.key === 'Enter') submitLiveSearch(); }}
-                        variant="search"
-                        className="pl-9 h-9 w-full"
-                    />
-                    {search && (
-                        <button
-                            onClick={() => { setSearch(''); clearLiveSearch(); }}
-                            aria-label="Clear search"
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-full bg-card border border-border text-muted-foreground p-0.5"
-                        >
-                            <XMarkIcon className="w-3 h-3" />
-                        </button>
-                    )}
-                </div>
-        </>
+    // Breadcrumb is rendered by DesktopNav; this slot carries only the title
+    // and count. Search lives with the dropdowns. Mobile has no global header,
+    // so it keeps its own title row.
+    const headerPortalContent = (
+        <div className="flex items-baseline gap-2 min-w-0">
+            <span className="text-sm font-bold text-foreground tracking-tight truncate">
+                {type === 'GOVERNMENT' ? 'Government Jobs' : dynamicTitle}
+            </span>
+            <span className="text-xs font-medium text-muted-foreground shrink-0 whitespace-nowrap">
+                {countLabel}
+            </span>
+        </div>
     );
 
     // ── Detail pane toggle (persisted) ──────────────────────────────────────
@@ -521,13 +506,16 @@ export function CategoryPageView({
             <div ref={headerRef} className="relative z-30 shrink-0 border-b border-border/50 bg-transparent px-3 backdrop-blur-md md:px-6 pt-2.5 pb-0 space-y-2">
 
             {type === 'GOVERNMENT' ? (
-                /* Govt Compact Top Row: Title/Count left, Filters right.
-                   Search lives in the header on desktop (portaled above) —
-                   the inline box below is mobile-only, like other feeds. */
-                <div className="flex items-center justify-between gap-3 pb-1">
-                    {/* Left: Compact Search Bar (mobile only) + Title/Count */}
-                    <div className="flex items-center gap-3.5 flex-1 min-w-0">
-                        <div className="relative group max-w-md w-full lg:hidden">
+                <>
+                    {/* Title + count first, above the controls */}
+                    <div className="flex items-baseline gap-2 pb-1 min-w-0 lg:hidden">
+                        <span className="text-lg md:text-xl font-bold text-foreground tracking-tight leading-tight truncate">Government Jobs</span>
+                        <span className="text-sm font-medium text-muted-foreground shrink-0 whitespace-nowrap">{countLabel}</span>
+                    </div>
+
+                    {/* Search bar first, filter dropdowns below */}
+                    <div className="flex items-center gap-2 pb-2">
+                        <div className="relative group flex-1 min-w-0">
                             <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                             <Input
                                 type="text"
@@ -535,7 +523,7 @@ export function CategoryPageView({
                                 value={search}
                                 onChange={e => setSearch(e.target.value)}
                                 onKeyDown={e => { if (e.key === 'Enter') submitLiveSearch(); }}
-                                variant="searchGlow"
+                                variant="search"
                                 className="pl-9 h-9 w-full"
                             />
                             {search && (
@@ -544,68 +532,77 @@ export function CategoryPageView({
                                 </button>
                             )}
                         </div>
-                        <div className="hidden lg:flex items-center gap-2 text-sm font-semibold text-muted-foreground whitespace-nowrap">
-                            <span className="text-foreground font-bold">Government Jobs</span>
-                            <span>{countLabel}</span>
+
+                        <div className="flex-1 min-w-0">
+                            <LocationSearchField
+                                value={filters.location ?? ''}
+                                onChange={value => setFilters({ ...filters, location: value.trim() ? value : null })}
+                                onKeyDown={submitLiveSearch}
+                                suggestions={filterAggregates.locations}
+                            />
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0 ml-auto">
+                            <button
+                                onClick={openMobileFilters}
+                                className="lg:hidden h-9 flex items-center gap-2 px-3 rounded-xl border border-border bg-card text-xs font-bold capitalize tracking-widest shrink-0"
+                            >
+                                <FunnelIcon className="w-4 h-4" />
+                                {mobileActiveCount > 0 ? `Filters (${mobileActiveCount})` : 'Filters'}
+                            </button>
+
+                            <div className="hidden lg:flex items-center gap-2 flex-wrap">
+                                <JobsFilterBar filters={filters} setFilters={setFilters} isLoggedIn={!!user} profileOwnedDims={profileOwnedDims} pageType={type ?? undefined} aggregates={filterAggregates} driveDate={driveDate} onDriveDateChange={setDriveDate} driveRadiusKm={driveRadiusKm ?? null} onDriveRadiusChange={setDriveRadiusKm} hasUserLocation={!!userLocation} />
+                            </div>
                         </div>
                     </div>
-
-                    {/* Right: Filters */}
-                    <div className="flex items-center gap-2 shrink-0">
-                        {/* Mobile Filters button */}
-                        <button
-                            onClick={openMobileFilters}
-                            className="lg:hidden h-9 flex items-center gap-2 px-3 rounded-xl border border-border bg-card text-xs font-bold capitalize tracking-widest shrink-0"
-                        >
-                            <FunnelIcon className="w-4 h-4" />
-                            {mobileActiveCount > 0 ? `Filters (${mobileActiveCount})` : 'Filters'}
-                        </button>
-
-                        {/* Desktop filter dropdowns */}
-                        <div className="hidden lg:flex items-center gap-2 flex-wrap">
-                            <JobsFilterBar filters={filters} setFilters={setFilters} isLoggedIn={!!user} profileOwnedDims={profileOwnedDims} pageType={type ?? undefined} aggregates={filterAggregates} driveDate={driveDate} onDriveDateChange={setDriveDate} driveRadiusKm={driveRadiusKm ?? null} onDriveRadiusChange={setDriveRadiusKm} hasUserLocation={!!userLocation} />
-                        </div>
-                    </div>
-                </div>
+                </>
             ) : (
                 <>
-                    {/* Non-govt mobile search bar — inline, full width. Desktop search is portaled to TopHeaderBar */}
-                    <div className="relative group lg:hidden">
-                        <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                        <Input
-                            type="text"
-                            placeholder="Search roles, companies, skills..."
-                            value={search}
-                            onChange={e => setSearch(e.target.value)}
-                            onKeyDown={e => { if (e.key === 'Enter') submitLiveSearch(); }}
-                            variant="search"
-                            className="pl-9 h-9 w-full"
-                        />
-                        {search && (
-                            <button
-                                onClick={() => { setSearch(''); clearLiveSearch(); }}
-                                aria-label="Clear search"
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-full bg-card border border-border text-muted-foreground p-0.5"
-                            >
-                                <XMarkIcon className="w-3 h-3" />
-                            </button>
-                        )}
+                    {/* Title + count first, above the controls */}
+                    <div className="flex items-baseline gap-1.5 pb-1 min-w-0 lg:hidden">
+                        <h1 className="text-lg md:text-xl font-bold text-foreground tracking-tight leading-tight truncate">
+                            {dynamicTitle}
+                        </h1>
+                        <span className="text-sm font-medium text-muted-foreground shrink-0 whitespace-nowrap">
+                            {countLabel}
+                        </span>
                     </div>
 
-                    {/* Title row: Title+Count LEFT | Filters RIGHT */}
-                    <div className="flex items-center justify-between gap-3 pb-2.5">
-                        {/* Left: Title + Count */}
-                        <div className="flex items-baseline gap-1.5 min-w-0">
-                            <h1 className="text-lg md:text-xl font-bold text-foreground tracking-tight leading-tight truncate">
-                                {dynamicTitle}
-                            </h1>
-                            <span className="text-sm font-medium text-muted-foreground shrink-0 whitespace-nowrap">
-                                {countLabel}
-                            </span>
+                    {/* Search bar: keyword + city + radius + Find, then dropdowns below */}
+                    <div className="flex items-center gap-2 pb-2">
+                        <div className="relative group flex-1 min-w-0">
+                            <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                            <Input
+                                type="text"
+                                placeholder="Search roles, companies, skills..."
+                                value={search}
+                                onChange={e => setSearch(e.target.value)}
+                                onKeyDown={e => { if (e.key === 'Enter') submitLiveSearch(); }}
+                                variant="search"
+                                className="pl-9 h-9 w-full"
+                            />
+                            {search && (
+                                <button
+                                    onClick={() => { setSearch(''); clearLiveSearch(); }}
+                                    aria-label="Clear search"
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-full bg-card border border-border text-muted-foreground p-0.5"
+                                >
+                                    <XMarkIcon className="w-3 h-3" />
+                                </button>
+                            )}
                         </div>
 
-                        {/* Right: Filters */}
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex-1 min-w-0">
+                            <LocationSearchField
+                                value={filters.location ?? ''}
+                                onChange={value => setFilters({ ...filters, location: value.trim() ? value : null })}
+                                onKeyDown={submitLiveSearch}
+                                suggestions={filterAggregates.locations}
+                            />
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0 ml-auto">
                             {/* Mobile Filters button */}
                             <button
                                 onClick={openMobileFilters}
@@ -618,7 +615,7 @@ export function CategoryPageView({
                             {/* Desktop filter dropdowns + toggle */}
                             <div className="hidden lg:flex items-center gap-2 flex-wrap">
                                 <JobsFilterBar filters={filters} setFilters={setFilters} isLoggedIn={!!user} profileOwnedDims={profileOwnedDims} pageType={type ?? undefined} aggregates={filterAggregates} driveDate={driveDate} onDriveDateChange={setDriveDate} driveRadiusKm={driveRadiusKm ?? null} onDriveRadiusChange={setDriveRadiusKm} hasUserLocation={!!userLocation} />
-                                
+
                                 {/* View mode switcher (List vs Split) — desktop
                                     only. A coarse-pointer tablet has no split
                                     workspace, so showing it offered a broken mode. */}
@@ -631,8 +628,6 @@ export function CategoryPageView({
                                         onClick={() => { if (showDetail) toggleShowDetail(); }}
                                         className={cn(
                                             'flex items-center justify-center h-7.5 w-8 rounded-md cursor-pointer select-none transition-colors',
-                                            // surface-active is the only selected fill: in dark mode
-                                            // bg-card is darker than the track and read as a hole.
                                             !showDetail
                                                 ? 'bg-surface-active text-surface-active-foreground border border-border-strong'
                                                 : 'text-muted-foreground border border-transparent [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground'
@@ -912,7 +907,7 @@ export function CategoryPageView({
                                 </div>
                             </div>
                         </div>
-                        <Button onClick={() => router.push('/account?tab=profile')} size="cta" label="caps">
+                        <Button onClick={() => router.push('/profile')} size="cta" label="caps">
                             Complete Profile <ChevronRightIcon className="w-4 h-4 ml-2" />
                         </Button>
                     </div>

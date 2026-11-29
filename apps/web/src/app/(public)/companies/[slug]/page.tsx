@@ -1,7 +1,6 @@
 ﻿import type { Metadata } from 'next';
 import Link from 'next/link';
 import { permanentRedirect, notFound } from 'next/navigation';
-import { connection } from 'next/server';
 import { startRouteTrace } from '@/lib/routeMetrics';
 import CompanyLogo from '@/features/companies/components/CompanyLogo';
 import { SITE_URL, CDN_URL } from '@/lib/utils/runtimeConfig';
@@ -35,9 +34,9 @@ import {
 // bust from /api/revalidate, so the page is cached and regenerated once per
 // publish instead of fully re-rendered per visit. `force-dynamic` made every
 // crawler hit pay for a full SSR (directory, slug history, company shard,
-// feed index fallback), which is what drove the Vercel Fluid CPU burn. Miss
-// paths call connection() below so a bogus slug is never written to the ISR
-// cache.
+// feed index fallback), which is what drove the Vercel Fluid CPU burn.
+// connection() on miss paths threw DYNAMIC_SERVER_USAGE inside this ISR path,
+// so bogus slugs now notFound() normally.
 export const revalidate = false;
 // dynamicParams = true: companies published after the last build (or slugs the
 // build-time feed snapshot missed) must render on demand instead of 404ing.
@@ -286,10 +285,6 @@ export default async function CompanyProfilePage({ params }: { params: Promise<{
                     return <CompanyArchiveView companyName={archiveName} slug={properSlug} archivedRoles={[]} />;
                 }
                 trace.end('404');
-                // Never cache a miss: with dynamicParams = true, any slug a
-                // crawler invents renders here. Without this call the 404 is
-                // written to the ISR cache under that invented URL.
-                await connection();
                 notFound();
             }
         }
@@ -335,9 +330,6 @@ export default async function CompanyProfilePage({ params }: { params: Promise<{
 
         if (!everPublished) {
             trace.end('404');
-            // Same rule as above: a slug that was never published is a miss,
-            // not a cacheable page.
-            await connection();
             notFound();
         }
 

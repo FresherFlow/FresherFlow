@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { SITE_TITLE } from '../layout';
+import { SITE_TITLE, SITE_ORIGIN } from '../layout';
 import { HeroSection } from '@/features/landing/HeroSection';
 import { LiveBoard } from '@/features/landing/LiveBoard';
 import { TaglineReveal } from '@/features/landing/TaglineReveal';
@@ -19,10 +19,30 @@ const LANDING_TITLE = SITE_TITLE;
 const LANDING_DESCRIPTION =
     'Off campus jobs, internships and walk in drives for freshers in India — shared by the community, linked straight to official pages.';
 
+// The deployed homepage resolves to the www host; a bare-origin canonical
+// points at a different URL and was reported as a mismatch.
+const CANONICAL_ORIGIN = (() => {
+    try {
+        const url = new URL(SITE_ORIGIN || 'https://www.fresherflow.in');
+        if (url.hostname === 'fresherflow.in') url.hostname = 'www.fresherflow.in';
+        return url.origin;
+    } catch {
+        return 'https://www.fresherflow.in';
+    }
+})();
+
+const WEBSITE_JSON_LD = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    '@id': `${CANONICAL_ORIGIN}/#website`,
+    name: 'FresherFlow',
+    url: `${CANONICAL_ORIGIN}/`,
+};
+
 export const metadata: Metadata = {
     title: { absolute: LANDING_TITLE },
     description: LANDING_DESCRIPTION,
-    alternates: { canonical: '/' },
+    alternates: { canonical: `${CANONICAL_ORIGIN}/` },
     openGraph: {
         siteName: 'FresherFlow',
         title: LANDING_TITLE,
@@ -66,10 +86,15 @@ export default async function LandingPage() {
         <>
             <SmoothScroll />
             {/* No Organization JSON-LD here: the root layout already emits one from
-                <head>, and this block duplicated it with a conflicting shape. */}
+                <head>, and this block duplicated it with a conflicting shape.
+                The WebSite node is homepage-only, so it belongs here. */}
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(WEBSITE_JSON_LD) }}
+            />
 
             <HeroSection newToday={newToday} total={opps.length} />
-            <LiveBoard counts={{ jobs, internships, walkins, govt }} latest={latest} />
+            <LiveBoard counts={{ jobs, internships, walkins, govt }} total={opps.length} latest={latest} />
             <TaglineReveal />
             <ClaimsSection />
         </>

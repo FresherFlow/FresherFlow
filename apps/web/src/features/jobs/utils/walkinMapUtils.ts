@@ -176,18 +176,19 @@ export function matchesFeedType(opp: Opportunity, type: CategoryFeedType | strin
             return isPartTimeOpportunity(opp);
         case 'REMOTE':
             return isRemoteOpportunity(opp);
-        case 'JOB':
+        case 'JOB': {
             // isDriveOpportunity covers walk-in AND off-campus in one check.
-            // Testing only isWalkinOpportunity here let ON_CAMPUS/POOL_CAMPUS
-            // drives without driveDetails appear in the Jobs, Drives and
-            // Off-Campus feeds at the same time.
+            // The feed card DTO omits `category`; the Prisma default is EMPLOYMENT,
+            // so a missing category is a regular employment listing, not a miss.
+            const category = opp.category ?? OpportunityCategory.EMPLOYMENT;
             return (
-                opp.category === OpportunityCategory.EMPLOYMENT &&
+                category === OpportunityCategory.EMPLOYMENT &&
                 !isInternshipOpportunity(opp) &&
                 !isDriveOpportunity(opp) &&
                 !isGovernmentOpportunity(opp) &&
                 !isRemoteOpportunity(opp)
             );
+        }
         default:
             return true;
     }

@@ -71,7 +71,7 @@ export function OnboardingContent() {
     // A deep link (Save on a job, a gated page) carries `?redirect=` all the
     // way to sign-up. Treat it exactly as the login shell does — validated,
     // and only ever an override: with no safe value the destinations below
-    // stay the published profile page and the feed.
+    // stay the public profile page and the feed.
     const redirectParam = useSearchParams().get('redirect');
     const handoffRedirect = useRedirectHandoff();
     const redirectTarget = useMemo(() => {
@@ -221,8 +221,8 @@ export function OnboardingContent() {
         router.push('/jobs');
     };
 
-    // Finish: the save lands on the published page (or the feed when there
-    // is no username to publish under). A deep-linked arrival overrides that
+    // Finish: the save lands on the public profile page (or the feed when there
+    // is no username yet). A deep-linked arrival overrides that
     // with where they actually came from, same as the login shell does.
     const finish = async () => {
         const saved = await handleReadinessSubmit();
@@ -313,7 +313,7 @@ export function OnboardingContent() {
                     disabled={isSaving}
                     className="h-12 flex-1 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-all hover:opacity-90 active-press-soft disabled:opacity-50"
                 >
-                    {isSaving ? 'Publishing…' : 'Finish → publish my page'}
+                    {isSaving ? 'Saving…' : 'Finish → view my page'}
                 </button>
             ) : isSaveStep ? (
                 <button

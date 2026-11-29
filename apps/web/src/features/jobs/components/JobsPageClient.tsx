@@ -119,5 +119,5 @@ export default function JobsPageClient({
         );
     }
 
-    return <CategoryPage type={null} initialData={initialData} />;
+    return <CategoryPage type="JOB" initialData={initialData} />;
 }

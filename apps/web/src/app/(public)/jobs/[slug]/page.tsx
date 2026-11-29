@@ -1,7 +1,6 @@
 import { Opportunity } from '@fresherflow/types';
 import { Metadata } from 'next';
 import { permanentRedirect, notFound } from 'next/navigation';
-import { connection } from 'next/server';
 import { logRouteResult } from '@/lib/observability';
 import { startRouteTrace } from '@/lib/routeMetrics';
 import { Suspense, cache } from 'react';
@@ -152,9 +151,9 @@ type Props = {
 // /api/revalidate, so the page is cached and regenerated once per publish
 // instead of fully re-rendered on every visit. `force-dynamic` here meant every
 // crawler hit paid for a full SSR (feed parse, taxonomy registry, JSON-LD),
-// which is what drove the Vercel Fluid CPU burn. Miss paths call connection()
-// below so a bogus slug still renders dynamically and is never written to the
-// ISR cache.
+// which is what drove the Vercel Fluid CPU burn. Bogus slugs simply notFound();
+// opting a miss out of the cache with connection() throws DYNAMIC_SERVER_USAGE
+// inside this ISR path, so it was removed.
 export const revalidate = false;
 
 // dynamicParams = true: allows newly published jobs to be dynamically generated on their first visit,
@@ -176,7 +175,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const { slug: slugOrId } = await params;
     if (isInvalidSlug(slugOrId)) {
         logRouteResult('/[slug] (crawler)', '404');
-        await connection();
         notFound();
     }
 
@@ -228,7 +226,6 @@ export default async function OpportunityDetailPage({ params }: Props) {
     const trace = startRouteTrace('/jobs/[slug]');
     if (isInvalidSlug(slugOrId)) {
         trace.end('404');
-        await connection();
         notFound();
     }
 
@@ -289,11 +286,6 @@ export default async function OpportunityDetailPage({ params }: Props) {
         //
         if (!opportunityData) {
             trace.end('404');
-            // Never cache a miss: with dynamicParams = true any slug a crawler
-            // invents lands here, and an ISR write per invented URL is exactly
-            // the amplification this route was made dynamic to avoid. Opt this
-            // request out of the cache instead of the whole route.
-            await connection();
             notFound();
         }
 
@@ -348,9 +340,7 @@ export default async function OpportunityDetailPage({ params }: Props) {
         // Only swallow genuine network/fetch failures.
         if (isNextNavigationError(err)) throw err;
         // CDN is temporarily down — render client with null so it can show retry UI
-        // rather than hard 404-ing on a transient error. A transient failure
-        // must not be cached as the page's permanent state.
-        await connection();
+        // rather than hard 404-ing on a transient error.
     }
 
     trace.end(opportunityData ? '200' : '500');

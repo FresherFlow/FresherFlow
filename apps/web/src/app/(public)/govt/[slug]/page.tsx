@@ -1,6 +1,5 @@
 import { Metadata } from 'next';
 import { permanentRedirect, notFound } from 'next/navigation';
-import { connection } from 'next/server';
 import { startRouteTrace } from '@/lib/routeMetrics';
 import { Suspense } from 'react';
 import OpportunityDetailClient from '@/features/jobs/components/detail/OpportunityDetailClient';
@@ -19,8 +18,9 @@ import {
 } from '@/features/jobs/domain/opportunitySeo';
 
 // No ISR timer: freshness is the `government-feed`/`opportunity-*` tag bust
-// from /api/revalidate. The page is cached and regenerated once per publish;
-// miss paths call connection() so bogus slugs still never enter the ISR cache.
+// from /api/revalidate. The page is cached and regenerated once per publish.
+// connection() on miss paths threw DYNAMIC_SERVER_USAGE inside this ISR path,
+// so bogus slugs now notFound() normally.
 export const revalidate = false;
 export const dynamicParams = true;
 
@@ -138,7 +138,6 @@ export default async function GovernmentJobDetailPage({ params }: { params: Prom
     const trace = startRouteTrace('/govt/[slug]');
     if (isInvalidSlug(slug)) {
         trace.end('404');
-        await connection();
         notFound();
     }
 
@@ -155,10 +154,6 @@ export default async function GovernmentJobDetailPage({ params }: { params: Prom
 
         if (!opp) {
             trace.end('404');
-            // Never cache a miss: dynamicParams = true means any invented slug
-            // reaches this branch, and an ISR write per invented URL is the
-            // amplification this route must not add.
-            await connection();
             notFound();
         }
 

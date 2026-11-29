@@ -34,6 +34,17 @@ export function ClaimsSection() {
                     Three rules the board runs on.
                 </h2>
 
+                <p className="mt-5 max-w-[680px] ff-body-6 text-muted-foreground">
+                    Every link opens the employer&apos;s own page. No screenshots, no resellers, no redirect chains.
+                    Four boards, one place to check each morning. Every listing carries its own discussion.
+                </p>
+
+                <ol className="mt-8 list-decimal space-y-2 pl-5 ff-body-6 text-muted-foreground">
+                    <li>Choose one of four boards: jobs, internships, walk in drives or government vacancies.</li>
+                    <li>Open the listing and follow the link to the employer&apos;s own page.</li>
+                    <li>Ask the people who already applied in the listing&apos;s own discussion.</li>
+                </ol>
+
                 <div className="mt-10 border-t border-border">
                     {CLAIMS.map((c) => (
                         <Link

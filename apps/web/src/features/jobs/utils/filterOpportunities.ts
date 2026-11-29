@@ -9,7 +9,7 @@ import {
     type WalkinDrivePeriod,
 } from '@/features/jobs/utils/walkinMapUtils';
 import { getAtsName } from '@/features/jobs/utils/atsSource';
-import { getDeclaredPassoutYears, matchesDeclaredPassoutYear } from '@/features/jobs/domain/passoutYears';
+import { getDeclaredPassoutYears } from '@/features/jobs/domain/passoutYears';
 import { opportunityMatchesSearch } from '@/features/jobs/utils/searchUtils';
 import { matchesProfileFilters } from '@/features/jobs/hooks/useProfileFilters';
 import {
@@ -217,10 +217,10 @@ export function filterOpportunities(opps: Opportunity[], criteria: FeedFilterCri
             }) ||
             (course === 'Diploma' && ((opp as any).allowedDegrees || []).includes(EducationLevel.DIPLOMA));
 
-        // A listing that declares no batch requirement passes any batch filter —
-        // the server's `allowedPassoutYears IS EMPTY` rule. The old title-regex
-        // sniff only ever added exclusions for jobs that never stated a batch.
-        const matchesYear = !selectedYear || matchesDeclaredPassoutYear(opp, selectedYear);
+        // Selecting a batch means "show me listings that state this batch".
+        // Treating an undeclared batch as a match kept ~450 listings in every
+        // selection, so the filter looked broken and the facet count lied.
+        const matchesYear = !selectedYear || getDeclaredPassoutYears(opp).includes(Number(selectedYear));
 
         const matchesExperience = !experience || experience.length === 0 || experience.some(expStr => {
             const oppMin = opp.experienceMin ?? (opp as any).experienceRange?.min ?? 0;
@@ -407,17 +407,14 @@ export function countFilterFacets(opps: Opportunity[], type?: string | null): Fa
         }
     });
 
-    // A listing that declares no batch matches every batch filter, so it belongs
-    // in every bucket: the count has to describe the same predicate
-    // `matchesDeclaredPassoutYear` applies. Inferring a year from the title (what
-    // this used to do) filed listings under a bucket the filter would never
-    // exclude them from, so the badge numbers and the resulting list disagreed.
+    // A count answers "how many listings actually state this batch". Adding every
+    // undeclared listing to every bucket made each year read ~450 and hid which
+    // batches the feed really carries. The filter still treats undeclared as
+    // matching any batch — that is a filter rule, not a fact about the data.
     const declaredYearsByJob = scoped.map((opp) => getDeclaredPassoutYears(opp));
-    const jobsWithoutDeclaredBatch = declaredYearsByJob.filter((declared) => declared.length === 0).length;
     const yearBuckets = new Set(declaredYearsByJob.flat().map(String));
     yearBuckets.forEach((year) => {
-        years[year] = jobsWithoutDeclaredBatch
-            + declaredYearsByJob.filter((declared) => declared.includes(Number(year))).length;
+        years[year] = declaredYearsByJob.filter((declared) => declared.includes(Number(year))).length;
     });
 
     const filteredLocations: Record<string, number> = {};

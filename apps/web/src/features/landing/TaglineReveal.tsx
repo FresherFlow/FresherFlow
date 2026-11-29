@@ -54,6 +54,10 @@ export function TaglineReveal() {
                         </span>
                     ))}
                 </h2>
+                <p className="mx-auto mt-6 max-w-[680px] text-center ff-body-6 text-muted-foreground">
+                    Every listing opens the employer&apos;s own page, so you can check it is real before you apply.
+                    Four boards, one place to check each morning. No account needed to read the board.
+                </p>
             </div>
         </section>
     );

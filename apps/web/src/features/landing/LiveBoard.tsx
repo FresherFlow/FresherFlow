@@ -1,16 +1,12 @@
-import Link from 'next/link';
 import type { OpportunityCardDTO } from '@fresherflow/types';
+import { HeroFlow, type HeroFlowCounts } from './HeroFlow';
 import { LatestJobsList } from './LatestJobsList';
 
-export interface LiveBoardCounts {
-    jobs: number;
-    internships: number;
-    walkins: number;
-    govt: number;
-}
+export type LiveBoardCounts = HeroFlowCounts;
 
 interface LiveBoardProps {
     counts: LiveBoardCounts;
+    total: number;
     latest: OpportunityCardDTO[];
 }
 
@@ -22,14 +18,7 @@ interface LiveBoardProps {
  * left, the five most recent postings on the right. Counts are read from the
  * feed, never written by hand.
  */
-export function LiveBoard({ counts, latest }: LiveBoardProps) {
-    const rows = [
-        { name: 'Off campus jobs', count: counts.jobs, href: '/jobs' },
-        { name: 'Internships', count: counts.internships, href: '/jobs/internships' },
-        { name: 'Walk in drives', count: counts.walkins, href: '/drives/walk-in' },
-        { name: 'Government', count: counts.govt, href: '/govt' },
-    ];
-
+export function LiveBoard({ counts, total, latest }: LiveBoardProps) {
     return (
         <section aria-labelledby="board-heading" className="border-b border-border">
             <div className="mx-auto max-w-[1200px] px-5 sm:px-8 py-10 sm:py-20">
@@ -40,25 +29,12 @@ export function LiveBoard({ counts, latest }: LiveBoardProps) {
                         </h2>
                         <p className="ff-body-3 ff-measure mt-4 text-muted-foreground">
                             Four boards, fed by the community and refreshed when something is
-                            published.
+                            published. Every posting links to the employer&apos;s own page. No
+                            account is needed to read the board.
                         </p>
 
-                        <div className="mt-8 border-t border-border">
-                            {rows.map((r) => (
-                                <Link
-                                    key={r.name}
-                                    href={r.href}
-                                    className="group flex items-baseline justify-between gap-6 border-b border-border py-4 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:text-muted-foreground"
-                                >
-                                    <span className="ff-body-1">{r.name}</span>
-                                    <span className="ff-caption-2 whitespace-nowrap tabular-nums text-muted-foreground">
-                                        <b className="ff-body-1 text-foreground">
-                                            {r.count.toLocaleString('en-IN')}
-                                        </b>{' '}
-                                        live
-                                    </span>
-                                </Link>
-                            ))}
+                        <div className="mt-8">
+                            <HeroFlow counts={counts} total={total} />
                         </div>
                     </div>
 

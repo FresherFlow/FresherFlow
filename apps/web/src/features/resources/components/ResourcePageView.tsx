@@ -2,7 +2,6 @@
 
 import { cn } from '@fresherflow/ui/utils/cn';
 import { useMemo, useEffect, useState, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { useFeedHeader } from '@/lib/providers/FeedHeaderProvider';
 import { ResourcesFeed, ResourceSector } from '@fresherflow/types';
 import { ResourceCard } from '@/features/resources/components/ResourceCard';
@@ -10,7 +9,6 @@ import MagnifyingGlassIcon from '@heroicons/react/24/outline/MagnifyingGlassIcon
 import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
 import AcademicCapIcon from '@heroicons/react/24/outline/AcademicCapIcon';
 import ChevronDownIcon from '@heroicons/react/24/outline/ChevronDownIcon';
-import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/ui/Breadcrumb';
 import { Input } from '@/ui/Input';
 import { EmptyState } from '@/ui/EmptyState';
 import { SkillPill } from '@/features/jobs/components/SkillPill';
@@ -39,13 +37,8 @@ export function ResourcePageView({ feed }: { feed: ResourcesFeed }) {
     const [isSkillsOpen, setIsSkillsOpen] = useState(false);
 
     const { setCount } = useFeedHeader();
-    const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
 
     const skillsRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        setPortalTarget(document.getElementById('top-header-portal-target'));
-    }, []);
 
     useEffect(() => {
         const listener = (e: MouseEvent | TouchEvent) => {
@@ -93,40 +86,6 @@ export function ResourcePageView({ feed }: { feed: ResourcesFeed }) {
         return () => setCount(null);
     }, [filteredResources.length, setCount]);
 
-    const headerPortalContent = (
-        <>
-            <div className="flex items-center lg:flex">
-                <Breadcrumb>
-                    <BreadcrumbList>
-                        <BreadcrumbItem>
-                            <BreadcrumbLink href="/">Home</BreadcrumbLink>
-                        </BreadcrumbItem>
-                        <BreadcrumbSeparator />
-                        <BreadcrumbItem>
-                            <BreadcrumbPage>Prep Resources</BreadcrumbPage>
-                        </BreadcrumbItem>
-                    </BreadcrumbList>
-                </Breadcrumb>
-            </div>
-            
-            <div className="relative group w-full max-w-xl mx-auto flex-1 lg:ml-6 hidden lg:block">
-                <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
-                <Input
-                    type="text"
-                    placeholder="Search resources, guides, materials..."
-                    value={search}
-                    onChange={e => setSearch(e.target.value)}
-                    className="h-9 w-full"
-                />
-                {search && (
-                    <button onClick={() => setSearch('')} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground rounded-full p-0.5 hover:bg-muted">
-                        <XMarkIcon className="w-3 h-3" />
-                    </button>
-                )}
-            </div>
-        </>
-    );
-
     const toggleSkill = (skill: string) => {
         setActiveSkills(prev => 
             prev.includes(skill) ? prev.filter(s => s !== skill) : [...prev, skill]
@@ -135,8 +94,6 @@ export function ResourcePageView({ feed }: { feed: ResourcesFeed }) {
 
     return (
         <div className="w-full max-w-7xl mx-auto flex flex-col" style={{ height: 'calc(100vh - 3.5rem)' }}>
-            {portalTarget && headerPortalContent ? createPortal(headerPortalContent, portalTarget) : null}
-
             {/* Sticky header */}
             <div className="shrink-0 bg-background/95 border-b border-border/50 px-3 md:px-6 pt-3 pb-0 space-y-2.5">
                 <div className="relative group lg:hidden">

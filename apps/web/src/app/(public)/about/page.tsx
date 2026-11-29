@@ -141,7 +141,7 @@ const ecosystem: EcosystemItem[] = [
         description:
             'Public proof-of-work profiles where students can showcase GitHub repositories, live projects, and technical skills directly to recruiters.',
         linkText: 'Create Profile',
-        href: '/account?tab=profile',
+        href: '/profile',
         external: false,
     },
     {
