@@ -20,6 +20,7 @@ import {
     INTERNATIONAL_CITIES_MAP,
     CANONICAL_EDUCATION,
 } from './metadata.js';
+import { cachedRegex } from './cached-regex.js';
 import { normalizeCourseArray } from '@fresherflow/constants';
 
 export const SOFT_SKILL_BLOCKLIST = new Set([
@@ -199,8 +200,8 @@ export function matchFromCdn(rawText: string, existingLocations: string[] = []):
         const isVeryShort = lowerSkill.length <= 2 && /^[a-z]$/i.test(lowerSkill);
         const escaped = lowerSkill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const pattern = isVeryShort
-            ? new RegExp(`(?:^|\\s)(${escaped})(?:\\s|$|[,;.])`, 'i')   // strict: spaces/punctuation only
-            : new RegExp(`(?:^|[^a-zA-Z0-9+#._/-])(${escaped})(?:$|[^a-zA-Z0-9+#._/-])`, 'i');
+            ? cachedRegex(`(?:^|\\s)(${escaped})(?:\\s|$|[,;.])`, 'i')   // strict: spaces/punctuation only
+            : cachedRegex(`(?:^|[^a-zA-Z0-9+#._/-])(${escaped})(?:$|[^a-zA-Z0-9+#._/-])`, 'i');
         if (pattern.test(lowerText)) {
             skillsFound.add(canonicalSkill);
         }
@@ -238,7 +239,7 @@ export function matchFromCdn(rawText: string, existingLocations: string[] = []):
                 if (GENERIC_COURSE_SKIP.has(courseName)) continue;
 
                 const escaped = courseName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                const pattern = new RegExp(`(?:^|[^a-zA-Z0-9/.])(${escaped})(?:$|[^a-zA-Z0-9/.])`, 'i');
+                const pattern = cachedRegex(`(?:^|[^a-zA-Z0-9/.])(${escaped})(?:$|[^a-zA-Z0-9/.])`, 'i');
                 if (pattern.test(text)) {
                     coursesFound.add(courseName);
                     degreesFound.add(level);
@@ -274,7 +275,7 @@ export function matchFromCdn(rawText: string, existingLocations: string[] = []):
     for (const [lowerCity, canonicalCity] of INDIAN_CITIES_MAP.entries()) {
         if (lowerCity.length < 3) continue;
         const escaped = lowerCity.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const pattern = new RegExp(`(?:^|[^a-zA-Z])(${escaped})(?:$|[^a-zA-Z])`, 'i');
+        const pattern = cachedRegex(`(?:^|[^a-zA-Z])(${escaped})(?:$|[^a-zA-Z])`, 'i');
         if (pattern.test(lowerText)) {
             // Canonical alias resolution: both Bengaluru + Bangalore → Bangalore
             const city = CITY_ALIASES[canonicalCity] || canonicalCity;
@@ -296,7 +297,7 @@ export function matchFromCdn(rawText: string, existingLocations: string[] = []):
         for (const [lowerCity, canonicalCity] of INTERNATIONAL_CITIES_MAP.entries()) {
             if (lowerCity.length < 3) continue;
             const escaped = lowerCity.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            const pattern = new RegExp(`(?:^|[^a-zA-Z])(${escaped})(?:$|[^a-zA-Z])`, 'i');
+            const pattern = cachedRegex(`(?:^|[^a-zA-Z])(${escaped})(?:$|[^a-zA-Z])`, 'i');
             if (pattern.test(lowerText)) {
                 internationalCitiesFound.add(canonicalCity);
             }

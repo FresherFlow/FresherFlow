@@ -1,6 +1,7 @@
 import { State, City } from 'country-state-city';
 import { StructuredLocation } from '@fresherflow/types';
 import { CITY_TO_STATE, isStateName } from '@fresherflow/constants';
+import { cachedRegex } from './cached-regex.js';
 
 // Load Indian states and cities once for case-insensitive fallback lookup
 const statesInIndia = State.getStatesOfCountry('IN') || [];
@@ -120,7 +121,7 @@ export function cleanAndResolveLocations(rawLocations: string[]): { locations: s
             let bestCityMatch: typeof citiesInIndia[0] | null = null;
             for (const city of citiesInIndia) {
                 // Must match whole word
-                const regex = new RegExp(`\\b${city.name.toLowerCase()}\\b`, 'i');
+                const regex = cachedRegex(`\\b${city.name.toLowerCase()}\\b`, 'i');
                 if (regex.test(lower)) {
                     if (!bestCityMatch || city.name.length > bestCityMatch.name.length) {
                         bestCityMatch = city;
