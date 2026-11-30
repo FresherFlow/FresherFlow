@@ -16,11 +16,13 @@ Answer "what is open and does it fit me?" using FresherFlow's published feed, wi
 ## MCP tools used
 
 - `get_jobs` — search the public feed. No sign-in needed.
+- `find_walkins` — walk-in drives: dated events at a physical venue. Takes a city/area, optional coordinates with radius, a drive-date window and skills; returns venue, dates, distanceKm, score and matchReasons.
 - `get_job` — full details for one listing by exact slug or id, from a `get_jobs` result.
 - `submit_opportunity` — only as a duplicate check before adding a job, never as part of this workflow.
 
 ## Workflow
 
+0. For a walk-in question — "near me", a city, "this weekend", "suitable walk-in" — call `find_walkins` with the city/area and a date window or skills. Use `get_jobs({ type: 'walk-in' })` only for a flat browse. A drive with no exact venue coordinates reports `distanceKm: null`; never turn a city centre into an exact distance. Walk-in is spelled `walk-in` for browse and listing tools, `walkin` for `submit_opportunity`, and `WALK_IN` in `recruitmentMethod`.
 1. Call `get_jobs` with the filters the user gave. `q` matches title or company; `city` and `company` match by **substring**; `type` accepts `internship`, `walk-in` or `government`. Results are newest first, 20 per page by default.
 2. If there are more results, follow the response's `nextPage` hint rather than broadening the query silently.
 3. Call `get_job` with a result's slug or id when the user needs eligibility, skills, salary, description or the application link.

@@ -180,7 +180,17 @@ function loadBaseline() {
 }
 
 const files = walk(SRC).filter((file) => !isTestFile(file));
-const findings = { deadShims: [], backEdges: [], routeLeaks: [], uiOutward: [], isrTimers: [], unroutedFiles: [] };
+const findings = { deadShims: [], backEdges: [], routeLeaks: [], uiOutward: [], isrTimers: [], unroutedFiles: [], adminLeaks: [] };
+
+// Modules whose endpoint map must never be statically imported from anything
+// the anonymous homepage renders. Dynamic, client-only admin imports are fine.
+const STATIC_ADMIN_IMPORT = /^\s*import\s[^\n]*?from\s+['"](?:@\/)?(?:lib\/api\/admin(?:-auth)?|lib\/auth\/AdminContext|features\/admin\/layout\/AdminSidebar)['"]/m;
+function isPublicShell(posix) {
+    return posix.startsWith('apps/web/src/app/(public)/')
+        || posix === 'apps/web/src/app/layout.tsx'
+        || posix.startsWith('apps/web/src/features/navigation/')
+        || posix.startsWith('apps/web/src/features/shell/');
+}
 
 for (const file of files) {
     const posix = toPosix(relative(ROOT, file));
@@ -188,6 +198,12 @@ for (const file of files) {
     const specs = importSpecifiers(source);
 
     const withoutComments = stripComments(source);
+
+    if (isPublicShell(posix) && STATIC_ADMIN_IMPORT.test(withoutComments)) {
+        findings.adminLeaks.push(
+            `${posix} → statically imports an admin-only client module (ships the admin API map to anonymous visitors)`,
+        );
+    }
 
     if (posix.startsWith('apps/web/src/app/(public)/')) {
         const match = withoutComments.match(NUMERIC_REVALIDATE);
