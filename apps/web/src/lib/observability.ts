@@ -8,7 +8,7 @@ const counts: Record<string, number> = {};
 
 export function logRouteResult(
   route: string,
-  result: '200' | '404' | '301' | '302' | '307' | '308' | '429' | '500' | '503'
+  result: '200' | '404' | '301' | '302' | '307' | '308' | '400' | '429' | '500' | '503'
 ) {
   if (process.env.NODE_ENV !== 'development') return;
 

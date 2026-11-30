@@ -14,8 +14,20 @@ import { startRouteTrace } from '@/lib/routeMetrics';
 export const revalidate = false;
 export const dynamic = 'force-dynamic';
 
+const DEFAULT_LIMIT = 50;
+const MAX_LIMIT = 50;
+
+/** Strict positive integer, or null when the caller supplied something invalid. */
+function parsePageParam(raw: string | null, fallback: number, max?: number): number | null {
+    if (raw === null || raw.trim() === '') return fallback;
+    if (!/^\d+$/.test(raw)) return null;
+    const value = Number(raw);
+    if (!Number.isSafeInteger(value) || value < 1 || (max !== undefined && value > max)) return null;
+    return value;
+}
+
 /**
- * GET /api/public/feed?type=ALL|GOVERNMENT
+ * GET /api/public/feed?type=ALL|GOVERNMENT&limit=1..50&page=1..N
  *
  * Same-origin feed delivery for the browser. Route components serialize only
  * the first page of jobs into the HTML (keeps view-source light), so the
@@ -31,6 +43,16 @@ async function servePublicFeed(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const requested = (searchParams.get('type') || 'ALL').toUpperCase();
     const isGovernment = requested === Sector.GOVERNMENT;
+    const limit = parsePageParam(searchParams.get('limit'), DEFAULT_LIMIT, MAX_LIMIT);
+    const page = parsePageParam(searchParams.get('page'), 1);
+
+    if (limit === null || page === null) {
+        trace.end('400');
+        return NextResponse.json(
+            { error: 'Invalid limit or page. limit must be 1-' + MAX_LIMIT + ', page must be >= 1.' },
+            { status: 400 },
+        );
+    }
 
     try {
         let feed: BootstrapFeedResponse | null = null;
@@ -53,10 +75,21 @@ async function servePublicFeed(request: NextRequest) {
 
         trace.end('200');
 
+        // Slice before serialising: an anonymous request can never receive the
+        // whole feed in one response, whatever it asks for.
+        const total = feed.count ?? feed.opportunities.length;
+        const start = (page - 1) * limit;
+        const opportunities = feed.opportunities.slice(start, start + limit);
+        const hasMore = start + opportunities.length < feed.opportunities.length;
+
         return NextResponse.json(
             {
-                opportunities: feed.opportunities,
-                count: feed.count ?? feed.opportunities.length,
+                opportunities,
+                count: total,
+                page,
+                limit,
+                hasMore,
+                nextPage: hasMore ? page + 1 : null,
                 generatedAt: feed.generatedAt,
             },
             {

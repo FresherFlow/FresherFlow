@@ -22,7 +22,7 @@ import { logRouteResult } from './observability';
  * module from the Edge proxy (use `lib/observability.ts` there).
  */
 
-export type RouteStatus = '200' | '301' | '302' | '307' | '308' | '404' | '429' | '500' | '503';
+export type RouteStatus = '200' | '301' | '302' | '307' | '308' | '400' | '404' | '429' | '500' | '503';
 
 interface RouteSample {
     route: string;
