@@ -1,7 +1,8 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useRef } from 'react';
-import { adminAuthApi, clearAdminAccessToken, getAdminAccessToken } from '@/lib/api/client';
+import { clearAdminAccessToken, getAdminAccessToken } from '@/lib/api/client';
+import { adminAuthApi } from '@/lib/api/admin-auth';
 import { adminApi } from '@/lib/api/admin';
 import { AuthContext } from '@/lib/auth/AuthContext';
 import { useRouter } from 'next/navigation';

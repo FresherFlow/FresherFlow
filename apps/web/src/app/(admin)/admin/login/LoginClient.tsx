@@ -8,7 +8,8 @@ import { BriefcaseIcon, ChatBubbleLeftRightIcon, FlagIcon, ShieldCheckIcon } fro
 import { startRegistration, startAuthentication } from '@simplewebauthn/browser';
 import toast from 'react-hot-toast';
 
-import { adminAuthApi, setAdminAccessToken } from '@/lib/api/client';
+import { setAdminAccessToken } from '@/lib/api/client';
+import { adminAuthApi } from '@/lib/api/admin-auth';
 import { getErrorMessage } from '@/lib/utils/error';
 import { Card, CardContent } from '@/ui/Card';
 import { PasskeySignIn } from './_components/PasskeySignIn';

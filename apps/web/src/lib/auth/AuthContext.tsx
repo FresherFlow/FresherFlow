@@ -451,8 +451,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setUser(null);
             setProfile(null);
             const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/jobs';
-            const loginUrl = `/login?expired=true${currentPath && currentPath !== '/login' ? `&redirect=${encodeURIComponent(currentPath)}` : ''}`;
-            window.location.replace(loginUrl);
+            // Expiring a session on a public page must not bounce the visitor to
+            // login. Clear the session and let them continue as a guest there.
+            const appPaths = ['/account', '/profile', '/dashboard', '/saved', '/alerts', '/settings', '/tracker', '/referral', '/feedback', '/notifications', '/followed-companies', '/onboarding', '/choose-username', '/moderator', '/admin'];
+            if (appPaths.some((path) => currentPath === path || currentPath.startsWith(`${path}/`))) {
+                const loginUrl = `/login?expired=true&redirect=${encodeURIComponent(currentPath)}`;
+                window.location.replace(loginUrl);
+            }
         };
         window.addEventListener('fresherflow-unauthorized', handleUnauthorized);
         return () => window.removeEventListener('fresherflow-unauthorized', handleUnauthorized);

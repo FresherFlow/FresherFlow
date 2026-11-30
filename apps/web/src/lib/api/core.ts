@@ -308,12 +308,6 @@ function shouldAttemptSessionRefresh(endpoint: string): boolean {
         '/api/auth/handshake',
         '/api/auth/register',
         '/api/auth/refresh',
-        '/api/admin/auth/login/options',
-        '/api/admin/auth/login/verify',
-        '/api/admin/auth/login/totp',
-        '/api/admin/auth/register/options',
-        '/api/admin/auth/register/verify',
-        '/api/admin/auth/refresh',
     ];
 
     return !authEndpointsThatShouldNotRefresh.some((prefix) => endpoint.startsWith(prefix));

@@ -160,6 +160,7 @@ export default function PublicProfileClient({
     const { views } = usePublicProfileView({
         username: user?.username ?? null,
         userId: user?.id ?? '',
+        viewerId: authUser?.id ?? null,
         enabled: variant === 'public' && Boolean(user?.id),
     });
 
@@ -286,7 +287,7 @@ export default function PublicProfileClient({
         if (typeof navigator !== 'undefined' && navigator.share) {
             try {
                 await navigator.share({
-                    title: `${displayName} — Fresher profile`,
+                    title: `${displayName} | FresherFlow`,
                     text: profile.headline || `Check out ${displayName} on FresherFlow`,
                     url: profileUrl(),
                 });

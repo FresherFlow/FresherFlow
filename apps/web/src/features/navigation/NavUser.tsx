@@ -71,7 +71,7 @@ export function NavUser() {
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton asChild tooltip="Log in">
-            <Link href="/login">
+            <Link href="/login" prefetch={false}>
               <LogIn />
               <span>Log in</span>
             </Link>

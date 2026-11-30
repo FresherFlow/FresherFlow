@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { adminAuthApi } from "@/lib/api/client";
+import { adminAuthApi } from "@/lib/api/admin-auth";
 import toast from 'react-hot-toast';
 import { Button } from "@/ui/Button";
 import { Input } from "@/ui/Input";

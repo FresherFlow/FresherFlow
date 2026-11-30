@@ -35,7 +35,10 @@ export const ATS_PROVIDERS: AtsProviderInfo[] = [
     { id: 'smartrecruiters', name: 'SmartRecruiters', hosts: ['smartrecruiters.com'], logoDomain: 'smartrecruiters.com' },
     { id: 'oracle', name: 'Oracle HCM', hosts: ['oraclecloud.com'], logoDomain: 'oracle.com' },
     { id: 'zoho', name: 'Zoho Recruit', hosts: ['zohorecruit.com', 'recruit.zoho.com'], logoDomain: 'zoho.com' },
-    { id: 'freshteam', name: 'Freshteam', hosts: ['freshteam.com'], logoDomain: 'freshteam.com' },
+    // Google's favicon service has no favicon for freshteam.com (404 + 16x16 globe).
+    // Freshteam is a Freshworks product; freshworks.com serves a real 128x128 mark,
+    // so fall back to the parent brand instead of rendering no logo at all.
+    { id: 'freshteam', name: 'Freshteam', hosts: ['freshteam.com'], logoDomain: 'freshworks.com' },
     { id: 'keka', name: 'Keka', hosts: ['keka.com'], logoDomain: 'keka.com' },
     { id: 'darwinbox', name: 'Darwinbox', hosts: ['darwinbox.com', 'darwinbox.in'], logoDomain: 'darwinbox.com' },
     { id: 'eightfold', name: 'Eightfold', hosts: ['eightfold.ai'], logoDomain: 'eightfold.ai' },

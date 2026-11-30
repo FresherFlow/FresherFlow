@@ -27,6 +27,7 @@ const ATS_DOMAINS: string[] = [
     'breezy.hr',
     'talismatic.com',
     'keka.com',
+    'freshteam.com',
     'darwinbox.in',
     'zohorecruit.in',
     'goodfit.so',

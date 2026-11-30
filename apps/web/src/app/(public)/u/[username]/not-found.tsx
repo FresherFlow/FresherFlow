@@ -19,7 +19,7 @@ export default function ProfilePageNotFound() {
             <div className="w-full max-w-lg space-y-5">
                 <div className="flex items-center gap-3 font-record text-micro uppercase text-muted-foreground" style={{ letterSpacing: '0.14em' }}>
                     <span className="h-1.75 w-1.75 rounded-full bg-warning" aria-hidden />
-                    Fresher profile
+                    Profile
                     <span className="h-px flex-1 bg-border" aria-hidden />
                     <span>Not found</span>
                 </div>

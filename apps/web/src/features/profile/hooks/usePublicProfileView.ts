@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { apiClient } from '@/lib/api/core';
-import { authApi } from '@/lib/api/auth';
 
 const SESSION_KEY_PREFIX = 'ff_view_session_';
 
@@ -25,10 +24,13 @@ function createViewerSession(): string {
 export function usePublicProfileView({
     username,
     userId,
+    viewerId,
     enabled = true,
 }: {
     username: string | null;
     userId: string;
+    /** The current viewer from AuthContext. No network call is needed to know if they own the page. */
+    viewerId?: string | null;
     enabled?: boolean;
 }) {
     const [views, setViews] = useState<number | null>(null);
@@ -60,17 +62,12 @@ export function usePublicProfileView({
         )
             .then((data) => {
                 if (cancelled || !data) return;
-                // The counter is owner-only, so it takes a second call to know who is looking.
-                authApi
-                    .me()
-                    .then((me) => {
-                        const mine = (me as { user?: { id?: string } })?.user?.id === userId;
-                        setIsOwner(mine);
-                        if (mine) setViews(data.views);
-                    })
-                    .catch(() => {
-                        /* a visitor — no counter to show */
-                    });
+                // Ownership is already known from the session context. Calling
+                // /api/auth/me here made an anonymous public-page visit trigger a
+                // 401 and a global redirect to /login.
+                const mine = Boolean(viewerId && viewerId === userId);
+                setIsOwner(mine);
+                if (mine) setViews(data.views);
             })
             .catch(() => {
                 /* view counting must never break the page */
@@ -79,7 +76,7 @@ export function usePublicProfileView({
         return () => {
             cancelled = true;
         };
-    }, [username, userId, enabled]);
+    }, [username, userId, viewerId, enabled]);
 
     return { views, isOwner };
 }

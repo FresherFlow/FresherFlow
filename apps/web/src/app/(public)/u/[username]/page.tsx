@@ -5,6 +5,7 @@ import PublicProfileClient from '@/features/profile/components/public/PublicProf
 import { type PublicProfile } from '@/features/profile/publicProfile';
 import { toPublicProfile, toPublicProfileData } from '@/features/profile/mapToPublicProfile';
 import { serverApiClient } from '@/lib/api/server-client';
+import { SITE_URL } from '@/lib/utils/runtimeConfig';
 
 // Public profiles have no API→web invalidation channel, so this is the one route
 // allowlisted for a time-based window (root AGENTS.md → ISR and caching policy).
@@ -61,6 +62,15 @@ const getProfile = cache(async (username: string): Promise<PublicProfile | null>
     }
 });
 
+function safeJsonLd(value: unknown): string {
+    return JSON.stringify(value).replace(/&/g, '\\u0026').replace(/</g, '\\u003c').replace(/>/g, '\\u003e');
+}
+
+function linkHref(value: string | null): string | null {
+    if (!value) return null;
+    return value.startsWith('http') ? value : `https://${value}`;
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
     const { username } = await params;
     const profile = await getProfile(username);
@@ -69,28 +79,33 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         return { title: { absolute: 'Profile not found — FresherFlow' }, robots: { index: false, follow: false } };
     }
     const name = profile.fullName || username;
-    const headline = profile.headline || `${profile.degree || 'Fresher'} · ${profile.gradYear ?? ''}`.trim();
-    const description = headline
-        ? `${headline} · Skills: ${(profile.skills || []).slice(0, 5).join(', ')}`
-        : `View ${name}'s fresher profile on FresherFlow.`;
+    const skills = (profile.skills || []).slice(0, 5).join(', ');
+    const headline = profile.headline || [profile.degree, profile.gradYear].filter(Boolean).join(' · ');
+    // The person's name is the query; the root template adds "| FresherFlow".
+    const description = [
+        headline,
+        skills ? `Skills: ${skills}.` : '',
+    ].filter(Boolean).join('. ') || `${name} on FresherFlow.`;
+    const socialTitle = `${name} | FresherFlow`;
+
     // No OG image: a profile has no shareable asset, and inheriting the site-wide
     // `/opengraph-image` would put a generic brand card on a personal URL.
     return {
-        title: `${name} — Fresher Profile`,
+        title: name,
         description,
         // Profiles are indexed by username only, so the canonical is the one URL
         // that must never be a variant. Without it, a profile reachable under two
         // casings splits its own signals.
         alternates: { canonical: `/u/${username}` },
         openGraph: {
-            title: `${name} — Fresher Profile`,
+            title: socialTitle,
             description,
             type: 'profile',
             url: `/u/${username}`,
         },
         twitter: {
             card: 'summary',
-            title: `${name} — Fresher Profile`,
+            title: socialTitle,
             description,
         },
     };
@@ -107,5 +122,36 @@ export default async function PublicProfilePage({ params }: PageProps) {
         notFound();
     }
 
-    return <PublicProfileClient data={toPublicProfileData(profile)} />;
+    const name = profile.fullName || username;
+    const canonical = `${SITE_URL || 'https://fresherflow.in'}/u/${username}`;
+    const sameAs = [profile.linkedinUrl, profile.githubUrl, profile.portfolioUrl]
+        .map(linkHref)
+        .filter((href): href is string => Boolean(href));
+    const structuredData = {
+        '@context': 'https://schema.org',
+        '@type': 'ProfilePage',
+        '@id': `${canonical}#webpage`,
+        url: canonical,
+        name: `${name} | FresherFlow`,
+        mainEntity: {
+            '@type': 'Person',
+            '@id': `${canonical}#person`,
+            name,
+            url: canonical,
+            ...(profile.headline ? { description: profile.headline } : {}),
+            ...(profile.skills?.length ? { knowsAbout: profile.skills } : {}),
+            ...(sameAs.length ? { sameAs } : {}),
+            ...(profile.collegeName ? { alumniOf: { '@type': 'CollegeOrUniversity', name: profile.collegeName } } : {}),
+        },
+    };
+
+    return (
+        <>
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: safeJsonLd(structuredData) }}
+            />
+            <PublicProfileClient data={toPublicProfileData(profile)} />
+        </>
+    );
 }

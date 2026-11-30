@@ -13,8 +13,15 @@ import { NotificationsDropdown } from '@/features/notifications/components/Notif
 import { Sheet, SheetContent, SheetTitle } from '@/ui/Sheet';
 import { useTheme } from '@/lib/providers/ThemeContext';
 import { Moon, Sun } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { MobileNavTree } from '@/features/navigation/AppSidebar';
-import { AdminMobileNavTree } from '@/features/admin/layout/AdminSidebar';
+
+// Static import here pulled AdminSidebar -> AdminContext -> adminApi into the
+// anonymous homepage chunk. ssr:false keeps it out of the first-load payload.
+const AdminMobileNavTree = dynamic(
+    () => import('@/features/admin/layout/AdminSidebar').then((m) => m.AdminMobileNavTree),
+    { ssr: false },
+);
 
 import { getNavRoutes, isSidebarPage } from './routeConfig';
 import { getAdminTitle } from './headerContent';

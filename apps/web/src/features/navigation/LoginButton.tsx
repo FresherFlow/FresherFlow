@@ -23,6 +23,9 @@ export function LoginButton({ className }: { className?: string }) {
     return (
         <Link
             href="/login"
+            // /login redirects to the app subdomain on the production host.
+            // RSC prefetch would issue a cross-origin request that fails CORS.
+            prefetch={false}
             className={cn(
                 'inline-flex h-8 shrink-0 items-center rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground',
                 'ff-press motion-reduce:transform-none [@media(hover:hover)_and_(pointer:fine)]:hover:border-foreground/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted',
