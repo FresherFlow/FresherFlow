@@ -26,7 +26,7 @@ const FeedScreen: React.FC<Props> = memo(({ navigation }: Props) => {
   const { showSuccess } = useToast();
   
   // App-level state to pass down
-  const { isSaved, toggleSave, savedJobs } = useSaved();
+  const { isSaved, toggleSave } = useSaved();
   const { unreadCount } = useNotifications();
   const unseenFeedCount = useNotificationStore(s => s.unseenFeedCount);
 
@@ -56,6 +56,10 @@ const FeedScreen: React.FC<Props> = memo(({ navigation }: Props) => {
     toggleSave(opportunity);
     showSuccess(wasSaved ? 'Opportunity removed from saved' : 'Opportunity saved successfully!');
   }, [isSaved, toggleSave, showSuccess]);
+
+  const handlePageSelectedForPager = useCallback((e: { nativeEvent: { position: number } }) => {
+    handlePageSelected(e.nativeEvent.position);
+  }, [handlePageSelected]);
 
   return (
     <Screen safe={false}>
@@ -88,20 +92,28 @@ const FeedScreen: React.FC<Props> = memo(({ navigation }: Props) => {
         overdrag={false}
         overScrollMode="never"
         layoutDirection="ltr"
-        onPageSelected={(e) => handlePageSelected(e.nativeEvent.position)}
+        onPageSelected={handlePageSelectedForPager}
       >
         {feeds.map((item, index) => (
             <View key={`pager-${item.id || 'all'}-${index}`} style={{ flex: 1 }}>
-                <FeedTabContent
-                    feedType={item.id}
-                    navigation={navigation}
-                    currentTheme={currentTheme}
-                    isSaved={isSaved}
-                    toggleSave={handleToggleSave}
-                    handleScroll={handleScroll}
-                    searchQuery={searchQuery}
-                    savedJobs={savedJobs}
-                />
+                {/* Mount only the active tab and its neighbours. Every mounted
+                    tab builds a FlashList and runs the full scoring pass over
+                    the feed, so mounting all of them stalls cold start and
+                    keeps the JS thread busy on switches. Page slots stay in
+                    the pager so swipe positions never shift. */}
+                {Math.abs(index - activeTab) <= 1 ? (
+                    <FeedTabContent
+                        feedType={item.id}
+                        navigation={navigation}
+                        currentTheme={currentTheme}
+                        isSaved={isSaved}
+                        toggleSave={handleToggleSave}
+                        handleScroll={handleScroll}
+                        searchQuery={searchQuery}
+                    />
+                ) : (
+                    <View style={{ flex: 1, backgroundColor: currentTheme.colors.background }} />
+                )}
             </View>
         ))}
       </PagerView>

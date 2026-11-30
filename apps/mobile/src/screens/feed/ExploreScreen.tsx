@@ -103,7 +103,7 @@ const CompanyCard = memo(({ company, onPress, theme }: { company: CompanySummary
 const ExploreScreen: React.FC<Props> = memo(({ navigation }: Props) => {
     const insets = useSafeAreaInsets();
     const { currentTheme } = useTheme();
-    const { isSaved, toggleSave, savedJobs } = useSaved();
+    const { isSaved, toggleSave } = useSaved();
     const { hideTabBar, showTabBar } = useUI();
     const {
         results,
@@ -290,6 +290,9 @@ const ExploreScreen: React.FC<Props> = memo(({ navigation }: Props) => {
         </View>
     ), [loading, currentTheme, suggestions, isSaved, handleToggleSave, navigation, setFilters, setSearchQuery, activeFilterCount, searchQuery]);
 
+    // Memoized so unrelated renders do not repaint every visible cell.
+    const extraData = useMemo(() => ({ isSaved, openedIds }), [isSaved, openedIds]);
+
     const getResultsText = () => {
         if (viewMode === 'companies') return `Found ${derivedCompanies.length} companies`;
         if (!searchQuery && activeFilterCount === 0) return `Recent Opportunities`;
@@ -415,11 +418,11 @@ const ExploreScreen: React.FC<Props> = memo(({ navigation }: Props) => {
 
             <FlashList<ExploreItem>
                 ref={flashListRef}
-                extraData={{ savedJobs, isSaved, openedIds }}
+                extraData={extraData}
                 data={listData}
                 // @ts-expect-error - FlashList typing bug with estimatedItemSize
                 estimatedItemSize={180}
-                drawDistance={2500}
+                drawDistance={500}
                 getItemType={(item) => item.type}
                 keyExtractor={(item) => item.key}
                 onScroll={handleScroll}

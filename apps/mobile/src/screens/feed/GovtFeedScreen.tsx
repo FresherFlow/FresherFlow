@@ -243,13 +243,19 @@ const GovtFeedTabContent = memo(({ tabId, navigation, isSaved, toggleSave, handl
     }
   }, [currentTheme, navigation, isSaved, toggleSave, isBootstrapping, searchQuery, openedIds]);
 
+  // Memoized so unrelated renders do not repaint every visible cell.
+  const extraData = useMemo(
+    () => ({ searchQuery, govtOpportunities, openedIds }),
+    [searchQuery, govtOpportunities, openedIds]
+  );
+
   return (
     <View style={{ width: SCREEN_WIDTH, flex: 1 }}>
         <FlashList<GovtFeedItem>
             ref={listRef}
             data={listData}
             renderItem={renderItem}
-            extraData={{ searchQuery, govtOpportunities, openedIds }}
+            extraData={extraData}
             keyExtractor={(item) => item.key}
             // @ts-expect-error - FlashList typing bug with estimatedItemSize
             estimatedItemSize={180}

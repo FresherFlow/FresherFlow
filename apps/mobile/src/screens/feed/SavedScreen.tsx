@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useRef } from 'react';
+import React, { memo, useCallback, useMemo, useRef } from 'react';
 import { FlashList } from '@shopify/flash-list';
 
 import {
@@ -264,6 +264,9 @@ const SavedScreen: React.FC<Props> = memo(({ navigation }: Props) => {
         );
     }, [filteredSavedJobs, savedResources, activeTab, isSavedResource, toggleSaveResource, renderEmpty, loading, currentTheme, isSaved, handleToggleSave, navigation, sector, openedIds, handleGovtJobPress, handleJobPress]);
 
+    // Memoized so unrelated renders do not repaint every visible cell.
+    const extraData = useMemo(() => ({ savedJobs, isSaved, openedIds }), [savedJobs, isSaved, openedIds]);
+
     return (
         <Screen safe={false}>
             <StatusBar barStyle={currentTheme.mode === 'dark' ? 'light-content' : 'dark-content'} />
@@ -271,14 +274,14 @@ const SavedScreen: React.FC<Props> = memo(({ navigation }: Props) => {
             <FlashList<Opportunity & { isHeader?: boolean }>
                 ref={flashListRef}
                 data={listData}
-                extraData={{ savedJobs, isSaved }}
+                extraData={extraData}
                 keyExtractor={(item) => item.id}
                 onScroll={handleScroll}
                 scrollEventThrottle={16}
                 stickyHeaderIndices={[0]}
                 // @ts-expect-error - FlashList typing bug with estimatedItemSize
                 estimatedItemSize={180}
-                drawDistance={2500}
+                drawDistance={500}
                 renderItem={renderItem}
                 ListHeaderComponent={
                     <View style={{

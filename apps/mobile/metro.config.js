@@ -1,4 +1,5 @@
 const { getDefaultConfig } = require('expo/metro-config');
+const fs = require('fs');
 const path = require('path');
 
 const projectRoot = __dirname;
@@ -50,6 +51,28 @@ config.resolver.extraNodeModules = {
 
 const defaultResolveRequest = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
+  // `@fresherflow/utils` ships one barrel that re-exports server-only modules
+  // (winston, JWT, AWS SDK, Node `crypto`). Point the app at a pure-only barrel
+  // so the server graph never enters the React Native bundle.
+  if (moduleName === '@fresherflow/utils') {
+    return {
+      type: 'sourceFile',
+      filePath: path.resolve(projectRoot, 'src/shared/workspaceUtils.ts'),
+    };
+  }
+
+  // Workspace packages are authored as NodeNext ESM: their source imports
+  // siblings as './x.js' while the file on disk is './x.ts'. Metro does not
+  // remap a missing '.js' to '.ts', so retry the extension ourselves.
+  if (moduleName.startsWith('.') && moduleName.endsWith('.js')) {
+    const withoutExt = path.resolve(path.dirname(context.originModulePath), moduleName.slice(0, -3));
+    for (const candidate of [`${withoutExt}.ts`, `${withoutExt}.tsx`]) {
+      if (fs.existsSync(candidate)) {
+        return { type: 'sourceFile', filePath: candidate };
+      }
+    }
+  }
+
   // Explicitly resolve ESM-only packages that lack a legacy 'main' field in package.json
   if (moduleName === 'copy-anything') {
     return {

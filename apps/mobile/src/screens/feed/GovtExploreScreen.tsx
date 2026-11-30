@@ -173,6 +173,12 @@ const GovtExploreScreen: React.FC<Props> = memo(({ navigation }: Props) => {
         return text;
     };
 
+    // Memoized so unrelated renders do not repaint every visible cell.
+    const extraData = useMemo(
+        () => ({ results, isSaved, openedIds }),
+        [results, isSaved, openedIds]
+    );
+
     return (
         <Screen safe={false}>
             <StatusBar barStyle={currentTheme.mode === 'dark' ? 'light-content' : 'dark-content'} />
@@ -237,11 +243,11 @@ const GovtExploreScreen: React.FC<Props> = memo(({ navigation }: Props) => {
 
             <FlashList<ExploreItem>
                 ref={flashListRef}
-                extraData={{ results, isSaved, openedIds }}
+                extraData={extraData}
                 data={listData}
                 // @ts-expect-error - FlashList typing bug with estimatedItemSize
                 estimatedItemSize={180}
-                drawDistance={2500}
+                drawDistance={500}
                 getItemType={(item) => item.type}
                 keyExtractor={(item) => item.key}
                 onScroll={handleScroll}

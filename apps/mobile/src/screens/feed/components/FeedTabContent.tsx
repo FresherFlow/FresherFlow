@@ -42,12 +42,11 @@ interface FeedTabContentProps {
     toggleSave: (opportunity: Opportunity) => void;
     handleScroll?: any;
     searchQuery: string;
-    savedJobs: Opportunity[];
 }
 
 export const FeedTabContent = memo(({ 
     feedType: tabFeedType, navigation, currentTheme, isSaved, 
-    toggleSave, handleScroll, searchQuery, savedJobs 
+    toggleSave, handleScroll, searchQuery 
 }: FeedTabContentProps) => {
   const insets = useSafeAreaInsets();
   const listRef = useRef<any>(null);
@@ -150,6 +149,14 @@ export const FeedTabContent = memo(({
   }, [toggleSave]);
 
   const feedCardStyle = useAppPreferencesStore(s => s.feedCardStyle);
+
+  // FlashList re-renders cells when this identity changes. Memoize it so an
+  // unrelated parent render (scroll state, tab indicator) does not repaint
+  // every visible card, while a save/open still updates the badges.
+  const extraData = useMemo(
+    () => ({ searchQuery, isSaved, openedIds }),
+    [searchQuery, isSaved, openedIds]
+  );
 
   const renderItem = useCallback(({ item }: { item: FeedItem }) => {
     switch (item.type) {
@@ -278,7 +285,7 @@ export const FeedTabContent = memo(({
       default:
         return null;
     }
-  }, [currentTheme, navigation, isSaved, toggleSave, isBootstrapping, searchQuery, tabFeedType, hasProfileData, openedIds]);
+  }, [currentTheme, navigation, isSaved, toggleSave, isBootstrapping, searchQuery, tabFeedType, hasProfileData, openedIds, feedCardStyle, handleJobPress, handleJobSave]);
 
   return (
     <View style={{ width: SCREEN_WIDTH, flex: 1 }}>
@@ -286,7 +293,7 @@ export const FeedTabContent = memo(({
             ref={listRef}
             data={listData}
             renderItem={renderItem}
-            extraData={{ searchQuery, savedJobs, openedIds }}
+            extraData={extraData}
             keyExtractor={(item) => item.key}
             // @ts-expect-error - FlashList typing bug with estimatedItemSize
             estimatedItemSize={180}
