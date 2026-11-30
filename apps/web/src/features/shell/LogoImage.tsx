@@ -1,7 +1,5 @@
-'use client';
-
 import Image from 'next/image';
-import { cn } from "@/ui/cn";
+import { cn } from '@/ui/cn';
 
 interface LogoImageProps {
     width: number;
@@ -11,31 +9,24 @@ interface LogoImageProps {
     priority?: boolean;
 }
 
+/**
+ * The tracked PNG is the one source. A previous version added a <picture> source
+ * pointing at an untracked webp, so production 404'd the source and showed a
+ * broken image instead of falling back to the <img>.
+ */
 export function LogoImage({ width, height, className, priority = false }: LogoImageProps) {
     return (
         <div className="flex items-center justify-center rounded-lg bg-logo-bg p-1 shrink-0 shadow-sm">
-            <picture>
-                <source srcSet="/logo-white-optimized.webp" type="image/webp" />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                    src="/logo-white-optimized.png"
-                    alt="FresherFlow Logo"
-                    width={width}
-                    height={height}
-                    loading={priority ? 'eager' : 'lazy'}
-                    fetchPriority={priority ? 'high' : undefined}
-                    className={cn("object-contain", className)}
-                />
-            </picture>
+            <Image
+                src="/logo-white-optimized.png"
+                alt="FresherFlow Logo"
+                width={width}
+                height={height}
+                priority={priority}
+                className={cn('object-contain', className)}
+            />
         </div>
     );
 }
 
 export default LogoImage;
-
-
-
-
-
-
-
