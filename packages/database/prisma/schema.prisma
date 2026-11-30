@@ -685,6 +685,10 @@ model Profile {
   profilePublishedAt DateTime?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Public recruiter directory: filters on all three and orders by publication.
+  @@index([openToRecruiters, visibility, profilePublishedAt(sort: Desc)], map: "Profile_recruiter_visibility_published_perf_idx")
+  @@index([skills], type: Gin, map: "Profile_skills_perf_idx")
 }
 
 // ============================================================================
@@ -994,6 +998,8 @@ model Opportunity {
   @@index([title]) // Maps to 'role' in queries
   @@index([slug])
   @@index([sourceLink])
+  // Every listing write dedupes on applyLink; without this it is a seq scan.
+  @@index([applyLink], map: "Opportunity_applyLink_perf_idx")
   @@index([expiresAt]) // Performance for expiry cron
   @@index([deletedAt]) // Exclude soft-deleted in queries
   @@index([linkHealth]) // Focus for verification bot
@@ -1293,6 +1299,7 @@ model SavedOpportunity {
 
   @@unique([userId, opportunityId])
   @@index([userId])
+  @@index([opportunityId], map: "SavedOpportunity_opportunityId_perf_idx")
 }
 
 // ============================================================================
@@ -1372,6 +1379,7 @@ model OpportunityApplication {
   @@index([opportunityId, stage])
   @@index([userId, appliedAt(desc)])
   @@index([stage])
+  @@index([currentStageId], map: "OpportunityApplication_currentStageId_perf_idx")
 }
 
 model ListingFeedback {
@@ -1386,6 +1394,7 @@ model ListingFeedback {
   opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
 
   @@unique([userId, opportunityId]) // One feedback per user per listing
+  @@index([opportunityId], map: "ListingFeedback_opportunityId_perf_idx")
 }
 
 model AppFeedback {
@@ -1945,6 +1954,7 @@ model Notification {
   comment     OpportunityComment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt, createdAt])
+  @@index([opportunityId], map: "Notification_opportunityId_perf_idx")
 }
 
 model ResourceCollection {
@@ -1967,6 +1977,7 @@ model ResourceCollection {
   @@index([skills], type: Gin)
   @@index([status])
   @@index([sector])
+  @@index([addedByUserId], map: "ResourceCollection_addedByUserId_perf_idx")
 }
 
 model ResourceItem {
