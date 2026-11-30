@@ -70,7 +70,6 @@ export * from './analytics/events.js';
 export * from './analytics/funnel.js';
 export * from './notifications/logic.js';
 export * from './alerts/logic.js';
-export * from './referral/routing.js';
 export * from './ingestion/dedupe.js';
 
 // Note: r2 is server-only (Node.js). Import directly: import { uploadToR2 } from '@fresherflow/utils/r2'
