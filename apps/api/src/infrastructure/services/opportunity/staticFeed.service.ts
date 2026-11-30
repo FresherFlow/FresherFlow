@@ -133,7 +133,11 @@ function assertSitemapBaseUrl(baseUrl: string): void {
  * expired, stats, sitemap) and skips the unrelated ones (resources). Callers
  * that touch neither use refresh('all') explicitly.
  */
+type FeedStats = Awaited<ReturnType<typeof FeedGeneratorService.generateStats>>;
+
 export class StaticFeedService {
+    private static statsCache: { value: FeedStats; at: number } | null = null;
+    private static statsPending: Promise<FeedStats> | null = null;
     private static refreshTimer: ReturnType<typeof setTimeout> | null = null;
     /**
      * Everyone waiting for the pending rebuild to land.
@@ -402,6 +406,35 @@ export class StaticFeedService {
         return FeedGeneratorService.generateStats();
     }
 
+    /**
+     * /meta/stats.json used to run six counts plus ten government-category
+     * counts on every request. Collapse bursts to one generation per minute
+     * and share the in-flight promise across concurrent callers.
+     */
+    static async getCachedStats(): Promise<FeedStats> {
+        const now = Date.now();
+        if (this.statsCache && now - this.statsCache.at < 60_000) return this.statsCache.value;
+        if (this.statsPending) return this.statsPending;
+
+        this.statsPending = this.generateStats()
+            .then((value) => {
+                this.putStatsCache(value);
+                return value;
+            })
+            .finally(() => {
+                this.statsPending = null;
+            });
+        return this.statsPending;
+    }
+
+    private static putStatsCache(value: FeedStats): void {
+        this.statsCache = { value, at: Date.now() };
+    }
+
+    static invalidateStatsCache(): void {
+        this.statsCache = null;
+    }
+
     static async generateTakenUsernames(): Promise<string[]> {
         return FeedGeneratorService.generateTakenUsernames();
     }
@@ -629,6 +662,7 @@ export class StaticFeedService {
             // payload silently zeroes every filter-specific count.
             if (target === 'all' || target === 'bootstrap') {
                 const stats = await FeedGeneratorService.generateStats();
+                this.putStatsCache(stats);
                 const statsBody = JSON.stringify(stats);
                 StorageService.writeLocalFile(this.STATS_PATH, statsBody);
                 await StorageService.uploadToR2('meta/stats.json', statsBody, 'application/json');

@@ -99,6 +99,10 @@ router.post(
             const expiredIds: string[] = [];
             const skippedIds: string[] = [];
             const notFoundIds: string[] = [];
+            // Group by detail namespace: government rows canonicalise to
+            // /govt/<slug>, everything else to /jobs/<slug>. Batching avoids
+            // one Redis SCAN per row while keeping each path type-correct.
+            const cacheIdsToInvalidate = new Map<'GOVERNMENT' | 'DEFAULT', string[]>();
 
             // ---------------------------------------------------------------
             // 1. Targeted expiry — specific IDs/slugs
@@ -108,7 +112,7 @@ router.post(
                     where: {
                         OR: ids.map((idOrSlug) => [{ id: idOrSlug }, { slug: idOrSlug }]).flat(),
                     },
-                    select: { id: true, slug: true, expiredAt: true, status: true, category: true, recruitmentMethod: true },
+                    select: { id: true, slug: true, expiredAt: true, status: true, category: true, sector: true, recruitmentMethod: true },
                 });
 
                 const foundIdSet = new Set(found.map((o) => o.id));
@@ -141,11 +145,11 @@ router.post(
                     adminCache.invalidate(opp.id);
                     if (opp.slug) adminCache.invalidate(opp.slug);
 
-                    void invalidatePublicOpportunityCache({
-                        idsOrSlugs: [opp.id, opp.slug as string].filter(Boolean),
-                        purgeFeed: true,
-                        type: opp.category as string,
-                    });
+                    const cacheKey = opp.sector === 'GOVERNMENT' ? 'GOVERNMENT' : 'DEFAULT';
+                    const idsForType = cacheIdsToInvalidate.get(cacheKey) ?? [];
+                    idsForType.push(opp.id);
+                    if (opp.slug) idsForType.push(opp.slug);
+                    cacheIdsToInvalidate.set(cacheKey, idsForType);
                 }
             }
 
@@ -160,7 +164,7 @@ router.post(
                         expiredAt: null,
                         deletedAt: null,
                     },
-                    select: { id: true, slug: true, category: true, recruitmentMethod: true },
+                    select: { id: true, slug: true, category: true, sector: true, recruitmentMethod: true },
                 });
 
                 logger.info(`[pipeline/expire-jobs] Sweep found ${staleJobs.length} stale jobs to expire.`);
@@ -179,15 +183,28 @@ router.post(
                     adminCache.invalidate(opp.id);
                     if (opp.slug) adminCache.invalidate(opp.slug);
 
-                    void invalidatePublicOpportunityCache({
-                        idsOrSlugs: [opp.id, opp.slug as string].filter(Boolean),
-                        purgeFeed: true,
-                        type: opp.category as string,
-                    });
+                    const cacheKey = opp.sector === 'GOVERNMENT' ? 'GOVERNMENT' : 'DEFAULT';
+                    const idsForType = cacheIdsToInvalidate.get(cacheKey) ?? [];
+                    idsForType.push(opp.id);
+                    if (opp.slug) idsForType.push(opp.slug);
+                    cacheIdsToInvalidate.set(cacheKey, idsForType);
                 }
             }
 
             logger.info(`[pipeline/expire-jobs] Done. expired=${expiredIds.length} skipped=${skippedIds.length} notFound=${notFoundIds.length} reason="${expiredReason}"`);
+
+            // One invalidation per detail namespace, one feed purge for the
+            // whole batch. A single batch call without `type` used to send
+            // /jobs/<slug> for government rows and revalidate only one path.
+            let purgeFeed = true;
+            for (const [cacheKey, idsOrSlugs] of cacheIdsToInvalidate) {
+                void invalidatePublicOpportunityCache({
+                    idsOrSlugs,
+                    purgeFeed,
+                    type: cacheKey === 'GOVERNMENT' ? 'GOVERNMENT' : undefined,
+                });
+                purgeFeed = false;
+            }
 
             // A sweeper run is a removal from the live set, so the R2 feeds have
             // to be rebuilt and the web told — exactly like an admin archive.

@@ -73,4 +73,26 @@ describe('listing cache invalidation', () => {
             'cache-invalidation',
         );
     });
+
+    it('scans the detail namespace once for a whole batch', async () => {
+        const { invalidatePublicOpportunityCache } = await import(
+            '../infrastructure/services/opportunity/publicOpportunityCache.service'
+        );
+        scan.mockImplementationOnce(async () => ['0', []]);
+        scan.mockImplementationOnce(async () => ['0', [
+            'opportunity_detail|v5|mode:private|id:job-a',
+            'opportunity_detail|v5|mode:govt|id:job-b',
+            'opportunity_detail|v5|mode:private|id:job-other',
+        ]]);
+
+        await invalidatePublicOpportunityCache({ idsOrSlugs: ['job-a', 'job-b'], purgeFeed: true });
+
+        // One feed SCAN plus one detail SCAN — not one detail SCAN per value.
+        expect(scan).toHaveBeenCalledTimes(2);
+        expect(del).toHaveBeenCalledTimes(1);
+        expect(del).toHaveBeenCalledWith(
+            'opportunity_detail|v5|mode:private|id:job-a',
+            'opportunity_detail|v5|mode:govt|id:job-b',
+        );
+    });
 });

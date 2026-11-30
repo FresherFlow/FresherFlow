@@ -79,6 +79,11 @@ export function guestDetailCachePurgePattern(idOrSlug: string): string {
     return `${GUEST_DETAIL_CACHE_PREFIX}|${GUEST_DETAIL_CACHE_VERSION}|mode:*|id:${escapeRedisGlob(idOrSlug)}`;
 }
 
+/** Whole detail namespace, scanned once and filtered in memory by exact id. */
+export function guestDetailCacheScanPattern(): string {
+    return `${GUEST_DETAIL_CACHE_PREFIX}|${GUEST_DETAIL_CACHE_VERSION}|*`;
+}
+
 /**
  * Redis glob metacharacters. The purge pattern is a glob, so an unescaped
  * `*` or `?` inside a value would widen the match and delete keys the
@@ -101,6 +106,35 @@ async function deleteByPattern(pattern: string) {
     } catch (err: unknown) {
         const error = err instanceof Error ? err.message : String(err);
         logger.error('[Redis] Delete by pattern failed', { pattern, error });
+    }
+}
+
+/**
+ * Delete all detail entries for a set of ids/slugs in a single namespace SCAN.
+ * The old loop ran a full SCAN per value: a 156-row bulk publish issued 312
+ * complete scans of the detail namespace. Written keys use the raw id after
+ * `|id:`, so an exact Set lookup is both faster and safer than a glob match.
+ */
+async function deleteDetailKeys(idsOrSlugs: string[]): Promise<void> {
+    if (idsOrSlugs.length === 0) return;
+    const targets = new Set(idsOrSlugs);
+    let cursor = '0';
+    try {
+        do {
+            const [nextCursor, keys] = await redis.scan(cursor, 'MATCH', guestDetailCacheScanPattern(), 'COUNT', 200);
+            cursor = nextCursor;
+            const matched = keys.filter((key) => {
+                const marker = '|id:';
+                const idx = key.lastIndexOf(marker);
+                return idx !== -1 && targets.has(key.slice(idx + marker.length));
+            });
+            if (matched.length > 0) {
+                await redis.del(...matched);
+            }
+        } while (cursor !== '0');
+    } catch (err: unknown) {
+        const error = err instanceof Error ? err.message : String(err);
+        logger.error('[Redis] Delete detail keys failed', { count: targets.size, error });
     }
 }
 
@@ -127,9 +161,7 @@ export async function invalidatePublicOpportunityCache(options?: {
         const pathsToRevalidate: string[] = [];
 
         if (idsOrSlugs.length > 0) {
-            for (const value of idsOrSlugs) {
-                await deleteByPattern(guestDetailCachePurgePattern(value));
-            }
+            await deleteDetailKeys(idsOrSlugs);
 
             const slug = idsOrSlugs.find(v => !v.match(/^[0-9a-f-]{36}$/i)) ?? idsOrSlugs[0];
             // Use type-aware path so revalidatePath targets the correct Next.js route:

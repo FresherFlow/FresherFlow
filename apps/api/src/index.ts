@@ -578,7 +578,7 @@ app.get('/meta/company-slug-history.json', async (_req, res) => {
 
 app.get('/meta/stats.json', async (_req, res) => {
     try {
-        const results = await StaticFeedService.generateStats();
+        const results = await StaticFeedService.getCachedStats();
         res.setHeader('Cache-Control', FEED_ARTIFACT_CACHE_CONTROL);
         res.json(results);
     } catch (error) {

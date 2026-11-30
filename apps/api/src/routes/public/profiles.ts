@@ -309,16 +309,23 @@ router.post('/:username/view', publicReadLimiter, async (req: Request, res: Resp
                 ? `s:${rawSession}`
                 : `ip:${crypto.createHash('sha256').update(String(req.headers['x-forwarded-for'] || req.ip || '')).digest('hex')}`;
 
-        // Unique-view upsert; counted only when this viewer has never seen the profile.
-        const result = await prisma.publicProfileView.upsert({
-            where: { profileId_viewerKey: { profileId: target.id, viewerKey } },
-            create: { profileId: target.id, viewerKey },
-            update: {},
+        // Two visits in the same session can arrive together (React StrictMode in
+        // dev, double clicks in prod). An upsert races here and one request hits the
+        // unique constraint, so insert-or-ignore instead and read the row back.
+        await prisma.publicProfileView.createMany({
+            data: [{ profileId: target.id, viewerKey }],
+            skipDuplicates: true,
         });
 
-        const views = await prisma.publicProfileView.count({ where: { profileId: target.id } });
-        const createdAt = result.viewedAt;
-        return res.json({ success: true, views, countedNow: createdAt.getTime() > Date.now() - 5000 });
+        const [views, viewer] = await Promise.all([
+            prisma.publicProfileView.count({ where: { profileId: target.id } }),
+            prisma.publicProfileView.findUnique({
+                where: { profileId_viewerKey: { profileId: target.id, viewerKey } },
+                select: { viewedAt: true },
+            }),
+        ]);
+        const countedNow = Boolean(viewer && viewer.viewedAt.getTime() > Date.now() - 5000);
+        return res.json({ success: true, views, countedNow });
     } catch (error) {
         next(error);
     }
