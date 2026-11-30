@@ -80,7 +80,7 @@ export async function discoverDorkerJobs(state: DiscoveryState) {
                     if (!isAts) continue;
 
                     // Dedup
-                    if (state.knownLinks.has(normalized) || state.visited["__discovered_apply_links__"].includes(normalized)) {
+                    if (state.knownLinks.has(normalized)) {
                         totalDupes++;
                         continue;
                     }

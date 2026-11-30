@@ -54,6 +54,8 @@ async function fileExists(filePath: string): Promise<boolean> {
 
 // ─── R2 helpers for processed_urls dedup state ────────────────────────────────
 const R2_PROCESSED_KEY = 'processor/processed_urls.json';
+const STATE_FLUSH_EVERY = Math.max(1, parseInt(process.env.PROCESSOR_STATE_FLUSH_EVERY || '50', 10) || 50);
+const JOB_DELAY_MS = Math.max(0, parseInt(process.env.PROCESSOR_JOB_DELAY_MS || '3000', 10) || 0);
 
 function getR2Client(): S3Client | null {
     const endpoint = process.env.R2_ENDPOINT;
@@ -289,7 +291,7 @@ async function run(): Promise<void> {
     let batchDelay = batchDelayIndex !== -1 ? parseInt(process.argv[batchDelayIndex + 1], 10) : 5;
     if (process.env.BATCH_DELAY) batchDelay = parseInt(process.env.BATCH_DELAY, 10);
 
-    console.log(`Batch config: size=${batchSize}, cooldown=${batchDelay}s`);
+    console.log(`Batch config: size=${batchSize} (legacy cooldown=${batchDelay}s disabled), state flush every=${STATE_FLUSH_EVERY} jobs, job delay=${JOB_DELAY_MS}ms`);
     console.log(`Processing ${jobs.length} jobs...`);
 
     if (jobs.length === 0) {
@@ -297,9 +299,16 @@ async function run(): Promise<void> {
         process.exit(0);
     }
 
+    // Persist dedup state in batches. The old implementation rewrote the whole
+    // array to disk *and* R2 after every job — O(n²) I/O for a 200-job run.
+    let pendingStateSaves = 0;
     const saveState = async (url: string, status: string = 'PROCESSED') => {
         processedUrls.add(url);
-        await saveProcessedUrls(processedUrls, statePath);
+        pendingStateSaves += 1;
+        if (pendingStateSaves >= STATE_FLUSH_EVERY) {
+            await saveProcessedUrls(processedUrls, statePath);
+            pendingStateSaves = 0;
+        }
     };
 
     const successList: { title: string; company: string; url: string }[] = [];
@@ -336,7 +345,9 @@ async function run(): Promise<void> {
                 //   6. Aggregator text fallback
                 // ─────────────────────────────────────────────────────────
 
-                // LIVENESS CHECK FIRST
+                // Always recheck liveness here: discovery's native-API path
+                // trusts cached ATS JSON and does not perform a HEAD request,
+                // so a listing can go stale between the two stages.
                 const liveness = await isJobLive(job.applyLink);
                 if (liveness === 'DEAD') {
                     console.log(`[DEAD] ${job.applyLink} — skipping`);
@@ -749,17 +760,21 @@ async function run(): Promise<void> {
                 if (job._supabaseId) await deleteDiscoveredJob(job._supabaseId);
             }
 
-            // Cooldown between batches
+            // Pacing is configurable but stays on by default so a batch never
+            // hammers upstream ATS endpoints; set PROCESSOR_JOB_DELAY_MS=0 to
+            // disable it for local dry runs.
             const nextJobIndex = i + 1;
             if (nextJobIndex < jobs.length && nextJobIndex % batchSize === 0) {
                 console.log(`\n[BATCH COOLDOWN] Waiting ${batchDelay}s...`);
                 await new Promise(r => setTimeout(r, batchDelay * 1000));
-            } else if (i < jobs.length - 1) {
-                await new Promise(r => setTimeout(r, 3000));
+            } else if (JOB_DELAY_MS > 0 && i < jobs.length - 1) {
+                await new Promise(r => setTimeout(r, JOB_DELAY_MS));
             }
         }
     } finally {
         await browser.close();
+        // Flush anything added since the last batch flush.
+        await saveProcessedUrls(processedUrls, statePath);
     }
 
     console.log(`\n=== Done === Success: ${successList.length} | Failures: ${failureList.length}`);

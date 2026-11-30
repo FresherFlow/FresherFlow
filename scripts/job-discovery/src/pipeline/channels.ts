@@ -662,10 +662,7 @@ export async function discoverChannelJobs(state: DiscoveryState) {
         const cleanApplyLink = sanitizeAtsUrl(applyLink);
         const normalizedApplyLink = normalizeUrl(cleanApplyLink);
 
-        if (
-          state.knownLinks.has(normalizedApplyLink) ||
-          state.visited["__discovered_apply_links__"].includes(normalizedApplyLink)
-        ) {
+        if (state.knownLinks.has(normalizedApplyLink)) {
           console.log(`♻️ Skipped: already seen [${item.channel}] ${cleanApplyLink}`);
           processed++;
           continue;

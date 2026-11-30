@@ -126,6 +126,7 @@ export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning
                     
                     if (!isIndiaRemote) {
                         console.log(`  -> ❌ Skipping API job: Foreign location`);
+                        state.knownLinks.add(normalizeUrl(candidate.applyLink));
                         state.visited["__discovered_apply_links__"].push(normalizeUrl(candidate.applyLink));
                         continue;
                     }
@@ -134,6 +135,7 @@ export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning
                     const apiText = nativeData.textForFiltering || '';
                     if (apiText === '{"error":"Job not found"}' || apiText.includes('Job not found') || apiText.length < 100) {
                         console.log(`  -> ❌ Skipping API job: Dead or empty response (${apiText.length} chars)`);
+                        state.knownLinks.add(normalizeUrl(candidate.applyLink));
                         state.visited["__discovered_apply_links__"].push(normalizeUrl(candidate.applyLink));
                         continue;
                     }
@@ -146,6 +148,7 @@ export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning
                     const atsScore = scoreJobDescription(nativeData.rawPayload.title || candidate.aggregatorTitle || 'Unknown', apiText, scoreOpts);
                     if (atsScore.verdict === 'REJECT') {
                         console.log(`  -> ❌ Skipping API job: Rejected by scorer (Score: ${atsScore.score})`);
+                        state.knownLinks.add(normalizeUrl(candidate.applyLink));
                         state.visited["__discovered_apply_links__"].push(normalizeUrl(candidate.applyLink));
                         continue;
                     }
@@ -154,6 +157,7 @@ export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning
                     const isBadTitle = BAD_TITLE_REGEXES.some(regex => regex.test(titleToCheck));
                     if (isBadTitle) {
                         console.log(`  -> ❌ Skipping API job: Bad title (${titleToCheck})`);
+                        state.knownLinks.add(normalizeUrl(candidate.applyLink));
                         state.visited["__discovered_apply_links__"].push(normalizeUrl(candidate.applyLink));
                         continue;
                     }
@@ -164,6 +168,7 @@ export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning
                         const rw = await loadRoleWords();
                         if (rw.size > 0 && !titleHasValidRoleWord(titleToCheck, rw)) {
                             console.log(`  -> ❌ Skipping API job: No role match (${titleToCheck})`);
+                            state.knownLinks.add(normalizeUrl(candidate.applyLink));
                             state.visited["__discovered_apply_links__"].push(normalizeUrl(candidate.applyLink));
                             continue;
                         }
@@ -171,6 +176,7 @@ export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning
 
                     console.log(`  ✅ LIVE (API): ${candidate.applyLink}`);
                     const normalizedApplyLink = normalizeUrl(candidate.applyLink);
+                    state.knownLinks.add(normalizedApplyLink);
                     state.visited["__discovered_apply_links__"].push(normalizedApplyLink);
                     if (state.visited["__discovered_apply_links__"].length > 50000) state.visited["__discovered_apply_links__"] = state.visited["__discovered_apply_links__"].slice(-50000);
 
@@ -241,6 +247,7 @@ export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning
                             if (headRes.status === 404 || headRes.status === 410) {
                                 console.log(`  ❌ Page unreachable (HTTP ${headRes.status}) — job expired/removed.`);
                                 const normalizedPrecheck = normalizeUrl(candidate.applyLink);
+                                state.knownLinks.add(normalizedPrecheck);
                                 state.visited["__discovered_apply_links__"].push(normalizedPrecheck);
                                 if (state.visited["__discovered_apply_links__"].length > 50000) state.visited["__discovered_apply_links__"] = state.visited["__discovered_apply_links__"].slice(-50000);
                                 state.rejectedReasons[normalizedPrecheck] = `HTTP status code ${headRes.status}`;
@@ -307,8 +314,9 @@ export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning
                     if (isListingDowngrade(candidate.applyLink, actualApplyLink)) {
                         console.log(`  -> ❌ Skipping job: final URL is a listing/search page, not the queued requisition (${actualApplyLink})`);
                         const normalizedListing = normalizeUrl(actualApplyLink);
+                        state.knownLinks.add(normalizedListing);
                         state.visited["__discovered_apply_links__"].push(normalizedListing);
-                        if (state.visited["__discovered_apply_links__"].length > 50000) state.visited["__discovered_apply_links__"].slice(-50000);
+                        if (state.visited["__discovered_apply_links__"].length > 50000) state.visited["__discovered_apply_links__"] = state.visited["__discovered_apply_links__"].slice(-50000);
                         state.rejectedReasons[normalizedListing] = `Redirected to listing page: ${actualApplyLink}`;
                         continue;
                     }
@@ -338,6 +346,7 @@ export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning
                     if (jobTitle.toLowerCase().includes("unknown")) {
                         console.log(`  -> ❌ Skipping job: Unknown Job Title`);
                         const normalizedApplyLink = normalizeUrl(actualApplyLink);
+                        state.knownLinks.add(normalizedApplyLink);
                         state.visited["__discovered_apply_links__"].push(normalizedApplyLink);
                         if (state.visited["__discovered_apply_links__"].length > 50000) state.visited["__discovered_apply_links__"] = state.visited["__discovered_apply_links__"].slice(-50000);
                         state.rejectedReasons[normalizedApplyLink] = `Unknown Job Title`;
@@ -348,7 +357,8 @@ export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning
                     if (isBadTitle) {
                         console.log(`  -> ❌ Skipping job: Bad title (${jobTitle})`);
                         const normalizedApplyLink = normalizeUrl(actualApplyLink);
-                        state.visited["__discovered_apply_links__"].push(normalizeUrl(candidate.applyLink));
+                        state.knownLinks.add(normalizedApplyLink);
+                        state.visited["__discovered_apply_links__"].push(normalizedApplyLink);
                         if (state.visited["__discovered_apply_links__"].length > 50000) state.visited["__discovered_apply_links__"] = state.visited["__discovered_apply_links__"].slice(-50000);
                         state.rejectedReasons[normalizedApplyLink] = `Bad Job Title: ${jobTitle}`;
                         continue;
@@ -361,8 +371,9 @@ export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning
                         if (rw.size > 0 && !titleHasValidRoleWord(jobTitle, rw)) {
                             console.log(`  -> ❌ Skipping job: No role match (${jobTitle})`);
                             const normalizedApplyLink = normalizeUrl(actualApplyLink);
+                            state.knownLinks.add(normalizedApplyLink);
                             state.visited["__discovered_apply_links__"].push(normalizedApplyLink);
-                            if (state.visited["__discovered_apply_links__"].length > 50000) state.visited["__discovered_apply_links__"].slice(-50000);
+                            if (state.visited["__discovered_apply_links__"].length > 50000) state.visited["__discovered_apply_links__"] = state.visited["__discovered_apply_links__"].slice(-50000);
                             state.rejectedReasons[normalizedApplyLink] = `No role match: ${jobTitle}`;
                             continue;
                         }
@@ -373,6 +384,7 @@ export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning
                     if (bodyText.length > 0 && bodyText.length < 600 && !candidate.isAggregatorReview) {
                         console.log(`  -> ❌ Skipping job: Thin content (${bodyText.length} chars)`);
                         const normalizedApplyLink2 = normalizeUrl(actualApplyLink);
+                        state.knownLinks.add(normalizedApplyLink2);
                         state.visited["__discovered_apply_links__"].push(normalizedApplyLink2);
                         if (state.visited["__discovered_apply_links__"].length > 50000) state.visited["__discovered_apply_links__"] = state.visited["__discovered_apply_links__"].slice(-50000);
                         state.rejectedReasons[normalizedApplyLink2] = `Thin content: ${bodyText.length} chars`;
@@ -407,13 +419,15 @@ export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning
                             : `bare form without job context (${jobTitle})`;
                         console.log(`  -> ❌ Skipping job: ${why}`);
                         const normalizedGated = normalizeUrl(actualApplyLink);
+                        state.knownLinks.add(normalizedGated);
                         state.visited["__discovered_apply_links__"].push(normalizedGated);
-                        if (state.visited["__discovered_apply_links__"].length > 50000) state.visited["__discovered_apply_links__"].slice(-50000);
+                        if (state.visited["__discovered_apply_links__"].length > 50000) state.visited["__discovered_apply_links__"] = state.visited["__discovered_apply_links__"].slice(-50000);
                         state.rejectedReasons[normalizedGated] = why;
                         continue;
                     }
 
                     const normalizedApplyLink = normalizeUrl(actualApplyLink);
+                    state.knownLinks.add(normalizedApplyLink);
                     state.visited["__discovered_apply_links__"].push(normalizedApplyLink);
                     if (state.visited["__discovered_apply_links__"].length > 50000) state.visited["__discovered_apply_links__"] = state.visited["__discovered_apply_links__"].slice(-50000);
 
@@ -450,6 +464,7 @@ export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning
                                 ? `  👨‍💼 Not a fresher job — discarded (${rejectReason})`
                                 : `  ⏰ Expired / unavailable — discarded (${rejectReason})`,
                         );
+                        state.knownLinks.add(normalizedApplyLink);
                         state.visited["__discovered_apply_links__"].push(normalizedApplyLink);
                         if (state.visited["__discovered_apply_links__"].length > 50000) state.visited["__discovered_apply_links__"] = state.visited["__discovered_apply_links__"].slice(-50000);
                         state.rejectedReasons[normalizedApplyLink] = checkResult.rejectReason || 'Unknown reason';

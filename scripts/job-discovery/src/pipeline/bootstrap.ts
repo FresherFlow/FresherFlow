@@ -65,6 +65,14 @@ export async function bootstrapState(): Promise<DiscoveryState> {
     }
     state.stats.visited_links_loaded = state.visited["__discovered_apply_links__"].length;
 
+    // Persisted discovered links are the fallback dedup source for links that
+    // are not in the CDN bootstrap feed. Seed them into the in-memory Set once
+    // so the hot paths use O(1) has() instead of an O(n) includes() over a list
+    // that grows to 50,000 entries.
+    for (const link of state.visited["__discovered_apply_links__"]) {
+        if (link) state.knownLinks.add(link);
+    }
+
     state.browser = await chromium.launch({ 
         headless: true,
         args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu']

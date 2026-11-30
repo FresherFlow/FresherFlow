@@ -147,7 +147,7 @@ export async function discoverAtsJobs(state: DiscoveryState) {
         }
 
         const normalizedLink = normalizeUrl(job.applyLink);
-        if (!(job as any).isTestBypass && (state.knownLinks.has(normalizedLink) || state.visited["__discovered_apply_links__"].includes(normalizedLink))) {
+        if (!(job as any).isTestBypass && state.knownLinks.has(normalizedLink)) {
             console.log(`  ♻️ [ATS] Skipped — already known: ${normalizedLink}`);
             continue;
         }
@@ -689,7 +689,7 @@ export async function discoverAggregatorJobs(state: DiscoveryState) {
                     const cleanApplyLink = sanitizeAtsUrl(applyLink);
                     const normalizedApplyLink = normalizeUrl(cleanApplyLink);
 
-                    if (state.knownLinks.has(normalizedApplyLink) || state.visited["__discovered_apply_links__"].includes(normalizedApplyLink)) {
+                    if (state.knownLinks.has(normalizedApplyLink)) {
                         console.log(`♻️ Skipped: apply link already known`);
                         continue;
                     }
