@@ -12,6 +12,7 @@
   "dependencies": {
     "@fresherflow/constants": "^1.0.0",
     "@fresherflow/database": "^1.0.0",
+    "@fresherflow/feed": "^1.0.0",
     "@fresherflow/queue": "^1.0.0",
     "@fresherflow/types": "^1.0.0",
     "@fresherflow/utils": "^1.0.0",

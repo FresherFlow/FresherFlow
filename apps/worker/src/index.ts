@@ -12,6 +12,7 @@ import { env } from '@fresherflow/utils';
 import { logger, setupCleanLogging } from '@fresherflow/utils';
 import { redis } from '@fresherflow/database';
 import { handleSend, handlePlatforms, handleSchedule, handleCancelSchedule, isAuthorized } from './social.handler';
+import { startFeedWorker } from './feed.handler';
 
 setupCleanLogging();
 
@@ -29,6 +30,9 @@ const CONCURRENCY: Record<string, number> = {
     notifications: 10,
     broadcast: 5,
     internal: 2,
+    // Rendering is CPU-bound; a small pool keeps the worker responsive while
+    // one card rasterises.
+    media: 2,
 };
 
 const workers = env.REDIS_ENABLED !== false
@@ -41,6 +45,11 @@ const workers = env.REDIS_ENABLED !== false
         ),
     }))
     : [];
+
+// The static feed rebuild lives on its own queue and its own Worker: it must
+// never share the notification pool, and it is the one job that rewrites every
+// public JSON file, so it runs strictly one at a time.
+const feedWorker = env.REDIS_ENABLED !== false ? startFeedWorker(connection) : null;
 
 if (env.REDIS_ENABLED === false) {
     logger.warn('Redis is disabled. Workers will not be started.');
@@ -209,13 +218,14 @@ async function shutdown() {
         }, SHUTDOWN_TIMEOUT_MS)
     );
 
-    const closeWorkersPromise = Promise.allSettled(
-        workers.map(async ({ name, worker }) => {
+    const closeWorkersPromise = Promise.allSettled([
+        ...workers.map(async ({ name, worker }) => {
             logger.info(`Closing worker [${name}]...`);
             await worker.close();
             logger.info(`Worker [${name}] closed successfully.`);
-        })
-    );
+        }),
+        ...(feedWorker ? [feedWorker.close()] : []),
+    ]);
 
     await Promise.race([closeWorkersPromise, timeoutPromise]);
     logger.info('Worker shutdown complete. Exiting process.');

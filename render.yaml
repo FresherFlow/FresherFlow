@@ -108,6 +108,29 @@ services:
           type: redis
           name: fresherflow-redis
           property: connectionString
+      # The worker now owns every public artifact: OG cards, feed JSON, shards
+      # and the metadata append. Without these it silently skips the image work
+      # and refuses to build sitemaps (empty site URL is a hard stop).
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        sync: false
+      - key: R2_CDN_BASE_URL
+        sync: false
+      - key: CDN_URL
+        sync: false
+      - key: PUBLIC_SITE_URL
+        sync: false
+      - key: PUBLIC_WEB_URL
+        sync: false
+      - key: PUBLIC_FRONTEND_URL
+        sync: false
+      - key: REVALIDATE_SECRET_TOKEN
+        sync: false
 
   # ── REDIS ────────────────────────────────────────────────────────────────────
   - type: redis
