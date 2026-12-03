@@ -11,6 +11,7 @@ import { processTelegramJob } from './processors/telegram.processor';
 import { processSocialJob, postToX, postToLinkedIn } from './processors/social.processor';
 import { processIngestionJob } from './processors/ingestion.processor';
 import { processCacheRevalidateJob } from './processors/revalidate.processor';
+import { processOgRenderJob } from './processors/og.processor';
 import { logJobFailure } from './observability';
 
 // Reduced queue surfaces to save Redis connections (Redis Connection Fix Plan #5)
@@ -19,6 +20,8 @@ export const QUEUE_NAMES = {
     broadcast: 'broadcast',       // combines telegram, social
     internal: 'internal',         // combines cron, ingestion
     scraper: 'scraper',
+    media: 'media',               // CPU-bound image work (OG cards)
+    feed: 'feed',                 // static JSON feed + shard rebuilds
 } as const;
 
 export type QueueName = typeof QUEUE_NAMES[keyof typeof QUEUE_NAMES];
@@ -27,6 +30,8 @@ export const WORKER_QUEUE_NAMES: QueueName[] = [
     QUEUE_NAMES.notifications,
     QUEUE_NAMES.broadcast,
     QUEUE_NAMES.internal,
+    QUEUE_NAMES.media,
+    QUEUE_NAMES.feed,
 ];
 
 const connection: RedisOptions = {
@@ -128,6 +133,26 @@ export async function enqueueIngestionPayload(payload: Record<string, unknown>) 
     await ingestionQueue.add('ingestion-payload', payload);
 }
 
+/**
+ * Queue a static feed rebuild. The API must never run one in the request
+ * process: it reads the whole live set and uploads the bootstrap feed, shards,
+ * sitemaps and hub lists, which under a bulk publish stalls or OOMs the web
+ * service. The worker owns that work.
+ */
+export async function enqueueFeedRefresh(reason: string, target: string = 'bootstrap') {
+    await getQueue(QUEUE_NAMES.feed).add('refresh', { reason, target });
+}
+
+/**
+ * Queue the per-listing JSON artifacts: the job shard, and (on publish) the
+ * metadata append. Both are R2 writes the API process must not do inline, and
+ * the worker reads the row itself so the artifacts always describe the committed
+ * listing rather than a payload captured before a concurrent edit.
+ */
+export async function enqueueListingJson(id: string, appendMetadata = false) {
+    await getQueue(QUEUE_NAMES.feed).add('listing', { id, appendMetadata });
+}
+
 // Export Processors
 export * from './observability';
 export * from './processors/email.processor';
@@ -137,6 +162,7 @@ export * from './processors/telegram.processor';
 export * from './processors/ingestion.processor';
 export * from './processors/social.processor';
 export * from './processors/revalidate.processor';
+export * from './processors/og.processor';
 export * from './processors/scraper.processor';
 
 /**
@@ -181,6 +207,13 @@ export const WORKER_DEFINITIONS_BASE = [
                 return processScheduledSocialJob(platform, text);
             }
             throw new Error(`[broadcast] Unknown job name: ${job.name}`);
+        },
+    },
+    {
+        name: QUEUE_NAMES.media,
+        handler: async (job: Job) => {
+            if (job.name === 'og-render') return processOgRenderJob(job);
+            throw new Error(`[media] Unknown job name: ${job.name}`);
         },
     },
     {
@@ -264,6 +297,22 @@ export interface CronJobData {
 
 export interface CacheRevalidateJobData {
     paths: string[];
+}
+
+export interface OgRenderJobData {
+    kind: 'job' | 'company';
+    /** Opportunity id for `job`, company name for `company`. */
+    id: string;
+}
+
+export interface FeedRefreshJobData {
+    reason: string;
+    target: string;
+}
+
+export interface ListingJsonJobData {
+    id: string;
+    appendMetadata?: boolean;
 }
 
 export interface PushJobData {

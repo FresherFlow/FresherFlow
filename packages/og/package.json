@@ -1,0 +1,42 @@
+{
+  "name": "@fresherflow/og",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Satori OG card builders and renderer shared by the API, worker and web preview.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "require": "./dist/index.js",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./render": {
+      "types": "./render.d.ts",
+      "require": "./render.js",
+      "import": "./render.js",
+      "default": "./render.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "assets",
+    "render.js",
+    "render.d.ts"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "satori": "^0.29.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "5.7.3"
+  }
+}

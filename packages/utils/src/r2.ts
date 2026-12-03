@@ -1,23 +1,20 @@
 import { S3Client, PutObjectCommand, DeleteObjectCommand, ListObjectsV2Command, GetObjectCommand } from '@aws-sdk/client-s3';
 import fs from 'node:fs/promises';
-
-const endpoint = process.env.R2_ENDPOINT;
-const accessKeyId = process.env.R2_ACCESS_KEY_ID;
-const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
+import { env } from './config.js';
 
 let _s3Client: S3Client | null = null;
 
 function getS3Client() {
-    if (!endpoint || !accessKeyId || !secretAccessKey) {
+    if (!env.R2_ENDPOINT || !env.R2_ACCESS_KEY_ID || !env.R2_SECRET_ACCESS_KEY) {
         return null;
     }
     if (!_s3Client) {
         _s3Client = new S3Client({
             region: 'auto',
-            endpoint,
+            endpoint: env.R2_ENDPOINT,
             credentials: {
-                accessKeyId,
-                secretAccessKey,
+                accessKeyId: env.R2_ACCESS_KEY_ID,
+                secretAccessKey: env.R2_SECRET_ACCESS_KEY,
             },
         });
     }

@@ -11,6 +11,22 @@ function parseBooleanEnv(value: unknown, defaultValue: boolean): boolean {
 }
 
 const nodeEnvSchema = z.enum(['development', 'test', 'production']).default('development');
+
+/**
+ * Optional string that treats an empty/whitespace value as absent.
+ *
+ * Same policy as OpenSEO's runtime env accessor: a variable that is set but
+ * empty must behave like an unset one, otherwise `R2_CDN_BASE_URL=` silently
+ * becomes the base URL instead of falling through to `CDN_URL`.
+ */
+const optionalEnvString = z.preprocess(
+    (value) => {
+        if (typeof value !== 'string') return value;
+        const trimmed = value.trim();
+        return trimmed === '' ? undefined : trimmed;
+    },
+    z.string().optional()
+);
 const appModeSchema = z.preprocess((value) => {
     if (typeof value !== 'string') return value;
 
@@ -55,6 +71,14 @@ const envSchema = z.object({
     INGESTION_URL: z.string().optional(),
     FRONTEND_URL: z.string().optional(),
     FRONTEND_URLS: z.string().optional(),
+    PUBLIC_SITE_URL: optionalEnvString,
+    PUBLIC_WEB_URL: optionalEnvString,
+    CDN_URL: optionalEnvString,
+    R2_ENDPOINT: optionalEnvString,
+    R2_ACCESS_KEY_ID: optionalEnvString,
+    R2_SECRET_ACCESS_KEY: optionalEnvString,
+    R2_BUCKET_NAME: optionalEnvString,
+    R2_CDN_BASE_URL: optionalEnvString,
     SENTRY_DSN: z.string().optional(),
     APP_MODE: appModeSchema,
     RESEND_API_KEY: z.string().optional(),
@@ -95,3 +119,11 @@ export const env = new Proxy({} as Env, {
         return _env[prop as keyof Env];
     }
 });
+
+/**
+ * Canonical public base URL for objects served from R2/CDN, without a trailing
+ * slash. One accessor so a card URL and the upload key cannot disagree.
+ */
+export function getR2CdnBaseUrl(): string {
+    return (env.R2_CDN_BASE_URL || env.CDN_URL || '').replace(/\/+$/, '');
+}

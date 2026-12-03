@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1102.0",
     "@fresherflow/database": "^1.0.0",
+    "@fresherflow/og": "workspace:^",
     "@fresherflow/parser": "^1.0.0",
     "@fresherflow/types": "^1.0.0",
     "@fresherflow/utils": "^1.0.0",
