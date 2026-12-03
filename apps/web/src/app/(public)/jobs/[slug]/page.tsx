@@ -83,6 +83,32 @@ function getJobSlugs(
  */
 let taxonomyRegistryMemo: { key: string; value: TaxonomyRegistry | null } | null = null;
 
+/**
+ * Directory link sets and related-job lists are derived from the WHOLE feed but
+ * are identical for every job page of one feed version. Recomputing them on
+ * each request walks every opportunity twice (counts + sort) — pure Active CPU
+ * with no freshness benefit, because the feed bytes are version-pinned and the
+ * next publish changes the key. Memoise per feed version, the same way the
+ * taxonomy registry above is memoised.
+ */
+type DirectoryLinks = { validSkills: Set<string>; validLocations: Set<string> };
+let directoryLinksMemo: { key: string; value: DirectoryLinks } | null = null;
+const relatedJobsMemo = new Map<string, Opportunity[]>();
+const RELATED_MEMO_MAX = 64;
+
+function feedVersionKey(feed: { generatedAt?: string; opportunities?: Opportunity[] } | null): string {
+    return feed?.generatedAt ?? `count:${feed?.opportunities?.length ?? 0}`;
+}
+
+function getDirectoryLinksForFeed(feed: { generatedAt?: string; opportunities?: Opportunity[] } | null): DirectoryLinks | null {
+    if (!feed?.opportunities) return null;
+    const key = feedVersionKey(feed);
+    if (directoryLinksMemo?.key === key) return directoryLinksMemo.value;
+    const value = getValidDirectoryLinks(feed.opportunities);
+    directoryLinksMemo = { key, value };
+    return value;
+}
+
 const loadTaxonomyRegistry = cache(async (): Promise<TaxonomyRegistry | null> => {
     try {
         const feed = await fetchFeedIndex();
@@ -307,7 +333,7 @@ export default async function OpportunityDetailPage({ params }: Props) {
             opportunityData = { ...opportunityData, companySlug } as ExtendedOpportunity;
         }
 
-        const directoryLinks = feed?.opportunities ? getValidDirectoryLinks(feed.opportunities) : null;
+        const directoryLinks = getDirectoryLinksForFeed(feed);
         const expiry = getExpiryState(opportunityData);
 
         // A closed listing keeps its URL and its facts as a quiet reference,
@@ -332,7 +358,18 @@ export default async function OpportunityDetailPage({ params }: Props) {
         }
 
         if (feed?.opportunities) {
-            relatedOpportunitiesData = getRelatedOpportunities(opportunityData, feed.opportunities);
+            const relatedKey = `${feedVersionKey(feed)}:${opportunityData.id}`;
+            const cachedRelated = relatedJobsMemo.get(relatedKey);
+            if (cachedRelated) {
+                relatedOpportunitiesData = cachedRelated;
+            } else {
+                relatedOpportunitiesData = getRelatedOpportunities(opportunityData, feed.opportunities);
+                if (relatedJobsMemo.size >= RELATED_MEMO_MAX) {
+                    const oldest = relatedJobsMemo.keys().next().value;
+                    if (oldest !== undefined) relatedJobsMemo.delete(oldest);
+                }
+                relatedJobsMemo.set(relatedKey, relatedOpportunitiesData);
+            }
             if (directoryLinks) validDirectoryLinks = directoryLinks;
         }
     } catch (err) {

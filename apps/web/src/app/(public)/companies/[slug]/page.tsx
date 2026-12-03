@@ -6,7 +6,7 @@ import CompanyLogo from '@/features/companies/components/CompanyLogo';
 import { SITE_URL, CDN_URL } from '@/lib/utils/runtimeConfig';
 import { slugify } from '@fresherflow/utils/slugify';
 import { isGovernmentOpportunity } from '@/features/jobs/utils/walkinMapUtils';
-import { fetchCompanyShard, fetchCompaniesMetadata, fetchFeedIndex, fetchCompanySlugHistory, fetchExpiredFeed } from '@/lib/api/feedServer';
+import { fetchCompanyShard, fetchCompaniesMetadata, fetchFeedIndex, fetchCompanySlugHistory, fetchExpiredFeed, type CompanyMetadata } from '@/lib/api/feedServer';
 import { CompanySlugger } from '@/features/companies/utils/companySlugger';
 import { resolveCompanySlugAlias } from '@/features/companies/utils/companySlugAliases';
 import { resolveCompanyCareersUrl } from '@/features/companies/utils/companyCareersUrl';
@@ -43,6 +43,76 @@ export const revalidate = false;
 // The page body itself is inventory-gated and calls notFound() when a company
 // has no live jobs, so this does not create thin or stale pages.
 export const dynamicParams = true;
+
+/**
+ * Whole-directory and whole-feed lookups below are identical for every company
+ * page of one published version: both artifacts are version-pinned and parsed
+ * once per isolate by lib/api/feedServer.ts. Recomputing them on each on-demand
+ * long-tail render (two .find() scans, the known-slug Set, the slugger, the feed
+ * index filter and the expired-feed filter/sort) is pure Active CPU with no
+ * freshness benefit. Memoise by version, the way jobs/[slug] memoises its
+ * feed-derived lists. The directory has no generatedAt field, so the memoised
+ * array identity is its version key; feed-derived keys use generatedAt.
+ */
+type CompanyDirectoryIndex = {
+    bySlug: Map<string, CompanyMetadata>;
+    byNameSlug: Map<string, CompanyMetadata>;
+    bySlugOrNameSlug: Map<string, CompanyMetadata>;
+    knownSlugs: Set<string>;
+    slugger?: CompanySlugger;
+};
+
+const MEMO_MAX = 64;
+const directoryIndexMemo = new Map<CompanyMetadata[], CompanyDirectoryIndex>();
+const derivedJobsMemo = new Map<string, any[]>();
+const archivedRolesMemo = new Map<string, any[]>();
+
+function setMemoEntry<K, V>(memo: Map<K, V>, key: K, value: V): void {
+    if (memo.size >= MEMO_MAX) {
+        const oldest = memo.keys().next().value;
+        if (oldest !== undefined) memo.delete(oldest);
+    }
+    memo.set(key, value);
+}
+
+function feedVersionKey(feed: { generatedAt?: string; opportunities?: unknown[] } | null): string {
+    return feed?.generatedAt ?? `count:${feed?.opportunities?.length ?? 0}`;
+}
+
+function getDirectoryIndex(directory: CompanyMetadata[] | null): CompanyDirectoryIndex | null {
+    if (!directory) return null;
+    const cached = directoryIndexMemo.get(directory);
+    if (cached) return cached;
+    const index: CompanyDirectoryIndex = {
+        bySlug: new Map(),
+        byNameSlug: new Map(),
+        bySlugOrNameSlug: new Map(),
+        knownSlugs: new Set(),
+    };
+    for (const c of directory) {
+        if (!c) continue;
+        const nameSlug = c.name ? slugify(c.name) : '';
+        // .find() returns the first match, so never overwrite an earlier one.
+        if (c.slug && !index.bySlug.has(c.slug)) index.bySlug.set(c.slug, c);
+        if (nameSlug && !index.byNameSlug.has(nameSlug)) index.byNameSlug.set(nameSlug, c);
+        for (const key of [c.slug, nameSlug]) {
+            if (key && !index.bySlugOrNameSlug.has(key)) index.bySlugOrNameSlug.set(key, c);
+        }
+        const knownSlug = c.slug || nameSlug;
+        if (knownSlug) index.knownSlugs.add(knownSlug);
+    }
+    setMemoEntry(directoryIndexMemo, directory, index);
+    return index;
+}
+
+function getSluggerForDirectory(directory: CompanyMetadata[] | null): CompanySlugger {
+    const index = getDirectoryIndex(directory);
+    if (!index) return new CompanySlugger([]);
+    // The slugger scans the whole directory, so build it only when a fallback
+    // actually needs it, and keep it with the index for this directory version.
+    if (!index.slugger) index.slugger = new CompanySlugger(directory || []);
+    return index.slugger;
+}
 
 /**
  * The most common real titles, each kept with a linkable job. The page renders
@@ -233,6 +303,7 @@ export default async function CompanyProfilePage({ params }: { params: Promise<{
         fetchCompaniesMetadata(),
         fetchCompanySlugHistory(),
     ]);
+    const directoryIndex = getDirectoryIndex(companyDirectory);
     let targetSlug = properSlug;
     let shouldRedirectTo: string | null = null;
     let matched: any = null;
@@ -248,10 +319,10 @@ export default async function CompanyProfilePage({ params }: { params: Promise<{
     }
 
     if (companyDirectory && companyDirectory.length > 0) {
-        matched = companyDirectory.find(c => c && c.slug === properSlug);
+        matched = directoryIndex?.bySlug.get(properSlug) ?? null;
 
         if (!matched) {
-            matched = companyDirectory.find(c => c && c.name && slugify(c.name) === properSlug);
+            matched = directoryIndex?.byNameSlug.get(properSlug) ?? null;
         }
 
         if (matched) {
@@ -262,12 +333,8 @@ export default async function CompanyProfilePage({ params }: { params: Promise<{
             }
             targetSlug = canonicalSlug;
         } else {
-            const knownSlugs = new Set(
-                companyDirectory
-                    .map(c => c.slug || slugify(c.name || ''))
-                    .filter(Boolean)
-            );
-            if (!knownSlugs.has(properSlug)) {
+            const knownSlugs = directoryIndex?.knownSlugs;
+            if (!knownSlugs?.has(properSlug)) {
                 // The directory only carries employers with a live role, but the
                 // CDN history records every company that has ever had one. Keep
                 // those URLs alive as an archive instead of returning 404.
@@ -311,11 +378,20 @@ export default async function CompanyProfilePage({ params }: { params: Promise<{
     if (companyJobs.length === 0) {
         const feedIndex = await fetchFeedIndex();
         if (feedIndex?.opportunities?.length) {
-            const slugger = new CompanySlugger(companyDirectory || []);
-            const derived = feedIndex.opportunities.filter((o: any) => slugger.getSlug(o) === targetSlug);
-            if (derived.length > 0) {
-                companyJobs = derived;
-                feed = { opportunities: derived, count: derived.length, generatedAt: (feedIndex as any).generatedAt };
+            const derivedKey = `${feedVersionKey(feedIndex)}:derived:${targetSlug}`;
+            const cachedDerived = derivedJobsMemo.get(derivedKey);
+            if (cachedDerived) {
+                companyJobs = cachedDerived;
+            } else {
+                const slugger = getSluggerForDirectory(companyDirectory);
+                const derived = feedIndex.opportunities.filter((o: any) => slugger.getSlug(o) === targetSlug);
+                if (derived.length > 0) {
+                    companyJobs = derived;
+                    setMemoEntry(derivedJobsMemo, derivedKey, derived);
+                }
+            }
+            if (companyJobs.length > 0) {
+                feed = { opportunities: companyJobs, count: companyJobs.length, generatedAt: (feedIndex as any).generatedAt };
             }
         }
     }
@@ -335,22 +411,27 @@ export default async function CompanyProfilePage({ params }: { params: Promise<{
 
         // Archived roles: the most recent ones this company posted, so the page
         // still has real content and the slug keeps matching search intent.
-        const [expiredFeed, dirForArchive] = await Promise.all([
-            fetchExpiredFeed(),
-            companyDirectory,
-        ]);
-        const archiveSlugger = new CompanySlugger(dirForArchive || []);
-        const archivedRoles = ((expiredFeed?.opportunities ?? []) as any[])
-            .filter((o: any) => archiveSlugger.getSlug(o) === targetSlug)
-            .sort((a: any, b: any) => {
-                const da = a.postedAt ? new Date(a.postedAt).getTime() : 0;
-                const db = b.postedAt ? new Date(b.postedAt).getTime() : 0;
-                return db - da;
-            })
-            .slice(0, 10);
+        const expiredFeed = await fetchExpiredFeed();
+        const archiveKey = `${feedVersionKey(expiredFeed)}:archived:${targetSlug}`;
+        const cachedArchived = archivedRolesMemo.get(archiveKey);
+        let archivedRoles: any[];
+        if (cachedArchived) {
+            archivedRoles = cachedArchived;
+        } else {
+            const archiveSlugger = getSluggerForDirectory(companyDirectory);
+            archivedRoles = ((expiredFeed?.opportunities ?? []) as any[])
+                .filter((o: any) => archiveSlugger.getSlug(o) === targetSlug)
+                .sort((a: any, b: any) => {
+                    const da = a.postedAt ? new Date(a.postedAt).getTime() : 0;
+                    const db = b.postedAt ? new Date(b.postedAt).getTime() : 0;
+                    return db - da;
+                })
+                .slice(0, 10);
+            setMemoEntry(archivedRolesMemo, archiveKey, archivedRoles);
+        }
 
         const archiveName = matched?.name
-            || (dirForArchive || []).find(c => c && (c.slug === targetSlug || slugify(c.name || '') === targetSlug))?.name
+            || directoryIndex?.bySlugOrNameSlug.get(targetSlug)?.name
             || targetSlug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
         trace.end('200');
