@@ -1,36 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FeedGeneratorService, StaticFeedService, StorageService } from '@fresherflow/feed';
 
 process.env.REDIS_ENABLED = 'false';
 
-const uploadToR2 = vi.fn(async () => undefined);
-
 // R2 and the DB are the only things replaced: the class under test is the real
-// StaticFeedService, because the behaviour being pinned (which files it writes)
-// lives in it.
-vi.mock('../infrastructure/services/platform/storage.service', () => ({
-    StorageService: {
-        getPublicRoot: () => '/tmp/ff-feed-test',
-        ensureDirectoryExists: vi.fn(),
-        writeLocalFile: vi.fn(),
-        uploadToR2,
-    },
-}));
-
-vi.mock('../infrastructure/services/opportunity/feedGenerator.service', () => ({
-    FeedGeneratorService: {
-        loadCompanySlugMap: vi.fn(async () => undefined),
-        mapFeedOpportunities: (rows: unknown[]) => rows,
-        getFeedSelectFields: () => ({}),
-    },
-}));
-
-vi.mock('../infrastructure/database/prisma', () => ({ default: {} }));
+// StaticFeedService (now shared with the worker), because the behaviour being
+// pinned — which files it writes — lives in it. The methods are spied on the
+// exported class objects, which is the same object the service calls internally.
+const uploadToR2 = vi.fn(async () => undefined);
 
 const uploadedKeys = () => uploadToR2.mock.calls.map((call) => call[0] as string);
 
 describe('StaticFeedService version cache-buster', () => {
     beforeEach(() => {
-        vi.clearAllMocks();
+        vi.restoreAllMocks();
+        uploadToR2.mockClear();
+
+        vi.spyOn(StorageService, 'getPublicRoot').mockReturnValue('/tmp/ff-feed-test');
+        vi.spyOn(StorageService, 'ensureDirectoryExists').mockImplementation(() => undefined);
+        vi.spyOn(StorageService, 'writeLocalFile').mockImplementation(() => undefined);
+        vi.spyOn(StorageService, 'readLocalFile').mockReturnValue(null);
+        vi.spyOn(StorageService, 'fetchFromR2').mockResolvedValue(null);
+        vi.spyOn(StorageService, 'uploadToR2').mockImplementation(uploadToR2);
+        vi.spyOn(FeedGeneratorService, 'loadCompanySlugMap').mockResolvedValue(undefined);
+        vi.spyOn(FeedGeneratorService, 'mapFeedOpportunities').mockImplementation(
+            ((rows: unknown[]) => rows) as never,
+        );
     });
 
     afterEach(() => {
@@ -39,8 +34,6 @@ describe('StaticFeedService version cache-buster', () => {
     });
 
     it('bumps the feed version when it uploads a single job shard', async () => {
-        const { StaticFeedService } = await import('../infrastructure/services/opportunity/staticFeed.service');
-
         await StaticFeedService.uploadSingleJob({ id: 'opp-1', title: 'Engineer', company: 'Acme' });
 
         expect(uploadedKeys()).toContain('jobs/opp-1.json');
@@ -53,7 +46,6 @@ describe('StaticFeedService version cache-buster', () => {
 
     it('leaves the version to a refresh that is already scheduled', async () => {
         vi.useFakeTimers();
-        const { StaticFeedService } = await import('../infrastructure/services/opportunity/staticFeed.service');
         const refreshSpy = vi.spyOn(StaticFeedService, 'refresh').mockResolvedValue(undefined);
 
         StaticFeedService.scheduleRefresh();

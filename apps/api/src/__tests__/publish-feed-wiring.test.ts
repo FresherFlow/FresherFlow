@@ -10,21 +10,20 @@ const scheduleDiscoveryFeedRefresh = vi.fn();
 const refreshFeedsAndAnnounce = vi.fn(async (reason: string) => {
     notifyWebFeedChanged(reason);
 });
-const uploadSingleJob = vi.fn(async () => undefined);
+const enqueueListingJson = vi.fn(async () => undefined);
 const invalidatePublicOpportunityCache = vi.fn(async () => undefined);
 const sendNewJobAlerts = vi.fn(async () => undefined);
 const notifySavedSearchMatches = vi.fn(async () => undefined);
-const appendOpportunityMetadata = vi.fn(async () => undefined);
-const generateAndUploadOgImage = vi.fn(async () => undefined);
+const refreshOpportunityOgImages = vi.fn(async () => undefined);
 const notifyWebFeedChanged = vi.fn(async () => undefined);
+
+vi.mock('@fresherflow/queue', () => ({ enqueueListingJson }));
 
 vi.mock('../infrastructure/services/opportunity/feedRefresh', () => ({
     scheduleDiscoveryFeedRefresh,
     refreshFeedsAndAnnounce,
 }));
-vi.mock('../infrastructure/services/opportunity/staticFeed.service', () => ({
-    StaticFeedService: { uploadSingleJob },
-}));
+
 vi.mock('../infrastructure/services/opportunity/webRevalidation.service', () => ({
     notifyWebFeedChanged,
 }));
@@ -33,10 +32,8 @@ vi.mock('../infrastructure/services/opportunity/publicOpportunityCache.service',
 }));
 vi.mock('../infrastructure/services/alerts/notification.service', () => ({ sendNewJobAlerts }));
 vi.mock('../infrastructure/services/alerts/savedSearchAlert.service', () => ({ notifySavedSearchMatches }));
-vi.mock('../infrastructure/services/opportunity/metadata.service', () => ({
-    MetadataService: { appendOpportunityMetadata },
-}));
-vi.mock('../infrastructure/services/opportunity/ogImage.service', () => ({ generateAndUploadOgImage }));
+
+vi.mock('../infrastructure/services/opportunity/ogImage.service', () => ({ refreshOpportunityOgImages }));
 
 const opportunity = {
     id: 'opp-1',
@@ -64,16 +61,17 @@ describe('publish side-effects', () => {
         expect(invalidatePublicOpportunityCache).toHaveBeenCalledTimes(1);
     });
 
-    it('uploads the job shard and keeps the other side-effects wired', async () => {
+    it('queues the listing JSON artifacts instead of writing them in the API', async () => {
         const { handleOpportunityPublished } = await import(
             '../infrastructure/services/opportunity/publish.service'
         );
 
         await handleOpportunityPublished(opportunity, { isNew: true });
-        await vi.waitFor(() => expect(uploadSingleJob).toHaveBeenCalledTimes(1));
 
+        // The worker re-reads the row and writes the shard + metadata append;
+        // the API process only names the listing.
+        expect(enqueueListingJson).toHaveBeenCalledWith('opp-1', true);
         expect(sendNewJobAlerts).toHaveBeenCalledWith('opp-1');
-        await vi.waitFor(() => expect(appendOpportunityMetadata).toHaveBeenCalledTimes(1));
     });
 
     it('tells the web app that the feeds moved, so the job reaches the site', async () => {

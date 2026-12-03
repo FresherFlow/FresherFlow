@@ -613,13 +613,37 @@ export async function updateListing(
 
         // Per-job shard upload (atomic ~2.5KB object) — keeps /jobs/[slug]
         // resolvable from the CDN edge without falling back to the full
-        // bootstrap feed. Same pattern as the publish path.
-        void import('../../infrastructure/services/opportunity/staticFeed.service')
-            .then(({ StaticFeedService }) =>
-                StaticFeedService.uploadSingleJob(listing as unknown as Record<string, unknown>)
-            )
+        // bootstrap feed. Queued for the worker (it reads the committed row),
+        // never written from this request process.
+        void import("@fresherflow/queue")
+            .then(({ enqueueListingJson }) => enqueueListingJson(listing.id as string))
             .catch((err) => {
-                logger.error('[listingWrite] Job shard upload failed', {
+                logger.error("[listingWrite] Failed to enqueue job shard upload", {
+                    opportunityId: listing.id as string,
+                    error: err instanceof Error ? err.message : String(err),
+                });
+            });
+
+        // The OG cards are cached `immutable` for a year on a key versioned by
+        // `updatedAt`, so an edit MUST write a new card. Without this an edited
+        // title kept its publish-day image forever, and the metadata now points
+        // at the new versioned URL.
+        void import('../../infrastructure/services/opportunity/ogImage.service')
+            .then(({ refreshOpportunityOgImages }) => refreshOpportunityOgImages({
+                id: listing.id as string,
+                title: listing.title as string,
+                company: listing.company as string,
+                locations: listing.locations as string[],
+                companyLogoUrl: listing.companyLogoUrl as string | null,
+                category: listing.category as string,
+                employmentTypes: listing.employmentTypes as unknown as string[] | null,
+                recruitmentMethod: listing.recruitmentMethod as unknown as string | null,
+                sector: listing.sector as unknown as string | null,
+                allowedPassoutYears: listing.allowedPassoutYears as number[],
+                updatedAt: listing.updatedAt as Date,
+            }))
+            .catch((err) => {
+                logger.error('[listingWrite] OG image refresh failed', {
                     opportunityId: listing.id as string,
                     error: err instanceof Error ? err.message : String(err),
                 });

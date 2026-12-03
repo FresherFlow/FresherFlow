@@ -1,6 +1,17 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
+const feedSource = fileURLToPath(new URL('../../packages/feed/src/index.ts', import.meta.url));
+
 export default defineConfig({
+    resolve: {
+        alias: {
+            // Test the feed implementation from source, not the built package:
+            // otherwise Vitest loads it through Node and the AWS/R2 mocks in the
+            // feed tests never see it (they reached the real bucket).
+            '@fresherflow/feed': feedSource,
+        },
+    },
     test: {
         globals: true,
         environment: 'node',
@@ -10,5 +21,10 @@ export default defineConfig({
         // load) before its assertions run. The 5s default made that suite flaky.
         testTimeout: 20000,
         hookTimeout: 20000,
+        server: {
+            deps: {
+                inline: ['@fresherflow/feed', '@aws-sdk/client-s3'],
+            },
+        },
     },
 });

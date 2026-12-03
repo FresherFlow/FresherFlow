@@ -1,4 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { prisma } from '@fresherflow/database';
+import { FeedGeneratorService, StaticFeedService, StorageService } from '@fresherflow/feed';
+// Same source module the aliased feed package imports, so the spy applies.
+import * as webRevalidation from '../../../../packages/feed/src/webRevalidation.service';
 
 process.env.REDIS_ENABLED = 'false';
 // The sitemap step refuses to run against an empty or local origin. Set it so
@@ -13,45 +17,6 @@ const listR2Keys = vi.fn(async (prefix: string) => {
     }
     return { keys: [], truncated: false };
 });
-
-vi.mock('../infrastructure/services/platform/storage.service', () => ({
-    StorageService: {
-        getPublicRoot: () => '/tmp/ff-feed-refresh-test',
-        ensureDirectoryExists: vi.fn(),
-        writeLocalFile: vi.fn(),
-        readLocalFile: vi.fn(() => null),
-        fetchFromR2: vi.fn(async () => null),
-        uploadToR2,
-        deleteFromR2,
-        listR2Keys,
-    },
-}));
-
-vi.mock('../infrastructure/services/opportunity/webRevalidation.service', () => ({
-    notifyWebFeedChanged: vi.fn(async () => undefined),
-}));
-
-vi.mock('../infrastructure/services/opportunity/feedGenerator.service', () => ({
-    FeedGeneratorService: {
-        loadCompanySlugMap: vi.fn(async () => undefined),
-        // Run the operation the service passes in, like the real retry wrapper.
-        withDbRetry: <T>(operation: () => Promise<T>) => operation(),
-        getFeedSelectFields: () => ({}),
-        mapFeedOpportunities: (rows: Record<string, unknown>[]) => rows,
-        projectFeedIndex: (rows: Record<string, unknown>[]) => rows,
-        slugify: (value: string) => String(value).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-        getCompanySlug: (name: string) => String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-        generateStats: vi.fn(async () => ({ total: 1 })),
-        // Step 14 uploads this artifact. Without it the rebuild now throws (it
-        // used to swallow the failure and bump the version anyway), so the mock
-        // has to implement every artifact the tested target regenerates.
-        generateCompaniesMetadata: vi.fn(async () => [
-            { name: 'State Health Dept', url: null, logo_url: null, slug: 'state-health-dept' },
-        ]),
-        generateTakenUsernames: vi.fn(async () => []),
-        generateResourcesFeed: vi.fn(async () => ({ resources: [] })),
-    },
-}));
 
 const governmentJob = {
     id: 'opp-1',
@@ -73,27 +38,64 @@ const governmentJob = {
 
 let opportunityRows: Record<string, unknown>[] = [governmentJob];
 
-vi.mock('../infrastructure/database/prisma', () => ({
-    default: {
-        opportunity: {
-            findMany: vi.fn(async () => opportunityRows),
-        },
-    },
-}));
-
 const uploadedKeys = () => uploadToR2.mock.calls.map((call) => call[0] as string);
 
 describe('StaticFeedService.refresh — automatic publication', () => {
     beforeEach(() => {
-        vi.clearAllMocks();
+        vi.restoreAllMocks();
+        uploadToR2.mockClear();
+        deleteFromR2.mockClear();
+        listR2Keys.mockClear();
         opportunityRows = [governmentJob];
+
+        vi.spyOn(prisma.opportunity, 'findMany').mockImplementation(
+            (async () => opportunityRows) as never,
+        );
+        vi.spyOn(StorageService, 'getPublicRoot').mockReturnValue('/tmp/ff-feed-refresh-test');
+        vi.spyOn(StorageService, 'ensureDirectoryExists').mockImplementation(() => undefined);
+        vi.spyOn(StorageService, 'writeLocalFile').mockImplementation(() => undefined);
+        vi.spyOn(StorageService, 'readLocalFile').mockReturnValue(null);
+        vi.spyOn(StorageService, 'fetchFromR2').mockResolvedValue(null);
+        vi.spyOn(StorageService, 'uploadToR2').mockImplementation(uploadToR2);
+        vi.spyOn(StorageService, 'deleteFromR2').mockImplementation(deleteFromR2);
+        vi.spyOn(StorageService, 'listR2Keys').mockImplementation(listR2Keys);
+
+        vi.spyOn(webRevalidation, 'notifyWebFeedChanged').mockResolvedValue(undefined);
+
+        vi.spyOn(FeedGeneratorService, 'loadCompanySlugMap').mockResolvedValue(undefined);
+        // Run the operation the service passes in, like the real retry wrapper.
+        vi.spyOn(FeedGeneratorService, 'withDbRetry').mockImplementation(
+            ((operation: () => Promise<unknown>) => operation()) as never,
+        );
+        vi.spyOn(FeedGeneratorService, 'getFeedSelectFields').mockReturnValue({});
+        vi.spyOn(FeedGeneratorService, 'mapFeedOpportunities').mockImplementation(
+            ((rows: Record<string, unknown>[]) => rows) as never,
+        );
+        vi.spyOn(FeedGeneratorService, 'projectFeedIndex').mockImplementation(
+            ((rows: Record<string, unknown>[]) => rows) as never,
+        );
+        vi.spyOn(FeedGeneratorService, 'slugify').mockImplementation(
+            (value: string) => String(value).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        );
+        vi.spyOn(FeedGeneratorService, 'getCompanySlug').mockImplementation(
+            (name: string) => String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        );
+        vi.spyOn(FeedGeneratorService, 'generateStats').mockResolvedValue({ total: 1 } as never);
+        // Step 14 uploads this artifact. Without it the rebuild now throws (it
+        // used to swallow the failure and bump the version anyway), so the mock
+        // has to implement every artifact the tested target regenerates.
+        vi.spyOn(FeedGeneratorService, 'generateCompaniesMetadata').mockResolvedValue([
+            { name: 'State Health Dept', url: null, logo_url: null, slug: 'state-health-dept' },
+        ] as never);
+        vi.spyOn(FeedGeneratorService, 'generateTakenUsernames').mockResolvedValue([]);
+        vi.spyOn(FeedGeneratorService, 'generateResourcesFeed').mockResolvedValue({ resources: [] } as never);
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
     });
 
     it('rebuilds the government feed on the default bootstrap target', async () => {
-        const { StaticFeedService } = await import(
-            '../infrastructure/services/opportunity/staticFeed.service'
-        );
-
         // `bootstrap` is what every add/edit/remove schedules. A government
         // listing used to be missing from that target, so /govt kept serving
         // the previous snapshot until an operator pressed "Regenerate all".
@@ -104,10 +106,6 @@ describe('StaticFeedService.refresh — automatic publication', () => {
     });
 
     it('bumps the feed version only after every artifact has been uploaded', async () => {
-        const { StaticFeedService } = await import(
-            '../infrastructure/services/opportunity/staticFeed.service'
-        );
-
         await StaticFeedService.refresh('bootstrap');
 
         const keys = uploadedKeys();
@@ -119,10 +117,6 @@ describe('StaticFeedService.refresh — automatic publication', () => {
     });
 
     it('collects the per-job shard of a listing that is no longer live', async () => {
-        const { StaticFeedService } = await import(
-            '../infrastructure/services/opportunity/staticFeed.service'
-        );
-
         await StaticFeedService.refresh('bootstrap');
 
         // `jobs/stale.json` was on the bucket but is not in the live set, so a
@@ -170,10 +164,6 @@ describe('StaticFeedService.refresh — automatic publication', () => {
         };
 
         opportunityRows = [live, recentlyExpired, swept, longExpired];
-
-        const { StaticFeedService } = await import(
-            '../infrastructure/services/opportunity/staticFeed.service'
-        );
 
         await StaticFeedService.refresh('bootstrap');
 

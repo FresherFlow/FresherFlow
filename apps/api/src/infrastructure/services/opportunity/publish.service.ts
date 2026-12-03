@@ -2,8 +2,8 @@ import { Opportunity } from '@fresherflow/types';
 import { sendNewJobAlerts } from '../alerts/notification.service';
 import { invalidatePublicOpportunityCache } from './publicOpportunityCache.service';
 import { logger } from '@fresherflow/utils';
-import { MetadataService } from './metadata.service';
-import { generateAndUploadOgImage } from './ogImage.service';
+import { enqueueListingJson } from '@fresherflow/queue';
+import { refreshOpportunityOgImages } from './ogImage.service';
 import { refreshFeedsAndAnnounce } from './feedRefresh';
 import { slugify } from '@fresherflow/utils';
 
@@ -136,46 +136,42 @@ export async function handleOpportunityPublished(
   // collapses into one rebuild, and the publish response does not wait on it.
   void refreshFeedsAndAnnounce('publish');
 
-  // 6b. Per-job shard upload (atomic ~2.5KB object) — keeps /jobs/[slug] and
-  // split-view detail panes resolvable from the CDN edge without falling back
-  // to the full bootstrap feed. Fire-and-forget, same policy as OG images.
-  import('./staticFeed.service')
-    .then(({ StaticFeedService }) =>
-      StaticFeedService.uploadSingleJob(opportunity as unknown as Record<string, unknown>)
-    )
-    .catch((err) => {
-      logger.error('[publish] Job shard upload failed', {
-        opportunityId: opportunity.id,
-        error: err instanceof Error ? err.message : String(err),
-      });
-    });
-
-  // 7. Append new opportunity metadata to R2 CDN files
-  MetadataService.appendOpportunityMetadata(opportunity).catch((err) => {
-    logger.error('[publish] Failed to append opportunity metadata to R2', {
+  // 6b + 7. R2 JSON artifacts: the per-job shard (keeps /jobs/[slug] and
+  // split-view panes resolvable at the CDN edge) and the metadata append.
+  // Both are worker jobs now: the API only enqueues the id, and the worker
+  // re-reads the committed row so a concurrent edit cannot leave a stale
+  // artifact behind. Fire-and-forget, same policy as the feed rebuild.
+  enqueueListingJson(opportunity.id, true).catch((err) => {
+    logger.error("[publish] Failed to enqueue listing JSON artifacts", {
       opportunityId: opportunity.id,
-      error: err instanceof Error ? err.message : String(err)
+      error: err instanceof Error ? err.message : String(err),
     });
   });
 
-  // 8. Generate static OG image and upload to R2
+  // 8. Generate the versioned static OG cards and upload them to R2.
   // This makes Vercel OG image routes irrelevant — zero compute for OG after this.
-  // OG image for the main employment surface; competitions/scholarships are not job-shaped.
-  if (isNew && opportunity.category === 'EMPLOYMENT') {
-    generateAndUploadOgImage({
-      id: opportunity.id,
-      title: opportunity.title,
-      company: opportunity.company,
-        // OG renderer still takes a job-shaped label; map the new category onto it.
-        type: opportunity.category === 'EMPLOYMENT' ? 'JOB' : opportunity.category,
-      locations: opportunity.locations,
-      expiresAt: opportunity.expiresAt instanceof Date ? opportunity.expiresAt.toISOString() : opportunity.expiresAt,
-      companyLogoUrl: opportunity.companyLogoUrl,
-    }).catch((err) => {
-      logger.error('[publish] OG image generation failed', {
-        opportunityId: opportunity.id,
-        error: err instanceof Error ? err.message : String(err),
-      });
+  // Runs on publish AND on every edit of a live listing (listingWrite calls the
+  // same helper): the key includes `updatedAt`, so a title/company change gets a
+  // new URL instead of an immutable cache entry holding the old card forever.
+  // Only employment listings are job-shaped; competitions/scholarships are not.
+  refreshOpportunityOgImages({
+    id: opportunity.id,
+    title: opportunity.title,
+    company: opportunity.company,
+    locations: opportunity.locations,
+    companyLogoUrl: opportunity.companyLogoUrl,
+    category: opportunity.category,
+    employmentTypes: opportunity.employmentTypes as unknown as string[] | null,
+    recruitmentMethod: opportunity.recruitmentMethod as unknown as string | null,
+    sector: opportunity.sector as unknown as string | null,
+    allowedPassoutYears: opportunity.allowedPassoutYears,
+    // `updatedAt` is on the Prisma row but not on the shared `Opportunity`
+    // interface. The OG key is versioned by it, so read it off the record.
+    updatedAt: (opportunity as unknown as { updatedAt?: Date }).updatedAt,
+  }).catch((err) => {
+    logger.error('[publish] OG image generation failed', {
+      opportunityId: opportunity.id,
+      error: err instanceof Error ? err.message : String(err),
     });
-  }
+  });
 }

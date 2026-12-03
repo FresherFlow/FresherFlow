@@ -421,7 +421,12 @@ app.get('/feeds/bootstrap-feed.min.json', async (req, res) => {
         res.json(results);
 
         // Background refresh to (re)create the static file (CDN path only)
-        if (!serveFromDb) StaticFeedService.scheduleRefresh();
+        if (!serveFromDb) {
+            const { scheduleDiscoveryFeedRefresh } = await import(
+                './infrastructure/services/opportunity/feedRefresh'
+            );
+            void scheduleDiscoveryFeedRefresh('bootstrap');
+        }
     } catch (error) {
         logger.error('Failed to serve bootstrap feed', error);
         res.status(500).json({ error: { message: 'Internal server error' } });

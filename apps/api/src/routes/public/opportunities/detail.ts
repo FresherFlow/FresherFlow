@@ -135,7 +135,10 @@ router.get('/:id', adaptiveDetailLimiter, async (req: Request, res: Response, ne
             res.setHeader('Cache-Control', GUEST_DETAIL_CACHE_CONTROL);
             res.setHeader('X-Detail-Cache', 'MISS');
         }
+        // Do NOT vary on Cookie/Authorization for guests - prevents cache fragmentation
         if (userId) res.setHeader('Vary', 'Cookie, Authorization');
+        // For guests, set a stable Vary header to allow proper CDN caching
+        else res.setHeader('Vary', 'Accept-Language');
 
         const [appliedCount, selectedCount] = await Promise.all([
             prisma.userAction.count({ where: { opportunityId: opportunity.id, actionType: 'APPLIED' } }),

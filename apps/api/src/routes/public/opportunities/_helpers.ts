@@ -35,7 +35,7 @@ export function isLikelyBotTraffic(req: Request): boolean {
 
 export const publicFeedLimiter = createRateLimiter({
     windowMs: 60 * 1000,
-    max: 80,
+    max: 60,
     message: 'Too many feed requests. Please try again in a minute.',
     keyPrefix: 'opportunities_public',
 });
