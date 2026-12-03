@@ -265,7 +265,19 @@ export async function generateMetadata(
     if (title.length > 46) title = `${companyName} Careers 2026`;
     if (title.length > 46) title = `${companyName.slice(0, 33).trimEnd()} Careers`;
     const description = `Explore ${companyName} careers for freshers: current jobs, internships and off-campus openings with direct official application links.`;
-    const ogImageUrl = `${CDN_URL}/og/companies/${properSlug}.png`;
+    // The company card is versioned by the newest job edit, matching the API's
+    // `og/companies/{canonicalSlug}-{updatedAt}.png`. It must use the CANONICAL
+    // slug, not the requested one: an alias page pointing at its own slug would
+    // advertise an object that is never written. When no card can exist yet,
+    // point at the site card instead of a 404.
+    const companyOgVersion = ((shard as { opportunities?: { updatedAt?: string | Date }[] } | null)?.opportunities ?? [])
+        .reduce((max, job) => {
+            const value = job?.updatedAt ? new Date(job.updatedAt).getTime() : NaN;
+            return Number.isFinite(value) && value > max ? value : max;
+        }, 0);
+    const ogImageUrl = companyOgVersion > 0
+        ? `${CDN_URL.replace(/\/+$/, '')}/og/companies/${canonicalSlug}-${companyOgVersion}.png`
+        : `${SITE_URL.replace(/\/+$/, '')}/opengraph-image`;
 
     return {
         title,

@@ -316,10 +316,16 @@ export async function generateOpportunityMetadata(opportunity: ExtendedOpportuni
     const canonicalPath = getOpportunityPath(getDetailType(opportunity), canonicalId);
     const url = `${SITE_URL}${canonicalPath}`;
 
-    // Use the pre-generated static OG image from R2 (generated at publish time).
-    // This avoids Vercel running opengraph-image.tsx on every bot crawl.
-    // Falls back to the dynamic edge route for jobs not yet processed.
-    const staticOgUrl = `${CDN_URL}/og/${opportunity.id}.png`;
+    // Use the pre-generated static OG card from R2 (written on publish and on
+    // every edit). The key is versioned by `updatedAt`, matching the API's
+    // `og/{id}-{updatedAt}.png`: the object is cached `immutable` for a year, so
+    // a stable key would keep serving the first-ever title forever. When the feed
+    // has no timestamp, fall back to the site card rather than advertising a URL
+    // that was never written.
+    const ogVersion = opportunity.updatedAt ? new Date(opportunity.updatedAt).getTime() : NaN;
+    const staticOgUrl = Number.isFinite(ogVersion)
+        ? `${CDN_URL.replace(/\/+$/, '')}/og/${opportunity.id}-${ogVersion}.png`
+        : `${SITE_URL.replace(/\/+$/, '')}/opengraph-image`;
 
     return {
         title: seoTitle,

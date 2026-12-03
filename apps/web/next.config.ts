@@ -131,6 +131,7 @@ const nextConfig: NextConfig = {
   transpilePackages: [
     "@fresherflow/types",
     "@fresherflow/constants",
+    "@fresherflow/og",
     "@fresherflow/utils",
     "@fresherflow/api-client",
     "@fresherflow/ui"
