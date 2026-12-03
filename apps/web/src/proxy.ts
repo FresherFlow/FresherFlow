@@ -121,6 +121,12 @@ export default function middleware(req: NextRequest) {
         }
     }
 
+    // /u/<handle> is a public SEO page: no host bounce, no auth gate, ever.
+    const isPublicProfile = pathname.startsWith('/u/');
+    if (isPublicProfile) {
+        return applySeoHeaders(req, NextResponse.next());
+    }
+
     // 1. Handle Host Restrictions & Rewrites
     const hostResult = handleHostRouting(req);
     if (hostResult && hostResult.status >= 300 && hostResult.status < 400) {

@@ -451,6 +451,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setUser(null);
             setProfile(null);
             const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/jobs';
+            // Public profile pages must never bounce an anonymous visitor to login.
+            if (currentPath.startsWith('/u/')) return;
             // Expiring a session on a public page must not bounce the visitor to
             // login. Clear the session and let them continue as a guest there.
             const appPaths = ['/account', '/profile', '/dashboard', '/saved', '/alerts', '/settings', '/tracker', '/referral', '/feedback', '/notifications', '/followed-companies', '/onboarding', '/choose-username', '/moderator', '/admin'];
