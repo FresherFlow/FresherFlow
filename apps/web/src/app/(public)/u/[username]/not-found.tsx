@@ -5,7 +5,7 @@ import Link from 'next/link';
 //
 // It must also stay free of cookies. Reading them here would opt the whole (public)/u
 // branch out of ISR and into per-request rendering for every crawler hit.
-export const revalidate = false;
+export const revalidate = 3600;
 
 /**
  * Rendered when `notFound()` is thrown by the profile page: the handle does not exist, or

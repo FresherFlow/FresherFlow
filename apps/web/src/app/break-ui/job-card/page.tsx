@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import BreakUiClient from './BreakUiClient';
@@ -13,7 +14,7 @@ export const metadata = {
 };
 
 export default function BreakUiJobCardPage() {
-    if (process.env.NODE_ENV === 'production') notFound();
+    if (env.NODE_ENV === 'production') notFound();
 
     return (
         <Suspense fallback={null}>

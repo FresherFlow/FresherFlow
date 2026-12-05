@@ -1,4 +1,4 @@
-﻿import type { Metadata } from 'next';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { permanentRedirect, notFound } from 'next/navigation';
 import { startRouteTrace } from '@/lib/routeMetrics';
@@ -37,7 +37,7 @@ import {
 // feed index fallback), which is what drove the Vercel Fluid CPU burn.
 // connection() on miss paths threw DYNAMIC_SERVER_USAGE inside this ISR path,
 // so bogus slugs now notFound() normally.
-export const revalidate = false;
+export const revalidate = 3600;
 // dynamicParams = true: companies published after the last build (or slugs the
 // build-time feed snapshot missed) must render on demand instead of 404ing.
 // The page body itself is inventory-gated and calls notFound() when a company

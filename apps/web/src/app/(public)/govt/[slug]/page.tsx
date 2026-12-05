@@ -21,7 +21,7 @@ import {
 // from /api/revalidate. The page is cached and regenerated once per publish.
 // connection() on miss paths threw DYNAMIC_SERVER_USAGE inside this ISR path,
 // so bogus slugs now notFound() normally.
-export const revalidate = false;
+export const revalidate = 3600;
 export const dynamicParams = true;
 
 

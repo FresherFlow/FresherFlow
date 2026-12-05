@@ -12,6 +12,7 @@ import {
     ArrowRight,
     LucideIcon,
 } from 'lucide-react';
+import { GitHubBrandIcon, LinkedInBrandIcon, XBrandIcon } from '@/features/navigation/SocialSidebar';
 
 export const metadata: Metadata = {
     // `absolute`: the title names the brand already, and the root layout's
@@ -32,30 +33,6 @@ export const metadata: Metadata = {
 };
 
 type IconComponent = LucideIcon | (({ className }: { className?: string }) => React.JSX.Element);
-
-function GithubBrandIcon({ className }: { className?: string }) {
-    return (
-        <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-            <path fillRule="evenodd" clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
-        </svg>
-    );
-}
-
-function LinkedinBrandIcon({ className }: { className?: string }) {
-    return (
-        <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-            <path d="M4.98 3.5a2.5 2.5 0 1 1 0 5.001A2.5 2.5 0 0 1 4.98 3.5zM3 8.98h3.96V21H3V8.98zm7.02 0h3.8v1.64h.05c.53-1 1.82-2.06 3.75-2.06 4 0 4.74 2.64 4.74 6.08V21h-3.96v-5.6c0-1.34-.03-3.06-1.86-3.06-1.86 0-2.15 1.45-2.15 2.96V21h-3.97V8.98z" />
-        </svg>
-    );
-}
-
-function XBrandIcon({ className }: { className?: string }) {
-    return (
-        <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-            <path d="M18.9 2H22l-6.77 7.74L23 22h-6.17l-4.84-6.31L6.42 22H3.3l7.24-8.27L1 2h6.32l4.37 5.76L18.9 2zm-1.08 18h1.71L6.35 3.9H4.5L17.82 20z" />
-        </svg>
-    );
-}
 
 const metrics = [
     {
@@ -189,14 +166,14 @@ const communityChannels: CommunityChannel[] = [
         name: 'LinkedIn',
         description: 'Hiring announcements, partner updates, and trends.',
         href: 'https://www.linkedin.com/company/fresherflow-in',
-        icon: LinkedinBrandIcon,
+        icon: LinkedInBrandIcon,
         action: 'Follow Us',
     },
     {
         name: 'GitHub',
         description: 'Star the repository, open issues, and contribute code.',
         href: 'https://github.com/FresherFlow/FresherFlow',
-        icon: GithubBrandIcon,
+        icon: GitHubBrandIcon,
         action: 'View Repo',
     },
     {
@@ -212,12 +189,12 @@ const founderSocialLinks = [
     {
         label: 'LinkedIn',
         href: 'https://www.linkedin.com/in/Mukesh-Cheekatla',
-        icon: LinkedinBrandIcon,
+        icon: LinkedInBrandIcon,
     },
     {
         label: 'GitHub',
         href: 'https://github.com/MukeshCheekatla',
-        icon: GithubBrandIcon,
+        icon: GitHubBrandIcon,
     },
     {
         label: 'X (Twitter)',
@@ -405,39 +382,23 @@ export default function AboutPage() {
             </section>
 
             {/* 6. Founder's Note */}
-            <section className="border-t border-border bg-muted/20">
-                <div className="max-w-4xl mx-auto px-4 md:px-6 py-14 md:py-20 space-y-8">
+            <section className="border-t border-border">
+                <div className="mx-auto max-w-6xl px-4 py-14 md:px-10 md:py-20">
                     <div className="space-y-3">
-                        <p className="text-xs font-mono uppercase tracking-widest text-muted-foreground">Founder's Note</p>
-                        <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-                            A message to every student & fresher
+                        <p className="flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">
+                            <span className="inline-block h-4 w-1 rounded-full bg-primary" aria-hidden="true" />
+                            Founder&apos;s Note
+                        </p>
+                        <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                            A message to every student &amp; fresher
                         </h2>
                     </div>
 
-                    <div className="p-6 sm:p-8 rounded-xl border border-border bg-background space-y-6 text-base text-muted-foreground leading-relaxed">
-                        <p>
-                            &quot;I started FresherFlow because I watched too many talented classmates and juniors get overwhelmed by the chaos of off-campus hiring. When you don&apos;t have a tier-1 college tag or an immediate referral network, the entry-level hiring market can feel like an insurmountable wall.&quot;
-                        </p>
-                        <p>
-                            &quot;Our goal with FresherFlow is simple: to level the playing field. Whether you studied at a state university, a local college, or learned to code entirely on your own, you deserve direct access to official company openings without anyone demanding a cut or misleading you.&quot;
-                        </p>
-                        <p>
-                            &quot;FresherFlow will remain free and focused on freshers. Thank you to every community member, contributor, and user who shares opportunities and helps keep this platform current.&quot;
-                        </p>
-
-                        <div className="pt-4 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                            <div className="flex items-center gap-4">
-                                <div className="w-11 h-11 rounded-full bg-muted flex items-center justify-center font-bold text-foreground text-sm font-mono border border-border shrink-0">
-                                    SM
-                                </div>
-                                <div>
-                                    <div className="text-sm font-bold text-foreground">Sai Mukesh Cheekatla</div>
-                                    <div className="text-xs text-muted-foreground">Creator & Lead Maintainer, FresherFlow</div>
-                                </div>
-                            </div>
-
-                            {/* Founder Social Links */}
-                            <div className="flex items-center gap-2 sm:self-center">
+                    <div className="mt-10 grid gap-10 md:grid-cols-3 md:gap-12">
+                        <div className="md:border-r md:border-border md:pr-10">
+                            <p className="text-base font-bold text-foreground">Mukesh Cheekatla</p>
+                            <p className="mt-1 text-sm text-muted-foreground">Creator &amp; Lead Maintainer, FresherFlow</p>
+                            <div className="mt-5 flex items-center gap-2">
                                 {founderSocialLinks.map((social) => {
                                     const Icon = social.icon;
                                     return (
@@ -446,14 +407,26 @@ export default function AboutPage() {
                                             href={social.href}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            aria-label={`Sai Mukesh Cheekatla on ${social.label}`}
-                                            className="w-8 h-8 rounded-lg border border-border bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors"
+                                            aria-label={`Mukesh Cheekatla on ${social.label}`}
+                                            className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                         >
-                                            <Icon className="w-4 h-4" />
+                                            <Icon className="h-4 w-4" />
                                         </a>
                                     );
                                 })}
                             </div>
+                        </div>
+
+                        <div className="space-y-5 text-base leading-relaxed text-muted-foreground md:col-span-2">
+                            <p className="text-lg leading-relaxed text-foreground">
+                                I started FresherFlow because I watched too many talented classmates and juniors get overwhelmed by the chaos of off-campus hiring. When you don&apos;t have a tier-1 college tag or an immediate referral network, the entry-level hiring market can feel like an insurmountable wall.
+                            </p>
+                            <p>
+                                Our goal with FresherFlow is simple: to level the playing field. Whether you studied at a state university, a local college, or learned to code entirely on your own, you deserve direct access to official company openings without anyone demanding a cut or misleading you.
+                            </p>
+                            <p>
+                                FresherFlow will remain free and focused on freshers. Thank you to every community member, contributor, and user who shares opportunities and helps keep this platform current.
+                            </p>
                         </div>
                     </div>
                 </div>

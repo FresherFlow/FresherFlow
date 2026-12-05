@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { revalidatePath, revalidateTag } from 'next/cache';
+import { revalidateTag } from 'next/cache';
 import { withRateLimit } from '@/lib/api/rateLimit';
 import { REVALIDATE_SECRET_TOKEN } from '@/lib/server/env';
 
@@ -43,25 +43,6 @@ function isHubPath(path: string): boolean {
     return HUB_PATHS.has(path) || HUB_PATHS.has(path.replace(/\/$/, ''));
 }
 
-/**
- * Only an individual listing detail page may be revalidated eagerly.
- *
- * /companies/<slug>, /batch/<year>, /locations/<city>, /skills/<skill> and
- * /roles/<role> are derived from tags; the tag bust in this same request marks
- * them stale and the next visitor regenerates each one ONCE. Passing them to
- * revalidatePath() instead forced an immediate ISR write for every derived
- * page of every publish — the amplification behind the Nov 21 write spike, and
- * the same shape as the 20k regression commit 8b1cc2d fixed.
- */
-function isEagerDetailPath(path: string): boolean {
-    if (!path.startsWith('/') || isHubPath(path)) return false;
-    const parts = path.split('/').filter(Boolean);
-    // /jobs/<slug> and /govt/<slug>
-    if (parts[0] === 'jobs' || parts[0] === 'govt') return parts.length === 2;
-    // /drives/<type>/<slug>
-    if (parts[0] === 'drives') return parts.length === 3;
-    return false;
-}
 
 /**
  * Derives which feed tags need busting based on slug paths.
@@ -135,20 +116,12 @@ async function handleRevalidate(request: NextRequest) {
         const revalidatedPaths: string[] = [];
         const skippedPaths: string[] = [];
 
-        // Revalidate individual job detail slugs only.
-        // Hub/list pages are hard-blocked by isHubPath() — they update via tag invalidation.
-        if (Array.isArray(paths)) {
-            for (const path of paths) {
-                if (typeof path === 'string') {
-                    if (!isEagerDetailPath(path)) {
-                        skippedPaths.push(path);
-                        continue;
-                    }
-                    revalidatePath(path);
-                    revalidatedPaths.push(path);
-                }
-            }
-        }
+        // No eager revalidatePath purge — on Cloudflare Workers a purge deletes
+        // the R2 cache entry and forces the next visitor into a foreground cold
+        // render (feed parse + taxonomy build), which intermittently exceeds
+        // Worker memory (Error 1102). Tag busts below mark entries stale instead:
+        // visitors keep getting the stale page (200) while one background
+        // re-render refreshes it. Detail paths still drive tag derivation below.
 
         // --- Tag invalidation ---
         // feed-version is ALWAYS busted so fetchFeedVersion() returns fresh data,

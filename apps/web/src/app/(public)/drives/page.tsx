@@ -10,7 +10,7 @@ import { isDriveOpportunity, matchesFeedType } from '@/features/jobs/utils/walki
 // which marks the feed tags stale, and the next request regenerates this
 // page once. A worker sweep re-sends those tags if that call was lost.
 // A number here would make every visitor and crawler pay for a full render.
-export const revalidate = false;
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
     title: 'Campus & Walk-in Drives for Freshers in India',
