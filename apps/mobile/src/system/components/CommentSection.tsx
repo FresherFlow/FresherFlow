@@ -10,7 +10,10 @@ import {
 } from 'react-native';
 import { useRef, useEffect } from 'react';
 import * as Haptics from 'expo-haptics';
-import { Send, Trash2, MessageSquare, ShieldCheck } from 'lucide-react-native';
+import Send from 'lucide-react-native/dist/esm/icons/send';
+import Trash2 from 'lucide-react-native/dist/esm/icons/trash-2';
+import MessageSquare from 'lucide-react-native/dist/esm/icons/message-square';
+import ShieldCheck from 'lucide-react-native/dist/esm/icons/shield-check';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { useTheme } from '@/contexts/ThemeContext';
 import { alpha } from '@/theme';

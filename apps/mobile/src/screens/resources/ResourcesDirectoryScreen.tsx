@@ -13,7 +13,21 @@ import {
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Search, Plus, BookOpen, ChevronRight, Building, Award, PlayCircle, FolderOpen, Compass, Globe, Landmark, FileText, Bookmark, ChevronDown, ChevronUp } from 'lucide-react-native';
+import Search from 'lucide-react-native/dist/esm/icons/search';
+import Plus from 'lucide-react-native/dist/esm/icons/plus';
+import BookOpen from 'lucide-react-native/dist/esm/icons/book-open';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
+import Building from 'lucide-react-native/dist/esm/icons/building';
+import Award from 'lucide-react-native/dist/esm/icons/award';
+import PlayCircle from 'lucide-react-native/dist/esm/icons/circle-play';
+import FolderOpen from 'lucide-react-native/dist/esm/icons/folder-open';
+import Compass from 'lucide-react-native/dist/esm/icons/compass';
+import Globe from 'lucide-react-native/dist/esm/icons/globe';
+import Landmark from 'lucide-react-native/dist/esm/icons/landmark';
+import FileText from 'lucide-react-native/dist/esm/icons/file-text';
+import Bookmark from 'lucide-react-native/dist/esm/icons/bookmark';
+import ChevronDown from 'lucide-react-native/dist/esm/icons/chevron-down';
+import ChevronUp from 'lucide-react-native/dist/esm/icons/chevron-up';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as Haptics from 'expo-haptics';
 

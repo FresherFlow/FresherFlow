@@ -5,7 +5,8 @@ import { MotiView } from 'moti';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import * as Haptics from 'expo-haptics';
-import { TrendingUp, Compass } from 'lucide-react-native';
+import TrendingUp from 'lucide-react-native/dist/esm/icons/trending-up';
+import Compass from 'lucide-react-native/dist/esm/icons/compass';
 import { Opportunity } from '@fresherflow/types';
 
 import { haptic } from '@/utils/haptics';

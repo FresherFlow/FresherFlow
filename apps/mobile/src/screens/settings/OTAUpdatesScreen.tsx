@@ -10,16 +10,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PremiumPopup } from '@/system/components/PremiumPopup';
-import { 
-    RefreshCw, 
-    DownloadCloud, 
-    CheckCircle2, 
-    AlertTriangle, 
-    Cpu, 
-    Sparkles,
-    Calendar,
-    Tag
-} from 'lucide-react-native';
+import RefreshCw from 'lucide-react-native/dist/esm/icons/refresh-cw';
+import DownloadCloud from 'lucide-react-native/dist/esm/icons/cloud-download';
+import CheckCircle2 from 'lucide-react-native/dist/esm/icons/circle-check';
+import AlertTriangle from 'lucide-react-native/dist/esm/icons/triangle-alert';
+import Cpu from 'lucide-react-native/dist/esm/icons/cpu';
+import Sparkles from 'lucide-react-native/dist/esm/icons/sparkles';
+import Calendar from 'lucide-react-native/dist/esm/icons/calendar';
+import Tag from 'lucide-react-native/dist/esm/icons/tag';
 import * as Updates from 'expo-updates';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';

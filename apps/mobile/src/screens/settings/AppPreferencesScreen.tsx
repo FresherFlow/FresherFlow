@@ -7,7 +7,9 @@ import {
   StatusBar,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Globe, LayoutGrid, Settings } from 'lucide-react-native';
+import Globe from 'lucide-react-native/dist/esm/icons/globe';
+import LayoutGrid from 'lucide-react-native/dist/esm/icons/layout-grid';
+import Settings from 'lucide-react-native/dist/esm/icons/settings';
 import * as Haptics from 'expo-haptics';
 
 import { useTheme } from '@/contexts/ThemeContext';

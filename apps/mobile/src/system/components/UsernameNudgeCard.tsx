@@ -1,6 +1,8 @@
 import React, { memo } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
-import { UserPlus, X, ChevronRight } from 'lucide-react-native';
+import UserPlus from 'lucide-react-native/dist/esm/icons/user-plus';
+import X from 'lucide-react-native/dist/esm/icons/x';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/types';

@@ -6,11 +6,9 @@ import {
     TouchableOpacity,
     BackHandler
 } from 'react-native';
-import {
-    CheckCircle2,
-    Bookmark,
-    X
-} from 'lucide-react-native';
+import CheckCircle2 from 'lucide-react-native/dist/esm/icons/circle-check';
+import Bookmark from 'lucide-react-native/dist/esm/icons/bookmark';
+import X from 'lucide-react-native/dist/esm/icons/x';
 import * as Haptics from 'expo-haptics';
 import { 
     BottomSheetModal, 

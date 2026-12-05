@@ -1,4 +1,34 @@
-const { withAndroidManifest } = require('@expo/config-plugins');
+const { withAndroidManifest, withDangerousMod } = require('@expo/config-plugins');
+
+// Ship only arm64 + armeabi native libs in the sideloaded APK.
+// A universal APK packs x86/x86_64 .so sets that no real phone uses;
+// dropping them roughly halves the native payload. Guarded: if the
+// generated build.gradle has no recognisable anchor this is a no-op.
+const withAbiFilters = (config) =>
+  withDangerousMod(config, [
+    'android',
+    async (config) => {
+      const fs = require('fs');
+      const path = require('path');
+      const gradlePath = path.join(config.modRequest.platformProjectRoot, 'app', 'build.gradle');
+      let gradle = fs.readFileSync(gradlePath, 'utf8');
+      // abiFilters alone does not filter prebuilt .so from dependency AARs;
+      // an ABI splits block is required for that (verified: first 1.3.0 APK
+      // still contained x86/x86_64 despite abiFilters).
+      if (!gradle.includes('universalApk') && gradle.includes('defaultConfig {')) {
+        const splitsBlock =
+          'splits {\n        abi {\n            enable true\n            reset()\n            include "armeabi-v7a", "arm64-v8a"\n            universalApk true\n        }\n    }\n    ';
+        gradle = gradle.replace('defaultConfig {', splitsBlock + 'defaultConfig {');
+      }
+      if (gradle.includes('abiFilters')) {
+        gradle = gradle.replace(/abiFilters[^\n]*/, 'abiFilters "arm64-v8a", "armeabi-v7a"');
+      } else if (gradle.includes('defaultConfig {')) {
+        gradle = gradle.replace('defaultConfig {', 'defaultConfig {\n        ndk { abiFilters "arm64-v8a", "armeabi-v7a" }');
+      }
+      fs.writeFileSync(gradlePath, gradle);
+      return config;
+    },
+  ]);
 
 const withFixManifestMerger = (config) => {
   return withAndroidManifest(config, async (config) => {
@@ -106,5 +136,5 @@ module.exports = ({ config }) => {
     });
   }
 
-  return withFixManifestMerger(updatedConfig);
+  return withFixManifestMerger(withAbiFilters(updatedConfig));
 };

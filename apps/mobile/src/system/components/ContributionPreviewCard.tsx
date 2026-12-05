@@ -1,6 +1,12 @@
 import React, { memo, useState, useEffect } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
-import { Clock, CheckCircle2, XCircle, History, ChevronRight, Zap, Link as LinkIcon } from 'lucide-react-native';
+import Clock from 'lucide-react-native/dist/esm/icons/clock';
+import CheckCircle2 from 'lucide-react-native/dist/esm/icons/circle-check';
+import XCircle from 'lucide-react-native/dist/esm/icons/circle-x';
+import History from 'lucide-react-native/dist/esm/icons/rotate-ccw-clock';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
+import Zap from 'lucide-react-native/dist/esm/icons/zap';
+import LinkIcon from 'lucide-react-native/dist/esm/icons/link';
 import { useTheme } from '@/contexts/ThemeContext';
 import { alpha } from '@/theme';
 import { SurfaceCard } from './PremiumPrimitives';

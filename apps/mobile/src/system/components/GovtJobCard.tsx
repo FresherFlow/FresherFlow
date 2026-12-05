@@ -1,14 +1,19 @@
 import React, { memo } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, Pressable } from 'react-native';
-import { Bookmark, Clock, ChevronRight, IndianRupee } from 'lucide-react-native';
+import Bookmark from 'lucide-react-native/dist/esm/icons/bookmark';
+import Clock from 'lucide-react-native/dist/esm/icons/clock';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
+import IndianRupee from 'lucide-react-native/dist/esm/icons/indian-rupee';
 import { Opportunity, GovernmentApplicationStatus } from '@fresherflow/types';
 import { useTheme } from '@/contexts/ThemeContext';
 import { alpha } from '@/theme';
 import { SurfaceCard } from './PremiumPrimitives';
-import { CompanyLogo } from '@fresherflow/ui';
+import { CompanyLogo } from '@fresherflow/ui/src/CompanyLogo';
 import { mScale, SPACING, RADIUS } from '../constants/dimensions';
 import { haptic } from '@/utils/haptics';
-import { format, parseISO, isValid } from 'date-fns';
+import { format } from 'date-fns/format';
+import { parseISO } from 'date-fns/parseISO';
+import { isValid } from 'date-fns/isValid';
 
 interface Props {
   opportunity: Opportunity;

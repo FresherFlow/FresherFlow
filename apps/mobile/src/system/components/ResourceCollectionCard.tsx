@@ -6,16 +6,14 @@ import {
   TouchableOpacity,
   Image,
 } from 'react-native';
-import {
-  Bookmark,
-  ChevronRight,
-  ExternalLink,
-  PlayCircle,
-  FolderOpen,
-  Compass,
-  Globe,
-  FileText
-} from 'lucide-react-native';
+import Bookmark from 'lucide-react-native/dist/esm/icons/bookmark';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
+import ExternalLink from 'lucide-react-native/dist/esm/icons/external-link';
+import PlayCircle from 'lucide-react-native/dist/esm/icons/circle-play';
+import FolderOpen from 'lucide-react-native/dist/esm/icons/folder-open';
+import Compass from 'lucide-react-native/dist/esm/icons/compass';
+import Globe from 'lucide-react-native/dist/esm/icons/globe';
+import FileText from 'lucide-react-native/dist/esm/icons/file-text';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/contexts/ThemeContext';
 import { alpha } from '@/theme';

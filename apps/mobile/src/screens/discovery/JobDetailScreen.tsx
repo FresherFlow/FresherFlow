@@ -18,41 +18,39 @@ import {
 import Reanimated from 'react-native-reanimated';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
-import {
-  IndianRupee,
-  ExternalLink,
-  Bookmark,
-  MapPin,
-  Share2,
-  ShieldCheck,
-  Clock,
-  Users,
-  Bell,
-  ChevronLeft,
-  GraduationCap,
-  Calendar,
-  Cpu,
-  Briefcase,
-  Trophy,
-  Flag,
-  LayoutDashboard,
-  Eye,
-  MoreVertical,
-  Award,
-  Copy,
-  Send,
-  MessageCircle,
-  Check,
-  AlertCircle,
-  ChevronRight,
-  ChevronDown,
-  PlayCircle,
-  FolderOpen,
-  Compass,
-  Globe,
-  FileText,
-  BookOpen,
-} from 'lucide-react-native';
+import IndianRupee from 'lucide-react-native/dist/esm/icons/indian-rupee';
+import ExternalLink from 'lucide-react-native/dist/esm/icons/external-link';
+import Bookmark from 'lucide-react-native/dist/esm/icons/bookmark';
+import MapPin from 'lucide-react-native/dist/esm/icons/map-pin';
+import Share2 from 'lucide-react-native/dist/esm/icons/share-2';
+import ShieldCheck from 'lucide-react-native/dist/esm/icons/shield-check';
+import Clock from 'lucide-react-native/dist/esm/icons/clock';
+import Users from 'lucide-react-native/dist/esm/icons/users';
+import Bell from 'lucide-react-native/dist/esm/icons/bell';
+import ChevronLeft from 'lucide-react-native/dist/esm/icons/chevron-left';
+import GraduationCap from 'lucide-react-native/dist/esm/icons/graduation-cap';
+import Calendar from 'lucide-react-native/dist/esm/icons/calendar';
+import Cpu from 'lucide-react-native/dist/esm/icons/cpu';
+import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase';
+import Trophy from 'lucide-react-native/dist/esm/icons/trophy';
+import Flag from 'lucide-react-native/dist/esm/icons/flag';
+import LayoutDashboard from 'lucide-react-native/dist/esm/icons/layout-dashboard';
+import Eye from 'lucide-react-native/dist/esm/icons/eye';
+import MoreVertical from 'lucide-react-native/dist/esm/icons/ellipsis-vertical';
+import Award from 'lucide-react-native/dist/esm/icons/award';
+import Copy from 'lucide-react-native/dist/esm/icons/copy';
+import Send from 'lucide-react-native/dist/esm/icons/send';
+import MessageCircle from 'lucide-react-native/dist/esm/icons/message-circle';
+import Check from 'lucide-react-native/dist/esm/icons/check';
+import AlertCircle from 'lucide-react-native/dist/esm/icons/circle-alert';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
+import ChevronDown from 'lucide-react-native/dist/esm/icons/chevron-down';
+import PlayCircle from 'lucide-react-native/dist/esm/icons/circle-play';
+import FolderOpen from 'lucide-react-native/dist/esm/icons/folder-open';
+import Compass from 'lucide-react-native/dist/esm/icons/compass';
+import Globe from 'lucide-react-native/dist/esm/icons/globe';
+import FileText from 'lucide-react-native/dist/esm/icons/file-text';
+import BookOpen from 'lucide-react-native/dist/esm/icons/book-open';
 
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CommonActions } from '@react-navigation/native';
@@ -75,7 +73,7 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { useUIStore } from '@/store/useUIStore';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { differenceInCalendarDays } from 'date-fns';
+import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
 import * as StoreReview from 'expo-store-review';
 import { 
     BottomSheetModal, 
@@ -93,7 +91,7 @@ import { TYPOGRAPHY } from '@/system/constants/typography';
 // Premium System
 import { toTitleCase, formatListToTitleCase } from '@/utils/text';
 import { getPrimaryEmploymentType, getTypeDisplayLabel, isGovernmentOpportunity, isInternshipOpportunity, isWalkinOpportunity } from '@/utils/taxonomy';
-import { Share2 as LucideShare } from 'lucide-react-native';
+import LucideShare from 'lucide-react-native/dist/esm/icons/share-2';
 const Linkedin = LucideShare;
 const Twitter = LucideShare;
 const Instagram = LucideShare;
@@ -103,7 +101,7 @@ import { PremiumHeader, SurfaceCard } from '@/system/components/PremiumPrimitive
 import { ReportActionSheet, ReportActionSheetRef } from '@/system/components/ReportActionSheet';
 import { FeedbackReason, ActionType, Opportunity } from '@fresherflow/types';
 import { MatchScoreGauge } from '@/system/components/MatchScoreGauge';
-import { CompanyLogo } from '@fresherflow/ui';
+import { CompanyLogo } from '@fresherflow/ui/src/CompanyLogo';
 import { mScale, SPACING, RADIUS } from '../../system/constants/dimensions';
 import { CommentSection } from '@/system/components/CommentSection';
 import { TrackerStatusSheet, TrackerStatusSheetRef } from '@/system/components/TrackerStatusSheet';

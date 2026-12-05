@@ -66,7 +66,7 @@ import { configureClient, HttpError } from '@fresherflow/api-client';
 import { ThemeProvider, useTheme } from './src/contexts/ThemeContext';
 import { ToastProvider } from './src/contexts/ToastContext';
 import { UIProvider } from './src/contexts/UIContext';
-import { UIThemeContext, theme } from '@fresherflow/ui';
+import { UIThemeContext, theme } from '@fresherflow/ui/src/theme';
 import { API_URL } from './src/config/api';
 
 import { QueryClientProvider } from '@tanstack/react-query';

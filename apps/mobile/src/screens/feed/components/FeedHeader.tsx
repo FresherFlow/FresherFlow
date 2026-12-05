@@ -1,6 +1,8 @@
 import React, { memo } from 'react';
 import { View, Text, TouchableOpacity, TextInput, ScrollView, Animated, StyleSheet } from 'react-native';
-import { Search, Bell, X } from 'lucide-react-native';
+import Search from 'lucide-react-native/dist/esm/icons/search';
+import Bell from 'lucide-react-native/dist/esm/icons/bell';
+import X from 'lucide-react-native/dist/esm/icons/x';
 import { PremiumHeader } from '@/system/components/PremiumPrimitives';
 import { mScale, SPACING, SCREEN_WIDTH, RADIUS } from '@/system/constants/dimensions';
 import { AppTheme } from '@/contexts/ThemeContext';

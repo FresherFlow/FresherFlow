@@ -14,22 +14,20 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList } from '@shopify/flash-list';
 import { PremiumPopup } from '@/system/components/PremiumPopup';
-import { 
-    Briefcase,
-    Trash2, 
-    ChevronRight,
-    Landmark,
-    Calendar,
-    FileText,
-    CheckCircle2,
-    XCircle,
-    UserCheck,
-    ArrowRightLeft,
-    Clock,
-    Sparkles,
-    Search,
-    Share2,
-} from 'lucide-react-native';
+import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase';
+import Trash2 from 'lucide-react-native/dist/esm/icons/trash-2';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
+import Landmark from 'lucide-react-native/dist/esm/icons/landmark';
+import Calendar from 'lucide-react-native/dist/esm/icons/calendar';
+import FileText from 'lucide-react-native/dist/esm/icons/file-text';
+import CheckCircle2 from 'lucide-react-native/dist/esm/icons/circle-check';
+import XCircle from 'lucide-react-native/dist/esm/icons/circle-x';
+import UserCheck from 'lucide-react-native/dist/esm/icons/user-check';
+import ArrowRightLeft from 'lucide-react-native/dist/esm/icons/arrow-right-left';
+import Clock from 'lucide-react-native/dist/esm/icons/clock';
+import Sparkles from 'lucide-react-native/dist/esm/icons/sparkles';
+import Search from 'lucide-react-native/dist/esm/icons/search';
+import Share2 from 'lucide-react-native/dist/esm/icons/share-2';
 import * as Haptics from 'expo-haptics';
 import { useTheme, AppTheme } from '@/contexts/ThemeContext';
 import { useTracker } from '@/hooks/useTracker';
@@ -43,7 +41,7 @@ import { alpha } from '@/theme';
 // Premium System
 import { Screen } from '@/system/layout/Layout';
 import { SecondaryHeader, SurfaceCard, PremiumRefreshControl } from '@/system/components/PremiumPrimitives';
-import { CompanyLogo } from '@fresherflow/ui';
+import { CompanyLogo } from '@fresherflow/ui/src/CompanyLogo';
 import { SCREEN_WIDTH } from '@/system/constants/dimensions';
 import { TrackerStatusSheet, TrackerStatusSheetRef } from '@/system/components/TrackerStatusSheet';
 import { useToast } from '@/contexts/ToastContext';

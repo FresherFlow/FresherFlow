@@ -1,6 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Briefcase, Landmark, ChevronRight } from 'lucide-react-native';
+import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase';
+import Landmark from 'lucide-react-native/dist/esm/icons/landmark';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useSectorStore } from '@/store/useSectorStore';
 import { SurfaceCard } from './PremiumPrimitives';

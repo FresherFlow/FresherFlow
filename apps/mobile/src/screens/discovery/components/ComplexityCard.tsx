@@ -1,6 +1,10 @@
 import React, { memo, useState } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
-import { ClipboardCopy, Code, Clock, Laptop, Check } from 'lucide-react-native';
+import ClipboardCopy from 'lucide-react-native/dist/esm/icons/clipboard-copy';
+import Code from 'lucide-react-native/dist/esm/icons/code';
+import Clock from 'lucide-react-native/dist/esm/icons/clock';
+import Laptop from 'lucide-react-native/dist/esm/icons/laptop';
+import Check from 'lucide-react-native/dist/esm/icons/check';
 import { useTheme } from '@/contexts/ThemeContext';
 import { alpha } from '@/theme';
 import { Section } from '@/system/layout/Layout';

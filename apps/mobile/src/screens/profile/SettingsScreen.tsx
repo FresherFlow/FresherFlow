@@ -13,23 +13,21 @@ import {
 } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-    User as UserIcon,
-  ChevronRight,
-  Briefcase,
-  Award,
-  Palette,
-  Settings,
-  Bell,
-  Users,
-  History,
-  Info,
-  RefreshCw,
-  Share2,
-  Building2,
-  BookOpen,
-  Landmark,
-} from 'lucide-react-native';
+import UserIcon from 'lucide-react-native/dist/esm/icons/user';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
+import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase';
+import Award from 'lucide-react-native/dist/esm/icons/award';
+import Palette from 'lucide-react-native/dist/esm/icons/palette';
+import Settings from 'lucide-react-native/dist/esm/icons/settings';
+import Bell from 'lucide-react-native/dist/esm/icons/bell';
+import Users from 'lucide-react-native/dist/esm/icons/users';
+import History from 'lucide-react-native/dist/esm/icons/rotate-ccw-clock';
+import Info from 'lucide-react-native/dist/esm/icons/info';
+import RefreshCw from 'lucide-react-native/dist/esm/icons/refresh-cw';
+import Share2 from 'lucide-react-native/dist/esm/icons/share-2';
+import Building2 from 'lucide-react-native/dist/esm/icons/building-2';
+import BookOpen from 'lucide-react-native/dist/esm/icons/book-open';
+import Landmark from 'lucide-react-native/dist/esm/icons/landmark';
 import * as Haptics from 'expo-haptics';
 
 import { useTheme, AppTheme } from '@/contexts/ThemeContext';

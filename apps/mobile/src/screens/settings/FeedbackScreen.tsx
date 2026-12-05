@@ -13,14 +13,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { 
-    Bug, 
-    Lightbulb, 
-    Heart, 
-    MessageSquare,
-    CheckCircle2,
-    Send
-} from 'lucide-react-native';
+import Bug from 'lucide-react-native/dist/esm/icons/bug';
+import Lightbulb from 'lucide-react-native/dist/esm/icons/lightbulb';
+import Heart from 'lucide-react-native/dist/esm/icons/heart';
+import MessageSquare from 'lucide-react-native/dist/esm/icons/message-square';
+import CheckCircle2 from 'lucide-react-native/dist/esm/icons/circle-check';
+import Send from 'lucide-react-native/dist/esm/icons/send';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/contexts/ThemeContext';
 import { appFeedbackApi } from '@fresherflow/api-client';

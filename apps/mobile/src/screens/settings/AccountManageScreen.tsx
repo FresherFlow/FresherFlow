@@ -10,13 +10,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Modal } from 'react-native';
-import { 
-    Mail, 
-    ChevronRight,
-    UserCircle,
-    LogOut,
-    Info,
-} from 'lucide-react-native';
+import Mail from 'lucide-react-native/dist/esm/icons/mail';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
+import UserCircle from 'lucide-react-native/dist/esm/icons/circle-user';
+import LogOut from 'lucide-react-native/dist/esm/icons/log-out';
+import Info from 'lucide-react-native/dist/esm/icons/info';
 import * as Haptics from 'expo-haptics';
 import Constants from 'expo-constants';
 import { useTheme, AppTheme } from '@/contexts/ThemeContext';

@@ -14,7 +14,11 @@ import {
     InteractionManager,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Compass, Filter, Building2, ChevronRight, X } from 'lucide-react-native';
+import Compass from 'lucide-react-native/dist/esm/icons/compass';
+import Filter from 'lucide-react-native/dist/esm/icons/funnel';
+import Building2 from 'lucide-react-native/dist/esm/icons/building-2';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
+import X from 'lucide-react-native/dist/esm/icons/x';
 import * as Haptics from 'expo-haptics';
 import { useScrollToTop } from '@react-navigation/native';
 import { useTheme, AppTheme } from '@/contexts/ThemeContext';
@@ -23,7 +27,7 @@ import { saveDetailCache } from '@/utils/cache/offlineCache';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/types';
 import { useSaved } from '@fresherflow/frontend-core';
-import { CompanyLogo } from '@fresherflow/ui';
+import { CompanyLogo } from '@fresherflow/ui/src/CompanyLogo';
 import { SurfaceCard, PremiumHeader, PremiumRefreshControl, ScrollToTopButton } from '@/system/components/PremiumPrimitives';
 import { useScrollTracker } from '@/hooks/useScrollTracker';
 

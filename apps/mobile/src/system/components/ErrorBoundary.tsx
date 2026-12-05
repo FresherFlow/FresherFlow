@@ -1,6 +1,7 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, StatusBar, Platform } from 'react-native';
-import { AlertTriangle, RefreshCcw } from 'lucide-react-native';
+import AlertTriangle from 'lucide-react-native/dist/esm/icons/triangle-alert';
+import RefreshCcw from 'lucide-react-native/dist/esm/icons/refresh-ccw';
 import * as Updates from 'expo-updates';
 import { useTheme } from '@/contexts/ThemeContext';
 

@@ -15,7 +15,10 @@ import {
     Pressable,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, GraduationCap, School, Pencil } from 'lucide-react-native';
+import Check from 'lucide-react-native/dist/esm/icons/check';
+import GraduationCap from 'lucide-react-native/dist/esm/icons/graduation-cap';
+import School from 'lucide-react-native/dist/esm/icons/school';
+import Pencil from 'lucide-react-native/dist/esm/icons/pencil';
 import { Controller } from 'react-hook-form';
 import * as Haptics from 'expo-haptics';
 

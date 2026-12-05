@@ -10,7 +10,8 @@ import {
     BackHandler,
 } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
-import { X, Check } from 'lucide-react-native';
+import X from 'lucide-react-native/dist/esm/icons/x';
+import Check from 'lucide-react-native/dist/esm/icons/check';
 import { 
     BottomSheetModal, 
     BottomSheetView, 

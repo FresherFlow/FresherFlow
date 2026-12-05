@@ -7,7 +7,10 @@ import {
   StatusBar,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LayoutGrid, Compass, PlusCircle, Bookmark } from 'lucide-react-native';
+import LayoutGrid from 'lucide-react-native/dist/esm/icons/layout-grid';
+import Compass from 'lucide-react-native/dist/esm/icons/compass';
+import PlusCircle from 'lucide-react-native/dist/esm/icons/circle-plus';
+import Bookmark from 'lucide-react-native/dist/esm/icons/bookmark';
 import * as Haptics from 'expo-haptics';
 
 import { useFocusEffect } from '@react-navigation/native';

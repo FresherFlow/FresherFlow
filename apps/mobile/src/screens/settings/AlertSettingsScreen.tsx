@@ -14,11 +14,9 @@ import {
 import * as Notifications from 'expo-notifications';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { 
-    Bell, 
-    Clock, 
-    AlertCircle,
-} from 'lucide-react-native';
+import Bell from 'lucide-react-native/dist/esm/icons/bell';
+import Clock from 'lucide-react-native/dist/esm/icons/clock';
+import AlertCircle from 'lucide-react-native/dist/esm/icons/circle-alert';
 import { Controller } from 'react-hook-form';
 import { useTheme } from '@/contexts/ThemeContext';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';

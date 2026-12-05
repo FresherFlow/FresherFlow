@@ -2,13 +2,12 @@
   "expo": {
     "name": "FresherFlow",
     "slug": "fresherflow",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "orientation": "portrait",
     "icon": "./assets/icon-1024.png",
     "userInterfaceStyle": "automatic",
     "scheme": "fresherflow",
     "backgroundColor": "#0D0D0D",
-    "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
@@ -18,6 +17,7 @@
       "supportsTablet": true
     },
     "android": {
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0F1115"
@@ -79,7 +79,6 @@
           ]
         }
       ],
-      "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "pan"
     },
     "notification": {
@@ -106,7 +105,7 @@
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 30000
     },
-    "runtimeVersion": "1.2.0",
+    "runtimeVersion": "1.3.0",
     "extra": {
       "apiUrl": "https://api.fresherflow.in",
       "eas": {

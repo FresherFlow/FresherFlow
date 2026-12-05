@@ -8,7 +8,16 @@ import {
   StatusBar,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, Palette, Moon, Sun, Smartphone, Zap, PanelBottom, AppWindow, LayoutGrid, MessageSquare } from 'lucide-react-native';
+import Check from 'lucide-react-native/dist/esm/icons/check';
+import Palette from 'lucide-react-native/dist/esm/icons/palette';
+import Moon from 'lucide-react-native/dist/esm/icons/moon';
+import Sun from 'lucide-react-native/dist/esm/icons/sun';
+import Smartphone from 'lucide-react-native/dist/esm/icons/smartphone';
+import Zap from 'lucide-react-native/dist/esm/icons/zap';
+import PanelBottom from 'lucide-react-native/dist/esm/icons/panel-bottom';
+import AppWindow from 'lucide-react-native/dist/esm/icons/app-window';
+import LayoutGrid from 'lucide-react-native/dist/esm/icons/layout-grid';
+import MessageSquare from 'lucide-react-native/dist/esm/icons/message-square';
 import * as Haptics from 'expo-haptics';
 
 import { useTheme, AppTheme } from '@/contexts/ThemeContext';

@@ -20,7 +20,12 @@ import { ContributionPreviewCard } from '@/system/components/ContributionPreview
 import { ResourcePreviewCard } from '@/system/components/ResourcePreviewCard';
 import { saveDetailCache } from '@/utils/cache/offlineCache';
 import { SPACING, mScale } from '@/system/constants/dimensions';
-import { Zap, BookOpen, CheckCircle2, Clock, XCircle, Plus } from 'lucide-react-native';
+import Zap from 'lucide-react-native/dist/esm/icons/zap';
+import BookOpen from 'lucide-react-native/dist/esm/icons/book-open';
+import CheckCircle2 from 'lucide-react-native/dist/esm/icons/circle-check';
+import Clock from 'lucide-react-native/dist/esm/icons/clock';
+import XCircle from 'lucide-react-native/dist/esm/icons/circle-x';
+import Plus from 'lucide-react-native/dist/esm/icons/plus';
 import * as Linking from 'expo-linking';
 import { SurfaceCard } from '@/system/components/PremiumPrimitives';
 

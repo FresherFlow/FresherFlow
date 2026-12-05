@@ -9,9 +9,14 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { Share2, Copy, Share2 as Linkedin, Share2 as Twitter, Send, Share2 as Instagram } from 'lucide-react-native';
+import Share2 from 'lucide-react-native/dist/esm/icons/share-2';
+import Copy from 'lucide-react-native/dist/esm/icons/copy';
+import Linkedin from 'lucide-react-native/dist/esm/icons/share-2';
+import Twitter from 'lucide-react-native/dist/esm/icons/share-2';
+import Send from 'lucide-react-native/dist/esm/icons/send';
+import Instagram from 'lucide-react-native/dist/esm/icons/share-2';
 import { WhatsAppIcon, DiscordIcon } from '@/system/components/SocialIcons';
-import { CompanyLogo } from '@fresherflow/ui';
+import { CompanyLogo } from '@fresherflow/ui/src/CompanyLogo';
 import { useTheme } from '@/contexts/ThemeContext';
 import { alpha } from '@/theme';
 import { RADIUS } from '@/system/constants/dimensions';

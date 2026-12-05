@@ -14,7 +14,10 @@ import {
     Pressable,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, UserCircle2, Pencil, MapPin } from 'lucide-react-native';
+import Check from 'lucide-react-native/dist/esm/icons/check';
+import UserCircle2 from 'lucide-react-native/dist/esm/icons/circle-user-round';
+import Pencil from 'lucide-react-native/dist/esm/icons/pencil';
+import MapPin from 'lucide-react-native/dist/esm/icons/map-pin';
 import { Controller } from 'react-hook-form';
 import * as Haptics from 'expo-haptics';
 

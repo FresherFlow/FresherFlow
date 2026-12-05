@@ -8,7 +8,11 @@ import {
   Platform,
   PanResponder,
 } from 'react-native';
-import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from 'lucide-react-native';
+import CheckCircle2 from 'lucide-react-native/dist/esm/icons/circle-check';
+import AlertCircle from 'lucide-react-native/dist/esm/icons/circle-alert';
+import AlertTriangle from 'lucide-react-native/dist/esm/icons/triangle-alert';
+import Info from 'lucide-react-native/dist/esm/icons/info';
+import X from 'lucide-react-native/dist/esm/icons/x';
 import { useTheme } from '@/contexts/ThemeContext';
 import { mScale, SPACING, RADIUS, SCREEN_WIDTH } from '@/system/constants/dimensions';
 

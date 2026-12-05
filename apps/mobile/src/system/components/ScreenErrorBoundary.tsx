@@ -1,6 +1,7 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
-import { AlertTriangle, RefreshCw } from 'lucide-react-native';
+import AlertTriangle from 'lucide-react-native/dist/esm/icons/triangle-alert';
+import RefreshCw from 'lucide-react-native/dist/esm/icons/refresh-cw';
 import { useTheme } from '@/contexts/ThemeContext';
 
 const alpha = (color: string, opacity: number) => {

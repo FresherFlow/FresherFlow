@@ -6,13 +6,17 @@ import Animated, {
   withTiming, 
   Easing 
 } from 'react-native-reanimated';
-import { CompanyLogo } from '@fresherflow/ui';
+import { CompanyLogo } from '@fresherflow/ui/src/CompanyLogo';
 import { Opportunity } from '@fresherflow/types';
 import { getFeedBadgeLabel, isWalkinOpportunity } from '@/utils/taxonomy';
-import { MapPin, IndianRupee, Bookmark, ExternalLink, Zap } from 'lucide-react-native';
+import MapPin from 'lucide-react-native/dist/esm/icons/map-pin';
+import IndianRupee from 'lucide-react-native/dist/esm/icons/indian-rupee';
+import Bookmark from 'lucide-react-native/dist/esm/icons/bookmark';
+import ExternalLink from 'lucide-react-native/dist/esm/icons/external-link';
+import Zap from 'lucide-react-native/dist/esm/icons/zap';
 import { formatSalary } from '@/utils/formatters';
 import { haptic } from '@/utils/haptics';
-import { differenceInCalendarDays } from 'date-fns';
+import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
 
 interface Props {
   opportunity: Opportunity & { matchScore?: number; isEligible?: boolean };
