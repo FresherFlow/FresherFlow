@@ -1,4 +1,4 @@
-import { OG_TONES } from './tokens';
+import { OG_TONES } from '@fresherflow/og';
 
 /**
  * One template for FresherFlow's brand OG cards: warm paper, navy editorial

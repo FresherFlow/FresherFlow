@@ -15,6 +15,9 @@ export { ScraperInputDto, JobResponseDto, JobPostDto, JobType, Site } from './ba
 
 import type { AtsAdapter as IAtsAdapter } from './base/BaseAdapter.js';
 import type { IScraper } from './base/models/index.js';
+import { BOARD_SET, COMPANY_PROVIDER_SET, PLUGIN_METADATA, getPluginCategories } from './metadata.js';
+export { BOARD_SET, COMPANY_PROVIDER_SET, PLUGIN_METADATA, getPluginCategories };
+export type { PluginMetadata } from './metadata.js';
 
 // ATS Adapters
 import { AshbyAdapter } from './adapters/ats/ashby/index.js';
@@ -216,29 +219,19 @@ export const PLUGIN_REGISTRY: Record<string, IAtsAdapter> = {
   'meta': new MetaAdapter(),
   'nvidia': new NvidiaAdapter()
 };
-
-export const BOARD_SET = new Set([
-  'getro', 'consider', 'glassdoor', 'hackernews', 'hasjob', 'indeed', 'internshala',
-  'linkedin', 'naukri', 'remoteok', 'wellfound', 'weworkremotely', 'bayt'
-]);
-
-export const COMPANY_PROVIDER_SET = new Set([
-  'google', 'amazon', 'microsoft', 'ibm', 'apple', 'uber', 'stripe', 'meta', 'nvidia'
-]);
-
-export function getPluginCategories() {
-  const all = Object.keys(PLUGIN_REGISTRY);
-  const boards = all.filter((key) => BOARD_SET.has(key));
-  const companies = all.filter((key) => COMPANY_PROVIDER_SET.has(key));
-  const atsAdapters = all.filter((key) => !BOARD_SET.has(key) && !COMPANY_PROVIDER_SET.has(key));
-
-  return {
-    atsAdapters,
-    boards,
-    companies,
-    total: all.length
-  };
+// PLUGIN_METADATA (src/metadata.ts) is the Workers-safe mirror of this registry
+// used by apps/web. Fail module load loudly on drift instead of serving stale
+// admin metadata from the Worker.
+for (const [key, adapter] of Object.entries(PLUGIN_REGISTRY)) {
+  const meta = PLUGIN_METADATA[key];
+  if (!meta) throw new Error('[plugins] PLUGIN_METADATA is missing "' + key + '" — add it to src/metadata.ts');
+  if (meta.providerName !== (adapter.providerName || key)) throw new Error('[plugins] PLUGIN_METADATA providerName drift for "' + key + '"');
+  if (meta.hasDetailFetcher !== (typeof adapter.fetchJobDetails === 'function')) throw new Error('[plugins] PLUGIN_METADATA hasDetailFetcher drift for "' + key + '"');
 }
+for (const key of Object.keys(PLUGIN_METADATA)) {
+  if (!(key in PLUGIN_REGISTRY)) throw new Error('[plugins] PLUGIN_METADATA has unknown plugin "' + key + '"');
+}
+
 
 // ─── IScraper Registry (raw services, not AtsAdapter wrappers) ─────
 // Maps site keys to IScraper instances, like ever-jobs PluginRegistry.

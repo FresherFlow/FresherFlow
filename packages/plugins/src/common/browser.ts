@@ -1,4 +1,4 @@
-import { Page } from 'playwright';
+import type { Page } from 'playwright';
 
 // Clean common ATS suffixes from the scraped title
 export function cleanAtsTitle(rawTitle: string): string {

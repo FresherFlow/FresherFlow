@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { withRateLimit } from '@/lib/api/rateLimit';
 import { withAdminAuth } from '@/lib/server/adminAuth';
-import { PLUGIN_REGISTRY, getPluginCategories } from '@fresherflow/plugins';
+import { PLUGIN_METADATA, getPluginCategories } from '@fresherflow/plugins/metadata';
 
 export const dynamic = 'force-dynamic';
 
 function getPlugins() {
   const categories = getPluginCategories();
-  const plugins = Object.entries(PLUGIN_REGISTRY).map(([provider, adapter]) => ({
+  const plugins = Object.entries(PLUGIN_METADATA).map(([provider, meta]) => ({
     provider,
-    providerName: adapter.providerName || provider,
-    hasDetailFetcher: typeof adapter.fetchJobDetails === 'function'
+    providerName: meta.providerName || provider,
+    hasDetailFetcher: meta.hasDetailFetcher
   }));
 
   return {

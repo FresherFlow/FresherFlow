@@ -1,7 +1,4 @@
 import { env } from '@fresherflow/utils';
-import { initializeApp, getApps, cert, type App } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
-import { getDatabase, type Database } from 'firebase-admin/database';
 import {
     FIREBASE_ADMIN_PROJECT_ID,
     FIREBASE_ADMIN_CLIENT_EMAIL,
@@ -10,66 +7,128 @@ import {
 } from '@/lib/server/env';
 
 /**
- * Whether this deployment actually holds a service-account credential.
+ * RTDB access for the two server readers (discussions inbox, job-discussion
+ * SEO structured data). Deliberately NOT firebase-admin: on Cloudflare
+ * Workers the Admin SDK database client never resolves cleanly
+ * (long-poll/websocket through nodejs_compat), stalls every read until the
+ * callers' timeouts fire, and pushes slug-page renders over the Worker's
+ * memory limit (Error 1102 Worker exceeded resource limits). The RTDB REST
+ * API with a service-account OAuth token does the same reads with plain
+ * fetch + WebCrypto: no SDK, no ADC probe, no hanging credential fallback.
  *
- * The Admin SDK never fails fast when it lacks one. An app initialised without
- * a `credential` falls back to Application Default Credentials, which probes the
- * GCE metadata server (`169.254.169.254`) and retries with backoff. On a
- * non-GCE host that probe never answers, so the read stays pending for roughly
- * a minute before rejecting:
- *
- *   @firebase/database: FIREBASE WARNING: {"code":"app/invalid-credential",
- *   "message":"Could not load the default credentials"}
- *
- * `try/catch` does not help — nothing has thrown yet. A server component that
- * reads RTDB during `next build` therefore overruns the 60s per-page export
- * budget, gets retried three times, and takes the whole build down:
- *
- *   Failed to build /(public)/jobs/[slug]/page after 3 attempts.
- *   Export encountered an error, exiting the build.
- *
- * Callers must therefore ask before they read. See `requireAdminDatabase()`.
+ * Callers must still ask with hasAdminCredentials first (see
+ * requireAdminDatabase) so a deployment without a service-account key
+ * degrades to null in microseconds instead of attempting a token exchange.
  */
 export const hasAdminCredentials = HAS_FIREBASE_ADMIN_CREDENTIALS;
 
-const apps = getApps();
-let app: App;
+if (!env.GCLOUD_PROJECT) env.GCLOUD_PROJECT = FIREBASE_ADMIN_PROJECT_ID || 'fresherflow-dev-staging';
 
-if (apps.length === 0) {
-    if (hasAdminCredentials) {
-        app = initializeApp({
-            credential: cert({
-                projectId: FIREBASE_ADMIN_PROJECT_ID,
-                clientEmail: FIREBASE_ADMIN_CLIENT_EMAIL,
-                privateKey: FIREBASE_ADMIN_PRIVATE_KEY,
-            }),
-            databaseURL: `https://${FIREBASE_ADMIN_PROJECT_ID}-default-rtdb.asia-southeast1.firebasedatabase.app`
-        });
-    } else {
-        const pid = FIREBASE_ADMIN_PROJECT_ID || 'fresherflow-dev-staging';
-        if (!env.GCLOUD_PROJECT) env.GCLOUD_PROJECT = pid;
-        app = initializeApp({
-            projectId: pid,
-            databaseURL: `https://${pid}-default-rtdb.asia-southeast1.firebasedatabase.app`
-        });
-    }
-} else {
-    app = apps[0];
+export interface AdminSnapshot {
+    val(): unknown;
 }
 
-export const auth = getAuth(app);
-export default app;
+export interface AdminRef {
+    get(): Promise<AdminSnapshot>;
+    limitToLast(limit: number): AdminRef;
+}
+
+export interface AdminDatabase {
+    ref(path: string): AdminRef;
+}
+
+const TOKEN_URL = 'https://oauth2.googleapis.com/token';
+const SCOPE = 'https://www.googleapis.com/auth/firebase.database.readonly';
+
+let cachedToken: { value: string; expiresAt: number } | null = null;
+let tokenInFlight: Promise<string> | null = null;
+
+function base64Url(bytes: Uint8Array): string {
+    let binary = '';
+    for (const b of bytes) binary += String.fromCharCode(b);
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function pemToDer(pem: string): BufferSource {
+    const body = pem.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+    const binary = atob(body);
+    return Uint8Array.from(binary, (c) => c.charCodeAt(0)) as BufferSource;
+}
+
+async function signServiceAccountJwt(nowSec: number): Promise<string> {
+    const header = base64Url(new TextEncoder().encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
+    const payload = base64Url(new TextEncoder().encode(JSON.stringify({
+        iss: FIREBASE_ADMIN_CLIENT_EMAIL,
+        scope: SCOPE,
+        aud: TOKEN_URL,
+        iat: nowSec,
+        exp: nowSec + 3600,
+    })));
+    const key = await crypto.subtle.importKey(
+        'pkcs8',
+        pemToDer(FIREBASE_ADMIN_PRIVATE_KEY),
+        { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+        false,
+        ['sign'],
+    );
+    const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(header + '.' + payload));
+    return header + '.' + payload + '.' + base64Url(new Uint8Array(sig));
+}
+
+async function getAccessToken(): Promise<string> {
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (cachedToken && cachedToken.expiresAt > nowSec + 60) return cachedToken.value;
+    tokenInFlight ??= (async () => {
+        const assertion = await signServiceAccountJwt(nowSec);
+        const res = await fetch(TOKEN_URL, {
+            method: 'POST',
+            headers: { 'content-type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
+            signal: AbortSignal.timeout(10_000),
+        });
+        if (!res.ok) throw new Error('rtdb token exchange failed: ' + res.status);
+        const data = await res.json() as { access_token: string; expires_in?: number };
+        cachedToken = { value: data.access_token, expiresAt: nowSec + (data.expires_in ?? 3600) };
+        return data.access_token;
+    })().finally(() => { tokenInFlight = null; });
+    return tokenInFlight;
+}
+
+class RestRef implements AdminRef {
+    constructor(private readonly path: string, private readonly limit?: number) {}
+
+    limitToLast(limit: number): AdminRef {
+        return new RestRef(this.path, limit);
+    }
+
+    async get(): Promise<AdminSnapshot> {
+        const token = await getAccessToken();
+        const base = 'https://' + FIREBASE_ADMIN_PROJECT_ID + '-default-rtdb.asia-southeast1.firebasedatabase.app';
+        const params = new URLSearchParams({ auth: token });
+        if (this.limit) {
+            params.set('orderBy', '"$key"');
+            params.set('limitToLast', String(this.limit));
+        }
+        const res = await fetch(base + this.path + '.json?' + params, { signal: AbortSignal.timeout(10_000) });
+        if (res.status === 401) {
+            cachedToken = null;
+            throw new Error('rtdb auth rejected');
+        }
+        if (!res.ok) throw new Error('rtdb read failed: ' + res.status);
+        const data: unknown = await res.json();
+        return { val: () => data };
+    }
+}
 
 /**
  * The admin RTDB handle, or `null` when this deployment holds no credential.
- *
- * Returning `null` — rather than a handle that hangs — is the entire point.
- * Every RTDB read on the server belongs behind this, so a deployment without
- * admin credentials degrades to a fallback in microseconds instead of stalling
- * a build for minutes. A client-facing deployment holding no service-account
- * key is the expected case, not an error.
+ * Returning `null` — rather than a handle that hangs — is the entire point:
+ * every RTDB read on the server belongs behind this, so a deployment without
+ * admin credentials degrades to a fallback in microseconds. With a
+ * credential the read is a plain REST fetch (see file header) whose failure
+ * modes are ordinary rejected promises the callers already race/timeout.
  */
-export function requireAdminDatabase(): Database | null {
+export function requireAdminDatabase(): AdminDatabase | null {
     if (!hasAdminCredentials) return null;
-    return getDatabase(app);
+    return { ref: (path: string) => new RestRef(path) };
 }

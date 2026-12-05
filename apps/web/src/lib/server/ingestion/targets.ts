@@ -1,7 +1,7 @@
 import { env } from '@fresherflow/utils';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { PLUGIN_REGISTRY, BOARD_SET, COMPANY_PROVIDER_SET } from '@fresherflow/plugins';
+import { PLUGIN_METADATA, BOARD_SET, COMPANY_PROVIDER_SET } from '@fresherflow/plugins/metadata';
 import { CDN_URL } from '@/lib/utils/runtimeConfig';
 
 export interface IngestionTarget {
@@ -33,7 +33,7 @@ export async function loadDefaultTargets(): Promise<IngestionTarget[]> {
 
   const cdnBase = resolveAtsCdnBase();
 
-  const atsKeys = Object.keys(PLUGIN_REGISTRY).filter(
+  const atsKeys = Object.keys(PLUGIN_METADATA).filter(
     (key) => !BOARD_SET.has(key) && !COMPANY_PROVIDER_SET.has(key)
   );
 
