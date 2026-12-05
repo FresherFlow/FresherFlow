@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import { AtsJob } from '@fresherflow/plugins';
 import {
   collectPublicFeeds,
@@ -55,7 +56,7 @@ async function runSearchEngine() {
   await loadEnv();
   const startTime = Date.now();
   const options = parseRunnerArgs(process.argv.slice(2));
-  const envHours = process.env.HOURS_OLD ? parseInt(process.env.HOURS_OLD, 10) : undefined;
+  const envHours = env.HOURS_OLD ? parseInt(env.HOURS_OLD, 10) : undefined;
   const hoursOld: number = options.hoursOld ?? (!isNaN(envHours!) ? envHours! : 72);
   const limit = options.resultsWanted ?? 15;
   const channel = options.channel || 'all';

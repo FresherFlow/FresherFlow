@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 /**
  * Source Intelligence — a read-only, CDN-only report over the discovery pipeline.
  *
@@ -31,8 +32,8 @@ const MAX_LINK_CHECKS = intEnv('SOURCE_INTEL_MAX_LINKS', 3_000);
 const LINK_CACHE_TTL_MS = intEnv('SOURCE_INTEL_CACHE_TTL_MS', 7 * 24 * 60 * 60 * 1000);
 const VISITED_CONCURRENCY = intEnv('SOURCE_INTEL_VISITED_CONCURRENCY', 8);
 const MAX_LINKS_PER_SOURCE = intEnv('SOURCE_INTEL_MAX_LINKS_PER_SOURCE', 200);
-const UPLOAD = process.env.SOURCE_INTEL_UPLOAD !== 'false';
-const OUT_FILE = process.env.SOURCE_INTEL_OUT || 'source-intelligence.html';
+const UPLOAD = env.SOURCE_INTEL_UPLOAD !== 'false';
+const OUT_FILE = env.SOURCE_INTEL_OUT || 'source-intelligence.html';
 
 function intEnv(name: string, fallback: number): number {
     const raw = (process.env[name] || '').trim();
@@ -407,7 +408,7 @@ async function buildReport(): Promise<Report> {
     }
 
     // 7. Persist the cache so the next run is cheap and the status is shared.
-    const bucket = (process.env.R2_BUCKET_NAME || '').trim();
+    const bucket = (env.R2_BUCKET_NAME || '').trim();
     if (UPLOAD && bucket) {
         await uploadJsonToR2(nextCache, bucket, 'source-health/links.json');
     } else if (UPLOAD) {
@@ -632,7 +633,7 @@ async function main() {
     await fs.writeFile(outPath, html, 'utf8');
     console.log(`\nWrote ${outPath}`);
 
-    const bucket = (process.env.R2_BUCKET_NAME || '').trim();
+    const bucket = (env.R2_BUCKET_NAME || '').trim();
     if (UPLOAD && bucket) {
         await uploadHtmlToR2(html, bucket, 'source-intelligence/index.html');
         console.log(`Published to ${CDN_URL}/source-intelligence/index.html`);

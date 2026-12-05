@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import { chromium } from 'playwright';
 import { DiscoveryState, createInitialState } from '@fresherflow/pipeline';
 import { loadVisited, loadRejectedReasons, loadPostedLinks, fetchTargetSitesFromCdn } from '@fresherflow/pipeline';
@@ -37,7 +38,7 @@ async function loadBootstrapFeed(): Promise<{ opportunities: CdnFeed['opportunit
 
 export async function bootstrapState(): Promise<DiscoveryState> {
     // Aggregator sites/channels json is only needed when this run does aggregator work
-    const mode = (process.env.DISCOVERY_MODE || 'all').toLowerCase();
+    const mode = (env.DISCOVERY_MODE || 'all').toLowerCase();
     if (mode !== 'ats') {
         await fetchTargetSitesFromCdn();
     }

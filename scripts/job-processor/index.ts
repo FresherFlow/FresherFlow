@@ -33,7 +33,7 @@ import {
 } from '@fresherflow/plugins';
 
 import { extractNativeAtsData } from '@fresherflow/pipeline';
-import { applyRuleEngine } from '@fresherflow/utils';
+import { applyRuleEngine, env } from '@fresherflow/utils';
 
 import {
     saveJobToSupabase,
@@ -54,13 +54,13 @@ async function fileExists(filePath: string): Promise<boolean> {
 
 // ─── R2 helpers for processed_urls dedup state ────────────────────────────────
 const R2_PROCESSED_KEY = 'processor/processed_urls.json';
-const STATE_FLUSH_EVERY = Math.max(1, parseInt(process.env.PROCESSOR_STATE_FLUSH_EVERY || '50', 10) || 50);
-const JOB_DELAY_MS = Math.max(0, parseInt(process.env.PROCESSOR_JOB_DELAY_MS || '3000', 10) || 0);
+const STATE_FLUSH_EVERY = Math.max(1, parseInt(env.PROCESSOR_STATE_FLUSH_EVERY || '50', 10) || 50);
+const JOB_DELAY_MS = Math.max(0, parseInt(env.PROCESSOR_JOB_DELAY_MS || '3000', 10) || 0);
 
 function getR2Client(): S3Client | null {
-    const endpoint = process.env.R2_ENDPOINT;
-    const accessKeyId = process.env.R2_ACCESS_KEY_ID;
-    const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
+    const endpoint = env.R2_ENDPOINT;
+    const accessKeyId = env.R2_ACCESS_KEY_ID;
+    const secretAccessKey = env.R2_SECRET_ACCESS_KEY;
     if (!endpoint || !accessKeyId || !secretAccessKey) return null;
     return new S3Client({
         region: 'auto',
@@ -71,7 +71,7 @@ function getR2Client(): S3Client | null {
 
 async function loadProcessedUrls(localPath: string): Promise<Set<string>> {
     const r2 = getR2Client();
-    const bucket = process.env.R2_BUCKET_NAME;
+    const bucket = env.R2_BUCKET_NAME;
     if (r2 && bucket) {
         try {
             const res = await r2.send(new GetObjectCommand({ Bucket: bucket, Key: R2_PROCESSED_KEY }));
@@ -104,7 +104,7 @@ async function saveProcessedUrls(urls: Set<string>, localPath: string): Promise<
     await fs.writeFile(localPath, JSON.stringify(arr, null, 2));
     // Also persist to R2 if configured
     const r2 = getR2Client();
-    const bucket = process.env.R2_BUCKET_NAME;
+    const bucket = env.R2_BUCKET_NAME;
     if (r2 && bucket) {
         try {
             await r2.send(new PutObjectCommand({
@@ -155,8 +155,8 @@ async function run(): Promise<void> {
         skills: CANONICAL_SKILLS_MAP
     });
 
-    const API_BASE_URL = (process.env.API_BASE_URL || '').trim().replace(/\/$/, '');
-    const ENABLE_API_UPLOAD = process.env.ENABLE_API_UPLOAD === 'true';
+    const API_BASE_URL = (env.API_BASE_URL || '').trim().replace(/\/$/, '');
+    const ENABLE_API_UPLOAD = env.ENABLE_API_UPLOAD === 'true';
 
 
     const statePath = path.join(process.cwd(), 'processed_urls.json');
@@ -275,8 +275,8 @@ async function run(): Promise<void> {
     // --limit / --chunk
     const limitIndex = process.argv.findIndex(a => a === '--limit' || a === '--chunk');
     let limit = limitIndex !== -1 ? parseInt(process.argv[limitIndex + 1], 10) : undefined;
-    if (process.env.LIMIT) limit = parseInt(process.env.LIMIT, 10);
-    if (process.env.CHUNK) limit = parseInt(process.env.CHUNK, 10);
+    if (env.LIMIT) limit = parseInt(env.LIMIT, 10);
+    if (env.CHUNK) limit = parseInt(env.CHUNK, 10);
     if (limit && !isNaN(limit)) {
         console.log(`Limiting to first ${limit} unprocessed jobs.`);
         jobs = jobs.slice(0, limit);
@@ -285,11 +285,11 @@ async function run(): Promise<void> {
     // Batch config
     const batchSizeIndex = process.argv.indexOf('--batch-size');
     let batchSize = batchSizeIndex !== -1 ? parseInt(process.argv[batchSizeIndex + 1], 10) : 15;
-    if (process.env.BATCH_SIZE) batchSize = parseInt(process.env.BATCH_SIZE, 10);
+    if (env.BATCH_SIZE) batchSize = parseInt(env.BATCH_SIZE, 10);
 
     const batchDelayIndex = process.argv.indexOf('--batch-delay');
     let batchDelay = batchDelayIndex !== -1 ? parseInt(process.argv[batchDelayIndex + 1], 10) : 5;
-    if (process.env.BATCH_DELAY) batchDelay = parseInt(process.env.BATCH_DELAY, 10);
+    if (env.BATCH_DELAY) batchDelay = parseInt(env.BATCH_DELAY, 10);
 
     console.log(`Batch config: size=${batchSize} (legacy cooldown=${batchDelay}s disabled), state flush every=${STATE_FLUSH_EVERY} jobs, job delay=${JOB_DELAY_MS}ms`);
     console.log(`Processing ${jobs.length} jobs...`);
@@ -780,7 +780,7 @@ async function run(): Promise<void> {
     console.log(`\n=== Done === Success: ${successList.length} | Failures: ${failureList.length}`);
 
     // GitHub Actions summary
-    if (process.env.GITHUB_STEP_SUMMARY) {
+    if (env.GITHUB_STEP_SUMMARY) {
         let summary = `# ⚙️ Job Processing Bot Results\n\n`;
         summary += `| Metric | Value |\n`;
         summary += `|---|---|\n`;
@@ -810,7 +810,7 @@ async function run(): Promise<void> {
             summary += `\n`;
         }
 
-        await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
+        await fs.appendFile(env.GITHUB_STEP_SUMMARY, summary);
     }
 
     // Save output for local inspection

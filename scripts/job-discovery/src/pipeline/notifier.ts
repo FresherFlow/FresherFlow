@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import { DiscoveryState, DiscoveredJobEntry, fetchTargetSitesFromCdn, postJobsToSocial, createBoardPublisher } from '@fresherflow/pipeline';
-import { sendTelegramMessage } from '@fresherflow/utils';
+import { sendTelegramMessage, env } from '@fresherflow/utils';
 
 function getFormattedDate(): string {
     const now = new Date();
@@ -18,7 +18,7 @@ function getFormattedDate(): string {
 }
 
 // Which bot is running — set via DISCOVERY_MODE in the workflow env
-const BOT_MODE = (process.env.DISCOVERY_MODE || 'all').toLowerCase();
+const BOT_MODE = (env.DISCOVERY_MODE || 'all').toLowerCase();
 const BOT_TITLE =
     BOT_MODE === 'ats' ? '🏢 ATS Discovery Run' :
     BOT_MODE === 'aggregator' ? '🌐 Aggregator Discovery Run' :
@@ -156,7 +156,7 @@ export async function sendNotifications(state: DiscoveryState) {
         }
     }
 
-    const apiBaseUrl = (process.env.API_BASE_URL || '').trim().replace(/\/$/, '');
+    const apiBaseUrl = (env.API_BASE_URL || '').trim().replace(/\/$/, '');
     if (apiBaseUrl) {
         console.log(`Waking up Render API server: ${apiBaseUrl}/api/health`);
         await fetch(`${apiBaseUrl}/api/health`).catch(() => {});
@@ -220,7 +220,7 @@ ${aggBoxRow}
     }
 
     // ── GitHub Actions step summary ───────────────────────────────────────────
-    if (process.env.GITHUB_STEP_SUMMARY) {
+    if (env.GITHUB_STEP_SUMMARY) {
         const botName = BOT_MODE === 'ats' ? 'ATS Discovery Bot' : BOT_MODE === 'aggregator' ? 'Aggregator Discovery Bot' : 'Job Discovery Bot';
         let summary = `# 🔍 ${botName} Summary\n\n`;
         summary += `| Metric | Value |\n`;
@@ -277,7 +277,7 @@ ${aggBoxRow}
             summary += `\n`;
         }
 
-        await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
+        await fs.appendFile(env.GITHUB_STEP_SUMMARY, summary);
     }
 }
 

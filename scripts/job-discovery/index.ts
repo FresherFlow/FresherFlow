@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import { loadEnv } from "@fresherflow/pipeline";
 import { bootstrapState } from "./src/pipeline/bootstrap.js";
 import {
@@ -24,7 +25,7 @@ async function run() {
   const state = await bootstrapState();
 
   const timeoutMinutes = parseInt(
-    process.env.DISCOVERY_TIMEOUT_MINUTES || "80",
+    env.DISCOVERY_TIMEOUT_MINUTES || "80",
     10,
   );
   const TIMEOUT_MS = timeoutMinutes * 60 * 1000;
@@ -38,7 +39,7 @@ async function run() {
     // Start the verifier daemon in parallel
     const verifierPromise = verifyCandidates(state, () => isDiscoveryRunning);
 
-    const discoveryMode = process.env.DISCOVERY_MODE || "all";
+    const discoveryMode = env.DISCOVERY_MODE || "all";
     if (discoveryMode === "ats") {
       await discoverAtsJobs(state);
     } else if (discoveryMode === "aggregator") {

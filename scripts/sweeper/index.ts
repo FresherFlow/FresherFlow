@@ -2,17 +2,17 @@ import { chromium, Page } from 'playwright';
 
 // Shared utilities — canonical source lives in job-discovery/src
 import { normalizeUrl, loadEnv, EXPIRED_REGEXES, withTimeout, AGGREGATOR_RULES, fetchSignedJson } from '@fresherflow/pipeline';
-import { sendTelegramMessage } from '@fresherflow/utils';
+import { sendTelegramMessage, env } from '@fresherflow/utils';
 
 await loadEnv();
 
-const API_URL = (process.env.API_URL || '').trim().replace(/\/$/, '');
-const INGESTION_URL = (process.env.INGESTION_URL || 'http://localhost:3005').trim().replace(/\/$/, '');
-if (!process.env.INTERNAL_API_SECRET) {
+const API_URL = (env.API_URL || '').trim().replace(/\/$/, '');
+const INGESTION_URL = (env.INGESTION_URL || 'http://localhost:3005').trim().replace(/\/$/, '');
+if (!env.INTERNAL_API_SECRET) {
     console.error('FATAL: INTERNAL_API_SECRET environment variable is required but not set.');
     process.exit(1);
 }
-const INTERNAL_API_SECRET = process.env.INTERNAL_API_SECRET.trim();
+const INTERNAL_API_SECRET = env.INTERNAL_API_SECRET.trim();
 
 interface SweeperCheckResult {
     status: 'live' | 'expired' | 'review';
@@ -244,7 +244,7 @@ async function run() {
     // EXTERNAL_JOBS_JSON): unknown links join the same normalized-URL dedupe
     // below, so overlaps with production/processed/discovered cost zero extra
     // checks. Already-EXPIRED entries are never re-fetched. Unset = skipped.
-    const externalJobsUrl = (process.env.EXTERNAL_JOBS_JSON || '').trim();
+    const externalJobsUrl = (env.EXTERNAL_JOBS_JSON || '').trim();
     let externalSourceStatus = externalJobsUrl ? 'configured' : 'not configured';
     if (externalJobsUrl) {
         try {
@@ -280,10 +280,10 @@ async function run() {
         await sendTelegramMessage(
             `🚨 <b>Job Sweeper Aborted</b>\n\nNo job sources were reachable, so no jobs were checked.\n\n<code>${sources.replace(/</g, '&lt;')}</code>`,
         );
-        if (process.env.GITHUB_STEP_SUMMARY) {
+        if (env.GITHUB_STEP_SUMMARY) {
             const fs = await import('fs/promises');
             await fs.appendFile(
-                process.env.GITHUB_STEP_SUMMARY,
+                env.GITHUB_STEP_SUMMARY,
                 `# 🧹 Job Sweeper Bot Results\n\n` +
                     `| Metric | Value |\n|---|---|\n` +
                     `| **Status** | ❌ Aborted — no sources reachable |\n` +
@@ -634,8 +634,8 @@ async function run() {
     // ===). Approval + deploy stay on that repo; nothing runs there.
     const externalExpired = [...new Set(expiredJobs.filter(j => j.type === 'external' && j.applyLink).map(j => j.applyLink as string))];
     if (externalExpired.length > 0) {
-        const boardToken = (process.env.JOBS_REPO_TOKEN || '').trim();
-        const boardRepo = (process.env.JOBS_REPO || 'FresherFlow/India-Jobs-Internships').trim();
+        const boardToken = (env.JOBS_REPO_TOKEN || '').trim();
+        const boardRepo = (env.JOBS_REPO || 'FresherFlow/India-Jobs-Internships').trim();
         if (!boardToken) {
             console.warn(`JOBS_REPO_TOKEN not set — skipping board handoff for ${externalExpired.length} expired external job(s).`);
         } else {
@@ -724,7 +724,7 @@ async function run() {
     }
 
     // Write summary for GitHub Actions
-    if (process.env.GITHUB_STEP_SUMMARY) {
+    if (env.GITHUB_STEP_SUMMARY) {
         const fs = await import('fs/promises');
 
         let summary = `# 🧹 Job Sweeper Bot Results\n\n`;
@@ -771,7 +771,7 @@ async function run() {
             summary += `> ✅ **All verified opportunities are currently live and healthy.**\n`;
         }
 
-        await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
+        await fs.appendFile(env.GITHUB_STEP_SUMMARY, summary);
     }
 }
 

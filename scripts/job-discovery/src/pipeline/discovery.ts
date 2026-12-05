@@ -3,7 +3,7 @@ import path from 'path';
 import { DiscoveryState } from '@fresherflow/pipeline';
 import { ATS_CDN_BASE, ATS_PROVIDERS, TARGET_SITES, fetchTargetSitesFromCdn, AGGREGATOR_RULES } from '@fresherflow/pipeline';
 import { normalizeUrl, sanitizeAtsUrl, isValidApplyLink, fetchJsonWithRetry, readJsonFileSafe } from '@fresherflow/pipeline';
-import { isLocationIndiaOrRemote, scoreJobDescription, hasFresherKeyword, isActualJob, isFresherJob, isSeniorJob } from '@fresherflow/utils';
+import { isLocationIndiaOrRemote, scoreJobDescription, hasFresherKeyword, isActualJob, isFresherJob, isSeniorJob, env } from '@fresherflow/utils';
 import { logDecision } from '@fresherflow/pipeline';
 import { findActualApplyLink } from '@fresherflow/pipeline';
 import { extractAtsBoard, buildJobIdentity } from '@fresherflow/pipeline';
@@ -266,7 +266,7 @@ export function isPostUrlCandidate(href: string, siteDomain: string): boolean {
 }
 
 export async function discoverAggregatorJobs(state: DiscoveryState) {
-    if (process.env.SKIP_AGGREGATORS === 'true') {
+    if (env.SKIP_AGGREGATORS === 'true') {
         console.log(`\n=== Phase 2: Scraping aggregators (SKIPPED via ENV) ===\n`);
         return;
     }

@@ -10,8 +10,7 @@ import {
   hasFresherKeyword,
   isActualJob,
   isFresherJob,
-  isSeniorJob,
-} from "@fresherflow/utils";
+  isSeniorJob, env } from '@fresherflow/utils';
 import { logDecision } from "@fresherflow/pipeline";
 import { findActualApplyLink } from "@fresherflow/pipeline";
 import { isRejectedApplyUrl } from "@fresherflow/pipeline";
@@ -225,7 +224,7 @@ function parseChannelPosts(
 }
 
 export async function discoverChannelJobs(state: DiscoveryState) {
-  if (process.env.SKIP_CHANNELS === "true") {
+  if (env.SKIP_CHANNELS === "true") {
     console.log(`\n=== 📡 Phase 3: Channel discovery (SKIPPED via ENV) ===\n`);
     return;
   }
@@ -403,7 +402,7 @@ export async function discoverChannelJobs(state: DiscoveryState) {
 
   // Step 2: Visit each URL with Playwright and extract real ATS links
   // (parallel worker pool over a shared queue)
-  const WORKERS = Math.min(4, Math.max(1, parseInt(process.env.CHANNEL_CONCURRENCY || "3", 10)));
+  const WORKERS = Math.min(4, Math.max(1, parseInt(env.CHANNEL_CONCURRENCY || "3", 10)));
 
   let processed = 0,
     extracted = 0,

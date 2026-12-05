@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -114,8 +115,8 @@ export async function flushStateCheckpoint(): Promise<void> {
 }
 
 async function pushJobsToGoogleSheet(jobs: DiscoveredJobEntry[]): Promise<void> {
-    const scriptUrl = process.env.GOOGLE_SHEET_SCRIPT_URL;
-    const secret = process.env.GOOGLE_SHEET_SECRET;
+    const scriptUrl = env.GOOGLE_SHEET_SCRIPT_URL;
+    const secret = env.GOOGLE_SHEET_SECRET;
     if (!scriptUrl || !secret) {
         console.warn('[sheet] GOOGLE_SHEET_SCRIPT_URL or GOOGLE_SHEET_SECRET not set — skipping sheet push');
         return;
@@ -266,7 +267,7 @@ export async function saveFoundJobsSnapshot(state: DiscoveryState): Promise<void
         jobs: capped,
     };
 
-    const bucket = (process.env.R2_BUCKET_NAME || '').trim();
+    const bucket = (env.R2_BUCKET_NAME || '').trim();
     if (!bucket) {
         console.warn('R2_BUCKET_NAME not set — found-jobs snapshot not uploaded to the CDN.');
         return;
@@ -282,7 +283,7 @@ export async function uploadToDataLake(state: DiscoveryState, runId: string | nu
     // value: the Supabase upsert below, the local artifacts and the notifications
     // all still run. Warn and skip the R2 writes rather than throwing away a
     // completed crawl.
-    const r2Bucket: string | undefined = process.env.R2_BUCKET_NAME;
+    const r2Bucket: string | undefined = env.R2_BUCKET_NAME;
     if (!r2Bucket) {
         console.warn('R2_BUCKET_NAME is not set — skipping R2 upload of discovered jobs. Supabase upsert, local artifacts and notifications are unaffected.');
     }

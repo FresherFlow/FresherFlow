@@ -4,7 +4,7 @@ const { Pool } = pg;
 import { DEFAULT_TARGETS, findTargetByCompany, loadAtsDataTargets, SearchTarget } from './search-config.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { isLocationIndiaOrRemote, scoreJobDescription } from '@fresherflow/utils';
+import { isLocationIndiaOrRemote, scoreJobDescription, env } from '@fresherflow/utils';
 import { loadEnv } from '@fresherflow/pipeline';
 
 export interface SearchOptions {
@@ -50,7 +50,7 @@ export function filterStaleJobs(jobs: AtsJob[], hoursOld: number = 10): AtsJob[]
  * Upsert scraped jobs into Supabase discovered_jobs table
  */
 export async function saveJobsToDb(jobs: AtsJob[], target: SearchTarget): Promise<void> {
-  const connectionString = process.env.DATABASE_URL;
+  const connectionString = env.DATABASE_URL;
   if (!connectionString) {
     console.warn('⚠️ DATABASE_URL missing. Skipping DB save.');
     return;
@@ -59,9 +59,9 @@ export async function saveJobsToDb(jobs: AtsJob[], target: SearchTarget): Promis
   // Never disable TLS verification by default. Managed Postgres providers
   // should be configured via `?sslmode=require` in DATABASE_URL; an explicit
   // opt-out remains available for local/dev proxies via PG_SSL_REJECT_UNAUTHORIZED=0.
-  const rejectUnauthorized = process.env.PG_SSL_REJECT_UNAUTHORIZED !== '0';
+  const rejectUnauthorized = env.PG_SSL_REJECT_UNAUTHORIZED !== '0';
 
-  if (process.env.NODE_ENV === 'production' && !rejectUnauthorized) {
+  if (env.NODE_ENV === 'production' && !rejectUnauthorized) {
     // Defence in depth: a stray env var must not silently expose the database
     // to interception. Fail closed instead.
     throw new Error('TLS verification must not be disabled in production');
@@ -69,7 +69,7 @@ export async function saveJobsToDb(jobs: AtsJob[], target: SearchTarget): Promis
 
   const pool = new Pool({
     connectionString,
-    ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized } : undefined,
+    ssl: env.NODE_ENV === 'production' ? { rejectUnauthorized } : undefined,
   });
 
   const rows = jobs.map(job => ({
@@ -141,7 +141,7 @@ export async function executeSearch(target: SearchTarget, options: SearchOptions
   }
 
   const resultsWanted = options.resultsWanted ?? target.resultsWanted ?? 50;
-  const envHours = process.env.HOURS_OLD ? parseInt(process.env.HOURS_OLD, 10) : undefined;
+  const envHours = env.HOURS_OLD ? parseInt(env.HOURS_OLD, 10) : undefined;
   const hoursOld = options.hoursOld ?? (!isNaN(envHours!) ? envHours : (target.hoursOld ?? 72));
 
   console.log(`\n🔍 Searching ${target.company.toUpperCase()} (${target.ats}) [slug=${target.slug}, max=${resultsWanted}, hoursOld=${hoursOld}]...`);
@@ -292,7 +292,7 @@ Example:
   }
 
   // Write to GitHub Actions Step Summary if available
-  if (process.env.GITHUB_STEP_SUMMARY) {
+  if (env.GITHUB_STEP_SUMMARY) {
     const summary = `
 ### 🔍 Search Engine: ${target.company}
 - **ATS Platform**: \`${target.ats}\`
@@ -303,7 +303,7 @@ Example:
 ${result.jobs.length > 0 ? `#### Top Relevant Jobs\n${result.jobs.slice(0, 5).map(j => `- **${j.title}** _(${j.location || 'No Loc'})_`).join('\n')}` : ''}
 `;
     try {
-      await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
+      await fs.appendFile(env.GITHUB_STEP_SUMMARY, summary);
     } catch (err: any) {
       console.error('Failed to write GITHUB_STEP_SUMMARY:', err.message);
     }

@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fetchJsonWithRetry, readJsonFileSafe } from '@fresherflow/pipeline';
@@ -50,7 +51,7 @@ function processAtsData(atsName: string, data: any, targets: SearchTarget[]) {
  */
 export async function loadAtsDataTargets(): Promise<SearchTarget[]> {
   const targets: SearchTarget[] = [...DEFAULT_TARGETS];
-  const CDN_URL = (process.env.NEXT_PUBLIC_CDN_URL || process.env.CDN_URL || '').trim().replace(/\/$/, '');
+  const CDN_URL = (env.NEXT_PUBLIC_CDN_URL || env.CDN_URL || '').trim().replace(/\/$/, '');
   
   if (CDN_URL) {
     console.log(`Fetching ATS targets from CDN (${CDN_URL}/api/ats/india)...`);
