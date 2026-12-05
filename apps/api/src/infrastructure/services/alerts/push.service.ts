@@ -13,14 +13,9 @@ export type NewJobPushPayload = {
 };
 
 function getFrontendOrigin() {
-    const configuredOrigin =
-        process.env.SOCIAL_FRONTEND_URL
-        || process.env.PUBLIC_FRONTEND_URL
-        || process.env.FRONTEND_URL
-        || getPublicSiteUrl();
-    return /localhost|127\.0\.0\.1/i.test(configuredOrigin)
-        ? getPublicSiteUrl()
-        : configuredOrigin;
+    // One resolver: PUBLIC_FRONTEND_URL -> PUBLIC_WEB_URL -> FRONTEND_URL, with
+    // the local-development fallback handled inside it.
+    return getPublicSiteUrl();
 }
 
 function buildOpportunityUrl(opportunitySlug: string, type?: string) {

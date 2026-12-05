@@ -9,9 +9,6 @@ import { RecruitmentStageKind } from './helpers/dbEnums';
 // beforeAll, the real router mounted, Prisma faked with vi.mock.
 
 // Secrets/env for user + admin tokens, redis-free rate limiting
-process.env.JWT_ACCESS_SECRET = 'test-access-secret';
-process.env.JWT_ADMIN_SECRET = 'test-admin-secret';
-process.env.REDIS_ENABLED = 'false';
 
 type Row = Record<string, unknown>;
 type Where = Record<string, unknown> | undefined;

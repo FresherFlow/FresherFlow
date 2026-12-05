@@ -2,8 +2,6 @@ import express, { Request, Response, NextFunction, Router } from "express";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-process.env.JWT_ACCESS_SECRET = "test-access-secret";
-process.env.REDIS_ENABLED = "false";
 
 const prismaMock = {
   opportunity: {

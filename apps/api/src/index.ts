@@ -15,7 +15,7 @@ import { errorHandler } from './middleware/errorHandler';
 import { env } from '@fresherflow/utils';
 import { logger, setupCleanLogging } from '@fresherflow/utils';
 import { ensureDomainHost } from './middleware/ensureDomain';
-import { getAdminHost, getRootDomainHost } from './utils/runtimeConfig';
+import { getAdminHost, getPublicSiteUrl, getRootDomainHost } from './utils/runtimeConfig';
 // redis not used here
 import { observabilityMiddleware } from './middleware/observability';
 import httpLogger from './middleware/httpLogger';
@@ -124,7 +124,7 @@ function extractClientIp(req: express.Request): string {
 }
 
 // Trust proxy for Render/Vercel/Load Balancers
-if (process.env.NODE_ENV === 'production') {
+if (env.NODE_ENV === 'production') {
     app.set('trust proxy', 1);
 }
 
@@ -411,7 +411,7 @@ app.get('/feeds/bootstrap-feed.min.json', async (req, res) => {
     try {
         // FEED_SOURCE=db forces generation from Postgres on every request,
         // bypassing any cached static file. Postgres is the source of truth.
-        const serveFromDb = process.env.FEED_SOURCE === 'db';
+        const serveFromDb = env.FEED_SOURCE === 'db';
         const filePath = path.join(process.cwd(), 'public', 'feeds', 'bootstrap-feed.min.json');
         if (!serveFromDb && sendFeedArtifactFile(res, filePath)) return;
 
@@ -435,7 +435,7 @@ app.get('/feeds/bootstrap-feed.min.json', async (req, res) => {
 
 app.get('/feeds/government-feed.json', async (_req, res) => {
     try {
-        const serveFromDb = process.env.FEED_SOURCE === 'db';
+        const serveFromDb = env.FEED_SOURCE === 'db';
         const filePath = path.join(process.cwd(), 'public', 'feeds', 'government-feed.json');
         if (!serveFromDb && sendFeedArtifactFile(res, filePath)) return;
         const results = await StaticFeedService.generateGovernmentFeed();
@@ -454,7 +454,7 @@ app.get('/feeds/feed-index.json', async (_req, res) => {
         // Serve the snapshot when one exists. This route used to regenerate on
         // every request even in CDN mode, so the single most-requested feed was
         // also the most expensive one to answer.
-        const serveFromDb = process.env.FEED_SOURCE === 'db';
+        const serveFromDb = env.FEED_SOURCE === 'db';
         const filePath = path.join(process.cwd(), 'public', 'feeds', 'feed-index.json');
         if (!serveFromDb && sendFeedArtifactFile(res, filePath)) return;
 
@@ -469,7 +469,7 @@ app.get('/feeds/feed-index.json', async (_req, res) => {
 
 app.get('/feeds/expired-feed.min.json', async (_req, res) => {
     try {
-        const serveFromDb = process.env.FEED_SOURCE === 'db';
+        const serveFromDb = env.FEED_SOURCE === 'db';
         const filePath = path.join(process.cwd(), 'public', 'feeds', 'expired-feed.min.json');
         if (!serveFromDb && sendFeedArtifactFile(res, filePath)) return;
 
@@ -486,7 +486,7 @@ app.get('/meta/feed-version.json', async (_req, res) => {
     // The web reader uses this sentinel in DB mode to skip version lookup. Keep
     // the route contract complete for other consumers and prevent intermediaries
     // from pinning the sentinel if the source mode changes during a rollout.
-    if (process.env.FEED_SOURCE === 'db') {
+    if (env.FEED_SOURCE === 'db') {
         res.setHeader('Cache-Control', 'no-store');
         return res.json({ version: 'db', stable: true });
     }
@@ -603,7 +603,7 @@ app.get('/meta/stats.json', async (_req, res) => {
 
 app.get('/feeds/links.min.json', async (_req, res) => {
     try {
-        const serveFromDb = process.env.FEED_SOURCE === 'db';
+        const serveFromDb = env.FEED_SOURCE === 'db';
         const filePath = path.join(process.cwd(), 'public', 'feeds', 'links.min.json');
         if (!serveFromDb && sendFeedArtifactFile(res, filePath)) return;
         const results = await StaticFeedService.generateLinksFeed();
@@ -617,7 +617,7 @@ app.get('/feeds/links.min.json', async (_req, res) => {
 
 app.get('/feeds/walkins-feed.json', async (_req, res) => {
     try {
-        const serveFromDb = process.env.FEED_SOURCE === 'db';
+        const serveFromDb = env.FEED_SOURCE === 'db';
         const filePath = path.join(process.cwd(), 'public', 'feeds', 'walkins-feed.json');
         if (!serveFromDb && sendFeedArtifactFile(res, filePath)) return;
         const results = await StaticFeedService.generateWalkinFeed();
@@ -631,7 +631,7 @@ app.get('/feeds/walkins-feed.json', async (_req, res) => {
 
 app.get('/sitemaps/sitemap-data.json', async (_req, res) => {
     try {
-        const serveFromDb = process.env.FEED_SOURCE === 'db';
+        const serveFromDb = env.FEED_SOURCE === 'db';
         const filePath = path.join(process.cwd(), 'public', 'sitemaps', 'sitemap-data.json');
         if (!serveFromDb && sendFeedArtifactFile(res, filePath)) return;
         if (!serveFromDb) {
@@ -653,7 +653,7 @@ app.get('/companies/:slug.json', async (req, res) => {
             return res.status(400).json({ error: { message: 'Invalid company slug' } });
         }
 
-        const serveFromDb = process.env.FEED_SOURCE === 'db';
+        const serveFromDb = env.FEED_SOURCE === 'db';
         const filePath = path.join(process.cwd(), 'public', 'companies', `${path.basename(slug)}.json`);
         if (!serveFromDb && sendFeedArtifactFile(res, filePath)) return;
 
@@ -678,7 +678,7 @@ app.get('/companies/:slug.json', async (req, res) => {
 
 app.get('/companies-directory.min.json', async (_req, res) => {
     try {
-        const serveFromDb = process.env.FEED_SOURCE === 'db';
+        const serveFromDb = env.FEED_SOURCE === 'db';
         const filePath = path.join(process.cwd(), 'public', 'companies-directory.min.json');
         if (!serveFromDb && sendFeedArtifactFile(res, filePath)) return;
 
@@ -702,7 +702,7 @@ app.get('/categories/:id.json', async (req, res) => {
             return res.status(400).json({ error: { message: 'Invalid category ID' } });
         }
 
-        const serveFromDb = process.env.FEED_SOURCE === 'db';
+        const serveFromDb = env.FEED_SOURCE === 'db';
         const filePath = path.join(process.cwd(), 'public', 'categories', `${path.basename(id)}.json`);
         if (!serveFromDb && sendFeedArtifactFile(res, filePath)) return;
 
@@ -897,7 +897,7 @@ app.use((req, res) => {
 });
 
 // Sentry error handler (must be BEFORE other error handlers)
-if (process.env.SENTRY_DSN) {
+if (env.SENTRY_DSN) {
     Sentry.setupExpressErrorHandler(app);
 }
 
@@ -910,17 +910,17 @@ app.use(errorHandler);
 
 const server = app.listen(PORT, () => {
     logger.info(`Server running on port ${PORT}`);
-    logger.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
+    logger.info(`Environment: ${env.NODE_ENV || 'development'}`);
     logger.info(`API mode: ${APP_MODE}`);
-    logger.info(`Frontend URL: ${process.env.FRONTEND_URL}`);
-    logger.info(`Sentry: ${process.env.SENTRY_DSN ? 'Enabled' : 'Disabled'}`);
+    logger.info(`Frontend URL: ${getPublicSiteUrl()}`);
+    logger.info(`Sentry: ${env.SENTRY_DSN ? 'Enabled' : 'Disabled'}`);
 
     // A missing cookie domain is not fatal to the API, but it silently splits
     // the session between the web host and this API host: the web proxy never
     // sees the API's cookies, so protected routes bounce to /login and the MCP
     // handoff loops between /login and /oauth/authorize. Say it once at boot
     // instead of letting users discover it.
-    if (process.env.NODE_ENV === 'production') {
+    if (env.NODE_ENV === 'production') {
         void import('./utils/runtimeConfig').then(({ getCookieDomain }) => {
             if (!getCookieDomain()) {
                 logger.error(
@@ -1010,7 +1010,7 @@ installShutdownHandlers({
 // Unhandled promise rejections
 process.on('unhandledRejection', (reason, promise) => {
     logger.error('Unhandled Rejection', { reason, promise });
-    if (process.env.SENTRY_DSN) {
+    if (env.SENTRY_DSN) {
         Sentry.captureException(reason);
     }
 });

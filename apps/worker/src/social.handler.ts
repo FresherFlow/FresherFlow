@@ -1,10 +1,10 @@
 import { IncomingMessage, ServerResponse } from "node:http";
-import { logger } from "@fresherflow/utils";
+import { logger, env } from '@fresherflow/utils';
 import { getQueue, QUEUE_NAMES } from "@fresherflow/queue";
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
-const WORKER_SECRET = process.env.WORKER_SECRET ?? '';
+const WORKER_SECRET = env.WORKER_SECRET ?? '';
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────
 
@@ -63,7 +63,7 @@ async function fetchOgMetadata(url: string): Promise<{ title?: string; descripti
 }
 
 async function postToBuffer(channelId: string | undefined, text: string): Promise<string> {
-    const apiKey = process.env.BUFFER_API_KEY;
+    const apiKey = env.BUFFER_API_KEY;
     if (!apiKey) {
         throw new Error("Buffer API key is not configured. Set BUFFER_API_KEY in environment.");
     }
@@ -88,7 +88,7 @@ async function postToBuffer(channelId: string | undefined, text: string): Promis
         mode: 'shareNow',
     };
 
-    if (extractedUrl && channelId === process.env.BUFFER_LINKEDIN_CHANNEL_ID) {
+    if (extractedUrl && channelId === env.BUFFER_LINKEDIN_CHANNEL_ID) {
         const linkAttachment: Record<string, unknown> = { url: extractedUrl };
         try {
             const meta = await fetchOgMetadata(extractedUrl);
@@ -155,9 +155,9 @@ async function postToBuffer(channelId: string | undefined, text: string): Promis
 export function handlePlatforms(res: ServerResponse): void {
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({
-        telegram: !!process.env.TELEGRAM_BOT_TOKEN && !!process.env.TELEGRAM_PUBLIC_CHANNEL,
-        x: !!process.env.BUFFER_API_KEY && !!process.env.BUFFER_X_CHANNEL_ID,
-        linkedin: !!process.env.BUFFER_API_KEY && !!process.env.BUFFER_LINKEDIN_CHANNEL_ID,
+        telegram: !!env.TELEGRAM_BOT_TOKEN && !!env.TELEGRAM_PUBLIC_CHANNEL,
+        x: !!env.BUFFER_API_KEY && !!env.BUFFER_X_CHANNEL_ID,
+        linkedin: !!env.BUFFER_API_KEY && !!env.BUFFER_LINKEDIN_CHANNEL_ID,
     }));
 }
 
@@ -193,8 +193,8 @@ export async function handleSend(
         let result: string | null = null;
 
         if (platform === "telegram") {
-            const botToken = process.env.TELEGRAM_BOT_TOKEN;
-            const channel = process.env.TELEGRAM_PUBLIC_CHANNEL;
+            const botToken = env.TELEGRAM_BOT_TOKEN;
+            const channel = env.TELEGRAM_PUBLIC_CHANNEL;
             if (!botToken || !channel) throw new Error("Telegram not configured");
             const { default: axios } = await import("axios");
             const tgRes = await axios.post(
@@ -204,9 +204,9 @@ export async function handleSend(
             );
             result = String(tgRes.data?.result?.message_id ?? "sent");
         } else if (platform === "x") {
-            result = await postToBuffer(process.env.BUFFER_X_CHANNEL_ID, text);
+            result = await postToBuffer(env.BUFFER_X_CHANNEL_ID, text);
         } else if (platform === "linkedin") {
-            result = await postToBuffer(process.env.BUFFER_LINKEDIN_CHANNEL_ID, text);
+            result = await postToBuffer(env.BUFFER_LINKEDIN_CHANNEL_ID, text);
         } else {
             res.writeHead(400, { "Content-Type": "application/json" });
             res.end(JSON.stringify({ error: `Unknown platform: ${platform}` }));

@@ -13,14 +13,19 @@ import { logger, setupCleanLogging } from '@fresherflow/utils';
 import { redis } from '@fresherflow/database';
 import { handleSend, handlePlatforms, handleSchedule, handleCancelSchedule, isAuthorized } from './social.handler';
 import { startFeedWorker } from './feed.handler';
+import { checkWorkerConfiguration, getWorkerConfigReport } from './configCheck';
 
 setupCleanLogging();
+
+// Runs before any queue or connection: a worker that cannot do its job must fail
+// loudly at boot, not accept jobs and silently skip them.
+checkWorkerConfiguration();
 
 const connection = getQueueConnection();
 const startedAt = new Date().toISOString();
 const ENABLE_QUEUE_HEALTH = env.ENABLE_WORKER_QUEUE_HEALTH;
 const ENABLE_DEEP_HEALTH = ['true', '1', 'yes', 'on'].includes(
-    String(process.env.ENABLE_WORKER_DEEP_HEALTH || '').trim().toLowerCase()
+    String(env.ENABLE_WORKER_DEEP_HEALTH || '').trim().toLowerCase()
 );
 
 logger.info('Starting FresherFlow Background Worker...');
@@ -105,6 +110,7 @@ http.createServer(async (req, res) => {
                 startedAt,
                 uptime: Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000),
                 deepHealthEnabled: ENABLE_DEEP_HEALTH,
+                config: getWorkerConfigReport(),
             }));
             return;
         }

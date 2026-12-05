@@ -4,9 +4,6 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { generate as generateTotp } from 'otplib';
 
-process.env.JWT_ACCESS_SECRET = 'test-access-secret-min-32-chars-long-enough';
-process.env.JWT_REFRESH_SECRET = 'test-refresh-secret-min-32-chars-long-enough';
-process.env.REDIS_ENABLED = 'false';
 
 const totpState = { secret: null as string | null, enabled: false };
 

@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-process.env.REDIS_ENABLED = 'false';
 
 // Everything around the publish side-effects is stubbed; the two things under
 // test are which of them run. Before this, the feed rebuild call was commented

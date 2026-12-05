@@ -1,11 +1,12 @@
 import prisma, { Prisma } from '../../database/prisma';
 import { AlertChannel, AlertDispatchReason, AlertDispatchStatus, AlertKind, UserFollow } from '@fresherflow/database';
 import { OpportunityStatus, Opportunity, Profile } from '@fresherflow/types';
-import { filterAndRankOpportunitiesForUser, buildOpportunityUrl } from '@fresherflow/utils';
+import { filterAndRankOpportunitiesForUser, buildOpportunityUrl, env } from '@fresherflow/utils';
 import { logger } from '@fresherflow/utils';
 import { EmailService } from './email.service';
 import { sendNewJobPush } from './push.service';
 import { getAdminDeliveryControls } from '../platform/adminDeliveryControl.service';
+import { getPublicSiteUrl } from '../../../utils/runtimeConfig';
 
 
 /**
@@ -20,7 +21,7 @@ interface NewJobNotificationResult {
     pushSent: number;
 }
 
-const MAX_NEW_JOB_ALERTS_PER_USER_PER_DAY = Number(process.env.MAX_NEW_JOB_ALERTS_PER_USER_PER_DAY || 8);
+const MAX_NEW_JOB_ALERTS_PER_USER_PER_DAY = Number(env.MAX_NEW_JOB_ALERTS_PER_USER_PER_DAY || 8);
 const NEW_JOB_DISPATCH_DATE_FORMAT = 'en-CA';
 
 let cachedNewJobKind: AlertKind | null = null;
@@ -85,7 +86,7 @@ export async function sendNewJobAlerts(opportunityId: string): Promise<NewJobNot
     const correlationId = typeof crypto !== 'undefined' && 'randomUUID' in crypto
         ? (crypto as { randomUUID: () => string }).randomUUID()
         : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+    const frontendUrl = getPublicSiteUrl();
     const alertKind = await resolveNewJobKind();
     const deliveryControls = await getAdminDeliveryControls();
 

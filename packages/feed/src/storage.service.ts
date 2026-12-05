@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
-import { logger } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 
 /**
  * Thrown when this process is not allowed to write to the public CDN bucket.
@@ -77,8 +77,8 @@ const FALSY_FLAGS = ['false', '0', 'no', 'off'];
  * deploy that never had it.
  */
 export function resolveCdnPublishPolicy(): CdnPublishPolicy {
-    const nodeEnv = (process.env.NODE_ENV || '').trim().toLowerCase();
-    const flag = (process.env.CDN_PUBLISH_ENABLED || '').trim().toLowerCase();
+    const nodeEnv = (env.NODE_ENV || '').trim().toLowerCase();
+    const flag = (env.CDN_PUBLISH_ENABLED || '').trim().toLowerCase();
 
     if (FALSY_FLAGS.includes(flag)) {
         return {
@@ -234,9 +234,9 @@ export class StorageService {
     private static getS3Client(): S3Client | null {
         if (this.s3ClientInstance) return this.s3ClientInstance;
 
-        const endpoint = process.env.R2_ENDPOINT;
-        const accessKeyId = process.env.R2_ACCESS_KEY_ID;
-        const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
+        const endpoint = env.R2_ENDPOINT;
+        const accessKeyId = env.R2_ACCESS_KEY_ID;
+        const secretAccessKey = env.R2_SECRET_ACCESS_KEY;
 
         if (!endpoint || !accessKeyId || !secretAccessKey) {
             return null;
@@ -285,7 +285,7 @@ export class StorageService {
      * rebuild "succeed" while uploading nothing.
      */
     private static requireR2(operation: string): { s3: S3Client; bucketName: string } {
-        const bucketName = (process.env.R2_BUCKET_NAME || '').trim();
+        const bucketName = (env.R2_BUCKET_NAME || '').trim();
         const s3 = this.getS3Client();
 
         if (!s3 || !bucketName) {
@@ -370,7 +370,7 @@ export class StorageService {
     }
 
     static async fetchFromR2(key: string): Promise<string | null> {
-        const bucketName = (process.env.R2_BUCKET_NAME || '').trim();
+        const bucketName = (env.R2_BUCKET_NAME || '').trim();
         const s3 = this.getS3Client();
 
         if (!s3 || !bucketName) {
@@ -435,7 +435,7 @@ export class StorageService {
      * Returns `{ keys, truncated }`.
      */
     static async listR2Keys(prefix: string, maxKeys = 20000): Promise<{ keys: string[]; truncated: boolean }> {
-        const bucketName = (process.env.R2_BUCKET_NAME || '').trim();
+        const bucketName = (env.R2_BUCKET_NAME || '').trim();
         const s3 = this.getS3Client();
 
         if (!s3 || !bucketName) {

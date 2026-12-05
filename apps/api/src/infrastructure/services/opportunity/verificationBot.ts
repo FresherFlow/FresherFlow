@@ -1,10 +1,11 @@
 import prisma from '../../../infrastructure/database/prisma';
 import { LinkHealth } from '@fresherflow/database';
 import { OpportunityStatus, Opportunity } from '@fresherflow/types';
-import { logger } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 import TelegramService from '../alerts/telegram.service';
 import { calculateTrendingScore } from '@fresherflow/utils';
 import { refreshFeedsAndAnnounce } from './feedRefresh';
+import { getPublicSiteUrl } from '../../../utils/runtimeConfig';
 
 // ── Bot Configuration ─────────────────────────────────────────────────────────
 const MAX_HARD_FAILURES = 5;
@@ -13,10 +14,7 @@ const REQUEST_TIMEOUT = 10000;
 
 const SOFT_FAIL_STATUSES = new Set([401, 429, 502, 503, 504]);
 
-const VERIFICATION_BOT_CONTACT_URL =
-    process.env.SITE_URL ||
-    process.env.FRONTEND_URL ||
-    'http://localhost:3000';
+const VERIFICATION_BOT_CONTACT_URL = getPublicSiteUrl();
 const VERIFICATION_BOT_USER_AGENT = `FresherFlow-VerificationBot/1.0 (+${VERIFICATION_BOT_CONTACT_URL})`;
 const DEFAULT_VERIFICATION_LOOKBACK_HOURS = 72;
 const DEFAULT_VERIFICATION_BATCH_SIZE = 20;
@@ -38,8 +36,8 @@ export async function runLinkVerification() {
     logger.info('Verification Bot: initiating link health scan');
 
     try {
-        const verificationLookbackHours = Number(process.env.VERIFICATION_LOOKBACK_HOURS || DEFAULT_VERIFICATION_LOOKBACK_HOURS);
-        const verificationBatchSize = Number(process.env.VERIFICATION_BATCH_SIZE || DEFAULT_VERIFICATION_BATCH_SIZE);
+        const verificationLookbackHours = Number(env.VERIFICATION_LOOKBACK_HOURS || DEFAULT_VERIFICATION_LOOKBACK_HOURS);
+        const verificationBatchSize = Number(env.VERIFICATION_BATCH_SIZE || DEFAULT_VERIFICATION_BATCH_SIZE);
         const verificationThreshold = new Date(Date.now() - verificationLookbackHours * 60 * 60 * 1000);
 
         const opportunities = await prisma.opportunity.findMany({

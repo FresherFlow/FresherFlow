@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedGeneratorService, StaticFeedService, StorageService } from '@fresherflow/feed';
 
-process.env.REDIS_ENABLED = 'false';
 
 // R2 and the DB are the only things replaced: the class under test is the real
 // StaticFeedService (now shared with the worker), because the behaviour being

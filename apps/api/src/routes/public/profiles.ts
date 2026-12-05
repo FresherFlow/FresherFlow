@@ -7,7 +7,7 @@ import { validate } from '../../middleware/validate';
 import { optionalAuth } from '../../middleware/auth';
 import { ProfileVisibility } from '@prisma/client';
 import crypto from 'crypto';
-import { logger, profileBoostSince } from '@fresherflow/utils';
+import { logger, profileBoostSince, env } from '@fresherflow/utils';
 
 const router = Router();
 
@@ -21,10 +21,10 @@ const publicReadLimiter = createRateLimiter({
 
 // Intro requests are the most abusable surface of the growth loop: cap per IP.
 const introRequestLimiter = createRateLimiter(
-    process.env.INTRO_REQUEST_RATE_LIMIT_MAX
+    env.INTRO_REQUEST_RATE_LIMIT_MAX
         ? {
             windowMs: 24 * 60 * 60 * 1000,
-            max: Number(process.env.INTRO_REQUEST_RATE_LIMIT_MAX),
+            max: Number(env.INTRO_REQUEST_RATE_LIMIT_MAX),
             message: 'Daily intro request limit reached. Try again tomorrow.',
             keyPrefix: 'intro-request',
         }
@@ -459,8 +459,8 @@ router.post(
                 introId: intro.id,
                 contactBlock,
             });
-            if (process.env.INTRO_REQUEST_WEBHOOK_URL) {
-                void fetch(process.env.INTRO_REQUEST_WEBHOOK_URL, {
+            if (env.INTRO_REQUEST_WEBHOOK_URL) {
+                void fetch(env.INTRO_REQUEST_WEBHOOK_URL, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ candidate: target, contactBlock }),

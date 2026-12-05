@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import fs from 'fs/promises';
 import path from 'path';
 import { PLUGIN_REGISTRY, BOARD_SET, COMPANY_PROVIDER_SET } from '@fresherflow/plugins';
@@ -13,7 +14,7 @@ export interface IngestionTarget {
 
 export async function loadDefaultTargets(): Promise<IngestionTarget[]> {
   const targets: IngestionTarget[] = [];
-  const cdnBase = process.env.ATS_CDN_BASE;
+  const cdnBase = env.ATS_CDN_BASE;
 
   // Add ATS targets dynamically
   const atsKeys = Object.keys(PLUGIN_REGISTRY).filter(key => !BOARD_SET.has(key) && !COMPANY_PROVIDER_SET.has(key));

@@ -4,7 +4,6 @@ import { FeedGeneratorService, StaticFeedService, StorageService } from '@freshe
 // Same source module the aliased feed package imports, so the spy applies.
 import * as webRevalidation from '../../../../packages/feed/src/webRevalidation.service';
 
-process.env.REDIS_ENABLED = 'false';
 // The sitemap step refuses to run against an empty or local origin. Set it so
 // `refresh()` reaches the upload steps this test is about.
 process.env.PUBLIC_FRONTEND_URL = 'https://fresherflow.in';

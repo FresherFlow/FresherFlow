@@ -7,8 +7,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-process.env.JWT_ACCESS_SECRET = 'test-access-secret-min-32-chars-long-enough';
-process.env.REDIS_ENABLED = 'false';
 
 const userFindFirst = vi.fn();
 const userFindUnique = vi.fn();

@@ -4,9 +4,6 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateAccessToken, generateAdminToken } from '@fresherflow/utils';
 
 // Secrets/env for user + admin tokens, redis-free rate limiting
-process.env.JWT_ACCESS_SECRET = 'test-access-secret';
-process.env.JWT_ADMIN_SECRET = 'test-admin-secret';
-process.env.REDIS_ENABLED = 'false';
 
 type AccountState = {
     id: string;

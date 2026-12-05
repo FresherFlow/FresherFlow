@@ -2,7 +2,6 @@ import express, { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-process.env.REDIS_ENABLED = 'false';
 process.env.INTERNAL_API_SECRET = 'test-internal-secret';
 
 /**

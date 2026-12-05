@@ -8,8 +8,7 @@ import {
     generateRefreshToken,
     verifyRefreshToken,
     hashRefreshToken,
-    logger
-} from '@fresherflow/utils';
+    logger, env } from '@fresherflow/utils';
 import { validate } from '../middleware/validate';
 import { sendOtpSchema, verifyOtpSchema, googleAuthSchema } from '../utils/validation';
 import { AppError, sendError, ErrorCode } from '../middleware/errorHandler';
@@ -86,7 +85,7 @@ const COOKIE_DOMAIN = getCookieDomain();
 
 const COOKIE_OPTIONS = {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: env.NODE_ENV === 'production',
     sameSite: 'lax' as 'lax' | 'strict' | 'none',
     path: '/',
     ...(COOKIE_DOMAIN ? { domain: COOKIE_DOMAIN } : {})
@@ -98,7 +97,7 @@ const REFRESH_TOKEN_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
 function clearCookieVariants(res: Response, name: string, httpOnly = true) {
     const baseOptions = {
         path: '/',
-        secure: process.env.NODE_ENV === 'production',
+        secure: env.NODE_ENV === 'production',
         sameSite: 'lax' as 'lax' | 'strict' | 'none',
         httpOnly,
     };

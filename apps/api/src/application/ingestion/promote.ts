@@ -46,8 +46,7 @@ import {
     getListingHostname,
     isPlausibleVenueAddress,
     isTrustedListingUrl,
-    logger,
-} from '@fresherflow/utils';
+    logger, env } from '@fresherflow/utils';
 import prisma from '../../infrastructure/database/prisma';
 import { opportunitySchema } from '../../utils/validation';
 import { createListing, ListingWriteError } from '../opportunity/listingWrite';
@@ -212,7 +211,7 @@ function resolveMaxAgeDays(explicit?: number): number {
     if (typeof explicit === 'number' && Number.isFinite(explicit) && explicit > 0) {
         return Math.floor(explicit);
     }
-    const fromEnv = Number.parseInt(process.env.PROMOTE_MAX_AGE_DAYS ?? '', 10);
+    const fromEnv = Number.parseInt(env.PROMOTE_MAX_AGE_DAYS ?? '', 10);
     if (Number.isFinite(fromEnv) && fromEnv > 0) return fromEnv;
     return 14;
 }

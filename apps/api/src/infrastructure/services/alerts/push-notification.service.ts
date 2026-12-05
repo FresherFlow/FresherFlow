@@ -1,8 +1,7 @@
 import { QueueEvents } from 'bullmq';
 import { getQueueConnection, QUEUE_NAMES, enqueuePushNotification } from '@fresherflow/queue';
 import prisma from '../../../infrastructure/database/prisma';
-import { logger } from '@fresherflow/utils';
-import { env } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 
 export const pushNotificationService = {
     /**
@@ -52,7 +51,7 @@ let parsingQueueEvents: QueueEvents | null = null;
  * Dispatch instant FCM push notifications to admins on ingestion success/failure.
  */
 export function initializeQueueListeners(): void {
-    if (process.env.NODE_ENV === 'test') {
+    if (env.NODE_ENV === 'test') {
         logger.info('Skipping BullMQ event listener initialization in test environment');
         return;
     }

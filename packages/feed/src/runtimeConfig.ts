@@ -1,4 +1,5 @@
-const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+import { env } from '@fresherflow/utils';
+const IS_PRODUCTION = env.NODE_ENV === 'production';
 
 function normalizeUrl(value: string | undefined, fallback: string): string {
     const raw = (value || '').split(',')[0].trim();
@@ -26,14 +27,14 @@ function normalizeHost(value: string | undefined, fallback = ''): string {
 
 function getConfiguredOrigins(): string[] {
     return [
-        process.env.PUBLIC_FRONTEND_URL,
-        process.env.PUBLIC_WEB_URL,
-        process.env.APP_FRONTEND_URL,
-        process.env.APP_WEB_URL,
-        process.env.ADMIN_FRONTEND_URL,
-        process.env.ADMIN_WEB_URL,
-        process.env.FRONTEND_URL,
-        ...(process.env.FRONTEND_URLS || '').split(','),
+        env.PUBLIC_FRONTEND_URL,
+        env.PUBLIC_WEB_URL,
+        env.APP_FRONTEND_URL,
+        env.APP_WEB_URL,
+        env.ADMIN_FRONTEND_URL,
+        env.ADMIN_WEB_URL,
+        env.FRONTEND_URL,
+        ...(env.FRONTEND_URLS || '').split(','),
     ]
         .flatMap((value) => (value || '').split(','))
         .map((value) => value.trim())
@@ -74,36 +75,36 @@ function getSiblingOrigin(prefix: '' | 'app' | 'admin'): string {
 
 export function getPublicSiteUrl(): string {
     return normalizeUrl(
-        process.env.PUBLIC_FRONTEND_URL ||
-        process.env.PUBLIC_WEB_URL ||
-        process.env.FRONTEND_URL,
+        env.PUBLIC_FRONTEND_URL ||
+        env.PUBLIC_WEB_URL ||
+        env.FRONTEND_URL,
         getSiblingOrigin('') || getFallbackOrigin(3000)
     );
 }
 
 export function getAppSiteUrl(): string {
     return normalizeUrl(
-        process.env.APP_FRONTEND_URL ||
-        process.env.APP_WEB_URL ||
-        process.env.NEXT_PUBLIC_APP_WEB_URL ||
-        process.env.FRONTEND_URL,
+        env.APP_FRONTEND_URL ||
+        env.APP_WEB_URL ||
+        env.NEXT_PUBLIC_APP_WEB_URL ||
+        env.FRONTEND_URL,
         getSiblingOrigin('app') || getPublicSiteUrl() || getFallbackOrigin(3000)
     );
 }
 
 export function getAdminSiteUrl(): string {
     return normalizeUrl(
-        process.env.ADMIN_FRONTEND_URL ||
-        process.env.ADMIN_WEB_URL ||
-        process.env.ADMIN_WEB_HOST,
+        env.ADMIN_FRONTEND_URL ||
+        env.ADMIN_WEB_URL ||
+        env.ADMIN_WEB_HOST,
         getSiblingOrigin('admin') || getFallbackOrigin(3001)
     );
 }
 
 export function getAdminHost(): string {
     return normalizeHost(
-        process.env.ADMIN_WEB_HOST ||
-        process.env.NEXT_PUBLIC_ADMIN_WEB_HOST ||
+        env.ADMIN_WEB_HOST ||
+        env.NEXT_PUBLIC_ADMIN_WEB_HOST ||
         getAdminSiteUrl(),
         getFallbackHost()
     );
@@ -111,10 +112,10 @@ export function getAdminHost(): string {
 
 export function getCanonicalShareOrigin(): string {
     return normalizeUrl(
-        process.env.SOCIAL_FRONTEND_URL ||
-        process.env.PUBLIC_FRONTEND_URL ||
-        process.env.PUBLIC_WEB_URL ||
-        process.env.FRONTEND_URL,
+        env.SOCIAL_FRONTEND_URL ||
+        env.PUBLIC_FRONTEND_URL ||
+        env.PUBLIC_WEB_URL ||
+        env.FRONTEND_URL,
         getPublicSiteUrl() || getFallbackOrigin(3000)
     );
 }
@@ -130,7 +131,7 @@ export function getRootDomainHost(): string | null {
  * OpenAI hosts compare it with exact string comparison and reject a mismatch.
  */
 export function getApiPublicUrl(): string {
-    return normalizeUrl(process.env.API_URL || process.env.PUBLIC_API_URL, getFallbackOrigin(5000));
+    return normalizeUrl(env.API_URL || env.PUBLIC_API_URL, getFallbackOrigin(5000));
 }
 
 /**
@@ -140,11 +141,11 @@ export function getApiPublicUrl(): string {
  * name the resource, so `/oauth` reports it rather than guessing.
  */
 export function getMcpPublicUrl(): string {
-    return normalizeUrl(process.env.MCP_PUBLIC_URL, '');
+    return normalizeUrl(env.MCP_PUBLIC_URL, '');
 }
 
 export function getCookieDomain(): string | undefined {
-    const explicit = normalizeHost(process.env.AUTH_COOKIE_DOMAIN || process.env.ADMIN_COOKIE_DOMAIN || process.env.COOKIE_DOMAIN);
+    const explicit = normalizeHost(env.AUTH_COOKIE_DOMAIN || env.ADMIN_COOKIE_DOMAIN || env.COOKIE_DOMAIN);
     if (explicit) {
         return explicit.startsWith('.') ? explicit : `.${explicit.replace(/^\./, '')}`;
     }

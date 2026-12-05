@@ -3,6 +3,8 @@ import { Prisma } from '@prisma/client';
 import { OpportunityStatus, RecruitmentMethod, Sector, EmploymentType } from '@fresherflow/types';
 import { logger, getCompanySlug as deriveCompanySlug, normalizeCompanyName } from '@fresherflow/utils';
 import { StorageService } from './storage.service';
+import { getPublicSiteUrl } from './runtimeConfig';
+import { assertSitemapBaseUrl } from './sitemapBase';
 import { CompanyDirectoryService, type CompanyDirectoryEntry } from './companyDirectory.service';
 
 export class FeedGeneratorService {
@@ -622,7 +624,8 @@ export class FeedGeneratorService {
 
     public static async generateSitemap() {
         return this.withDbRetry(async () => {
-            const baseUrl = (process.env.FRONTEND_URL || '').replace(/\/+$/, '');
+            const baseUrl = getPublicSiteUrl();
+            assertSitemapBaseUrl(baseUrl);
             const staticDate = new Date().toISOString().split('T')[0];
 
             const sitemaps = [

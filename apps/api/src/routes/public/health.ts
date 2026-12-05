@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import express, { Request, Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import prisma from '../../infrastructure/database/prisma';
@@ -23,7 +24,7 @@ const healthLimiter = rateLimit({
  */
 router.get('/health', (req: Request, res: Response) => {
     // Kill switch to stop Render/Monitoring hits entirely
-    if (process.env.ENABLE_HEALTH_CHECK === 'false') {
+    if (env.ENABLE_HEALTH_CHECK === 'false') {
         sendError(res, 503, ErrorCode.SERVICE_UNAVAILABLE, 'Health checks disabled in this environment', req.requestId);
         return;
     }
@@ -35,7 +36,7 @@ router.get('/health', (req: Request, res: Response) => {
  * @desc    Detailed health check (DB, Redis)
  */
 router.get('/health/deep', healthLimiter, async (req: Request, res: Response) => {
-    if (process.env.ENABLE_HEALTH_CHECK === 'false') {
+    if (env.ENABLE_HEALTH_CHECK === 'false') {
         sendError(res, 503, ErrorCode.SERVICE_UNAVAILABLE, 'Health checks disabled', req.requestId);
         return;
     }

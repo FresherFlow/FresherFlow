@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-process.env.REDIS_ENABLED = 'false';
 
 /**
  * The cache purge has to reach the web app without a human pressing a button.

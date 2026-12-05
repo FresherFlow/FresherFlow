@@ -26,7 +26,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 process.env.API_URL = 'http://127.0.0.1:5000';
 process.env.MCP_PUBLIC_URL = 'http://127.0.0.1:8787';
 process.env.PUBLIC_SITE_URL = 'http://127.0.0.1:3000';
-process.env.REDIS_ENABLED = 'false';
 
 // ─── Mocks ───────────────────────────────────────────────────────────────────
 

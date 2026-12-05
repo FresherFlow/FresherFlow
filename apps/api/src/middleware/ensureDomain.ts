@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { logger } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 
 /**
  * Strictly restricts sensitive production resources (such as /api/admin/*) to allowed origins and trusted client identities.
@@ -7,7 +7,7 @@ import { logger } from '@fresherflow/utils';
  */
 export function ensureDomainHost(expectedHost: string) {
     return (req: Request, res: Response, next: NextFunction) => {
-        if (process.env.NODE_ENV !== 'production' || !expectedHost) {
+        if (env.NODE_ENV !== 'production' || !expectedHost) {
             return next();
         }
 

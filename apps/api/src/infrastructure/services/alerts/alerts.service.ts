@@ -2,13 +2,13 @@ import prisma from '../../database/prisma';
 import { OpportunityStatus, Opportunity, Profile } from '@fresherflow/types';
 import {
     filterAndRankOpportunitiesForUser,
-    getTimezoneParts, buildOpportunityUrl, getClosingSoonHours, formatExpiresText
-} from '@fresherflow/utils';
+    getTimezoneParts, buildOpportunityUrl, getClosingSoonHours, formatExpiresText, env } from '@fresherflow/utils';
 import { logger } from '@fresherflow/utils';
 import { EmailService } from './email.service';
 import { getAdminDeliveryControls } from '../platform/adminDeliveryControl.service';
 import { AlertDispatchReason, AlertDispatchStatus, AlertKind } from '@fresherflow/database';
 import crypto from 'crypto';
+import { getPublicSiteUrl } from '../../../utils/runtimeConfig';
 
 function newCorrelationId(): string {
     try {
@@ -409,10 +409,10 @@ async function sendTrendingAlertsForUser(
 export async function runAlertsCycle() {
 
     const now = new Date();
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-    const maxUsers = Number(process.env.ALERTS_MAX_USERS || 250);
-    const maxOpportunities = Number(process.env.ALERTS_MAX_OPPORTUNITIES || 120);
-    const maxEvents = Number(process.env.ALERTS_MAX_EVENTS || 80);
+    const frontendUrl = getPublicSiteUrl();
+    const maxUsers = Number(env.ALERTS_MAX_USERS || 250);
+    const maxOpportunities = Number(env.ALERTS_MAX_OPPORTUNITIES || 120);
+    const maxEvents = Number(env.ALERTS_MAX_EVENTS || 80);
     const deliveryControls = await getAdminDeliveryControls();
 
     if (!deliveryControls.userAlertsEnabled) {

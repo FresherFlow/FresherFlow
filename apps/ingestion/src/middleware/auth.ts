@@ -1,10 +1,14 @@
 import { Request, Response, NextFunction } from 'express';
 import { timingSafeEqual, createHash } from 'crypto';
+import { getAccessTokenSecret, env } from '@fresherflow/utils';
 
-const secret = process.env.INTERNAL_API_SECRET || process.env.INGESTION_SECRET || process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET;
-if (!secret) {
-  console.error('FATAL: INTERNAL_API_SECRET (or fallbacks) is not set. Auth middleware will reject all requests.');
-}
+// Precedence is unchanged: this service's own secret first, then the JWT pair it
+// historically shared with the API. The fallback goes through the shared
+// resolver instead of reading those variables inline, so production refuses to
+// boot on a missing or placeholder key rather than accepting requests that can
+// only fail authentication.
+const secret: string =
+  env.INTERNAL_API_SECRET || env.INGESTION_SECRET || getAccessTokenSecret();
 
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
@@ -14,11 +18,6 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
   }
 
   const token = authHeader.split(' ')[1];
-
-  if (!secret) {
-    res.status(500).json({ error: 'Server misconfiguration' });
-    return;
-  }
 
   // Timing-safe comparison to prevent side-channel attacks
   // Hash both to ensure equal length buffers (required by timingSafeEqual)

@@ -1,4 +1,4 @@
-import { getR2CdnBaseUrl, logger } from '@fresherflow/utils';
+import { logger } from '@fresherflow/utils';
 import { getQueue, QUEUE_NAMES, type OgRenderJobData } from '@fresherflow/queue';
 
 /**
@@ -9,44 +9,22 @@ import { getQueue, QUEUE_NAMES, type OgRenderJobData } from '@fresherflow/queue'
  * retry: a restart mid-render lost the card silently. The API only enqueues an
  * id — the worker reads the row itself, so a job can never render a payload that
  * was already stale when it was queued.
+ *
+ * The R2 key is owned by `ogCardKey` in `@fresherflow/og`, shared by the worker
+ * (writer) and the web app (reader). It is stable and overwritten on edit, so
+ * there is no version to keep in sync between the two deployments.
  */
-
-function cdnBase(): string {
-    return getR2CdnBaseUrl();
-}
-
-export type OgOpportunity = {
-    id: string;
-    title: string;
-    company: string;
-    locations?: string[];
-    companyLogoUrl?: string | null;
-    category?: string | null;
-    employmentTypes?: string[] | null;
-    recruitmentMethod?: string | null;
-    sector?: string | null;
-    allowedPassoutYears?: number[] | null;
-    updatedAt?: Date | string | null;
-};
 
 /**
- * A card is immutable, so its URL has to change when the record does. The
- * version is the record's `updatedAt` in epoch milliseconds; the image cannot
- * drift because it is a data edit, not the clock.
+ * Only what the decision needs: whether this listing gets a card at all, and
+ * which company's card to refresh. The worker reads the rest of the row itself,
+ * so passing the render payload through the queue would only invite drift.
  */
-export function ogVersionSuffix(updatedAt?: Date | string | null): string {
-    if (!updatedAt) return '';
-    const stamp = new Date(updatedAt).getTime();
-    return Number.isFinite(stamp) ? `-${stamp}` : '';
-}
-
-export function getStaticOgImageUrl(opportunityId: string, updatedAt?: Date | string | null): string {
-    return `${cdnBase()}/og/${opportunityId}${ogVersionSuffix(updatedAt)}.png`;
-}
-
-export function getCompanyOgImageUrl(companySlug: string, updatedAt?: Date | string | null): string {
-    return `${cdnBase()}/og/companies/${companySlug}${ogVersionSuffix(updatedAt)}.png`;
-}
+export type OgOpportunity = {
+    id: string;
+    company: string;
+    category?: string | null;
+};
 
 async function enqueueOgRender(data: OgRenderJobData): Promise<void> {
     await getQueue(QUEUE_NAMES.media).add('og-render', data);
@@ -54,8 +32,8 @@ async function enqueueOgRender(data: OgRenderJobData): Promise<void> {
 
 /**
  * Regenerate every card a listing owns. Called on publish and on every edit of
- * a live listing, because the image is versioned by `updatedAt` and a stable key
- * would keep serving the old picture from cache forever.
+ * a live listing, because the key is stable and the cached copy is short-lived:
+ * the re-render is what makes the new title visible.
  */
 export async function refreshOpportunityOgImages(opportunity: OgOpportunity): Promise<void> {
     if (opportunity.category && opportunity.category !== 'EMPLOYMENT') return;
@@ -73,23 +51,4 @@ export async function refreshOpportunityOgImages(opportunity: OgOpportunity): Pr
             });
         }
     }
-}
-
-/** Compatibility shims for callers that used the old inline generator. */
-export async function generateAndUploadOgImage(opportunity: Pick<OgOpportunity, 'id'>): Promise<string | null> {
-    await enqueueOgRender({ kind: 'job', id: opportunity.id });
-    return null;
-}
-
-export async function generateAndUploadCompanyOgImage(input: { company: string }): Promise<string | null> {
-    await enqueueOgRender({ kind: 'company', id: input.company });
-    return null;
-}
-
-export async function generateAndUploadHubOgImage(
-    type: 'company' | 'location' | 'skill' | 'batch' | 'role',
-    label: string
-): Promise<string | null> {
-    if (type === 'company') await enqueueOgRender({ kind: 'company', id: label });
-    return null;
 }

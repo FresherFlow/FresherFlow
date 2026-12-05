@@ -4,7 +4,7 @@ import { adminRateLimit } from '../../middleware/adminRateLimit';
 import { validate } from '../../middleware/validate';
 import { withAdminAudit } from '../../middleware/adminAudit';
 import { sendError, ErrorCode } from '../../middleware/errorHandler';
-import { logger } from '@fresherflow/utils';
+import { getAccessTokenSecretIfConfigured, logger, env } from '@fresherflow/utils';
 import { z } from 'zod';
 
 const router = Router();
@@ -17,7 +17,7 @@ const router = Router();
 // and trigger ingestion runs. Auth is enforced here, matching admin/rooms.ts.
 router.use(requireAdmin);
 
-const ingestionUrl = process.env.INGESTION_URL || 'http://localhost:3005';
+const ingestionUrl = env.INGESTION_URL || 'http://localhost:3005';
 
 /**
  * A scrape run fans out to third-party ATS hosts, so the ingestion service can
@@ -146,10 +146,7 @@ async function postToIngestion(
  * with a publicly known string.
  */
 function getIngestionSecret(): string | null {
-    return process.env.INGESTION_SECRET
-        || process.env.JWT_ACCESS_SECRET
-        || process.env.JWT_SECRET
-        || null;
+    return env.INGESTION_SECRET || getAccessTokenSecretIfConfigured();
 }
 
 const runSchema = z.object({

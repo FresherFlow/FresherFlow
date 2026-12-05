@@ -1,4 +1,4 @@
-import { logger } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 
 let appInstance: any = null;
 let authInstance: any = null;
@@ -9,9 +9,9 @@ export const initializeFirebase = async () => {
     const { initializeApp, getApps, cert } = await import('firebase-admin/app');
     const { getAuth } = await import('firebase-admin/auth');
 
-    const project_id = process.env.FIREBASE_PROJECT_ID?.replace(/^"|"$/g, '');
-    const client_email = process.env.FIREBASE_CLIENT_EMAIL?.replace(/^"|"$/g, '');
-    const private_key = process.env.FIREBASE_PRIVATE_KEY?.replace(/^"|"$/g, '')?.replace(/\\n/g, '\n');
+    const project_id = env.FIREBASE_PROJECT_ID?.replace(/^"|"$/g, '');
+    const client_email = env.FIREBASE_CLIENT_EMAIL?.replace(/^"|"$/g, '');
+    const private_key = env.FIREBASE_PRIVATE_KEY?.replace(/^"|"$/g, '')?.replace(/\\n/g, '\n');
 
     const apps = getApps();
     let app;
@@ -37,11 +37,13 @@ export const initializeFirebase = async () => {
                 });
             }
         } else {
-            const isStaging = process.env.RENDER_SERVICE_NAME?.includes('staging') || 
-                              process.env.RENDER_EXTERNAL_URL?.includes('staging') ||
-                              process.env.NODE_ENV === 'staging';
+            const isStaging = env.RENDER_SERVICE_NAME?.includes('staging') || 
+                              env.RENDER_EXTERNAL_URL?.includes('staging') ||
+                              env.NODE_ENV === 'staging';
             const pid = project_id || (isStaging ? 'fresherflow-dev-staging' : 'fresherflow-3604b');
-            if (!process.env.GCLOUD_PROJECT) process.env.GCLOUD_PROJECT = pid;
+            // A write, not a read: `env` is the validated read facade and its
+            // set trap is not implemented, so configure the process directly.
+            if (!env.GCLOUD_PROJECT) process.env.GCLOUD_PROJECT = pid;
             try {
                 // No service account available — init with projectId and databaseURL.
                 app = initializeApp({ 

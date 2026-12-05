@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-process.env.REDIS_ENABLED = 'false';
 
 // The API no longer rebuilds feeds in-process. These tests assert the contract
 // with the queue instead: which target is queued, and that an enqueue failure

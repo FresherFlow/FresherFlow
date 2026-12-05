@@ -16,8 +16,6 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { errorHandler } from '../middleware/errorHandler';
 
-process.env.JWT_ACCESS_SECRET = 'test-access-secret';
-process.env.REDIS_ENABLED = 'false';
 
 // ─── Mocks ───────────────────────────────────────────────────────────────────
 

@@ -4,8 +4,6 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateAdminToken } from '@fresherflow/utils';
 
 // Secrets/env for admin tokens + redis-free rate limiting
-process.env.JWT_ACCESS_SECRET = 'test-access-secret';
-process.env.REDIS_ENABLED = 'false';
 
 const prismaMock = {
     report: {

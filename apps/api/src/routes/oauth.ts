@@ -2,10 +2,10 @@ import express, { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import prisma from '../infrastructure/database/prisma';
 import {
+    getAccessTokenSecret,
     hashRefreshToken,
     verifyAccessToken as verifySessionToken,
-    verifyRefreshToken,
-} from '@fresherflow/utils';
+    verifyRefreshToken, env } from '@fresherflow/utils';
 import { requireAuth } from '../middleware/auth';
 import { AppError } from '../middleware/errorHandler';
 import { createRateLimiter } from '../middleware/rateLimit';
@@ -101,7 +101,7 @@ function sendOAuthError(res: Response, error: unknown, fallbackStatus = 400): vo
  * secrets so a deployment that already runs the API needs no new variable.
  */
 function consentSecret(): string {
-    return process.env.OAUTH_CONSENT_SECRET || process.env.JWT_ACCESS_SECRET || process.env.INTERNAL_API_SECRET || '';
+    return env.OAUTH_CONSENT_SECRET || getAccessTokenSecret();
 }
 
 /** Stateless CSRF token for the consent form: an HMAC over the exact

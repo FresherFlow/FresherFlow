@@ -19,7 +19,7 @@
  *   5. Cap response size, so one hostile source cannot exhaust memory.
  */
 
-import { logger } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 const MAX_REDIRECTS = 3;
@@ -66,7 +66,7 @@ export function assertSafeEndpoint(rawUrl: string): URL {
 
     if (url.protocol === 'http:') {
         const isLoopback = hostname === '127.0.0.1' || hostname === '[::1]';
-        if (process.env.NODE_ENV === 'production') {
+        if (env.NODE_ENV === 'production') {
             throw new UnsafeEndpointError(
                 'Ingestion endpoint must use https in production'
             );

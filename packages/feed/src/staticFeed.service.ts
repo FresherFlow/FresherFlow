@@ -2,8 +2,9 @@ import path from 'path';
 import { prisma } from '@fresherflow/database';
 import { OpportunityStatus, RecruitmentMethod, Sector } from '@fresherflow/types';
 import { INDIAN_CITIES } from '@fresherflow/constants';
-import { logger, getCompanySlug, normalizeCompanyName } from '@fresherflow/utils';
+import { logger, getCompanySlug, normalizeCompanyName, env } from '@fresherflow/utils';
 import { getPublicSiteUrl } from './runtimeConfig';
+import { assertSitemapBaseUrl } from './sitemapBase';
 import { StorageService } from './storage.service';
 import { FeedGeneratorService } from './feedGenerator.service';
 import { CompanyDirectoryService, type CompanyDirectoryEntry } from './companyDirectory.service';
@@ -62,65 +63,6 @@ function xmlLoc(value: string): string {
 }
 
 /**
- * Refuse to generate sitemaps against an origin that is not the public site.
- *
- * This exists because it already went wrong. `getPublicSiteUrl()` falls back to
- * `http://localhost:3000` whenever `PUBLIC_FRONTEND_URL`, `PUBLIC_WEB_URL` and
- * `FRONTEND_URL` are all unset or unparseable. A publish run under that
- * condition uploaded eight sitemaps in which **every single `<loc>` was
- * `http://localhost:3000/...`** — 180 URLs pointing at a machine that does not
- * exist. Google cannot fetch those, so the entire sitemap contributed nothing,
- * and it did so silently: the run reported success, the files were 200 on the
- * CDN, and nothing errored anywhere.
- *
- * The web app cannot repair it either. `app/api/public/sitemap/route.ts`
- * rewrites `SITE_URL` to the request host, so it corrects an already-correct
- * production origin — but it has no way to recognise and replace a `localhost`
- * origin, so the bad value passes straight through to the crawler.
- *
- * So this fails loudly instead. `refresh()` catches and logs the throw, which
- * means the publish aborts and leaves the previous (valid) sitemaps in place —
- * a loud failure beats silently publishing an unindexable one.
- */
-function assertSitemapBaseUrl(baseUrl: string): void {
-    if (!baseUrl) {
-        throw new Error(
-            '[StaticFeedService] Refusing to generate sitemaps: getPublicSiteUrl() is empty. ' +
-                'Set PUBLIC_FRONTEND_URL (or PUBLIC_WEB_URL / FRONTEND_URL) to the public web origin, ' +
-                'e.g. https://fresherflow.in'
-        );
-    }
-
-    let hostname: string;
-    try {
-        hostname = new URL(baseUrl).hostname.toLowerCase();
-    } catch {
-        throw new Error(
-            `[StaticFeedService] Refusing to generate sitemaps: getPublicSiteUrl() returned the ` +
-                `unparseable value ${JSON.stringify(baseUrl)}. Set PUBLIC_FRONTEND_URL to the public ` +
-                'web origin, e.g. https://fresherflow.in'
-        );
-    }
-
-    if (hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '0.0.0.0') {
-        throw new Error(
-            `[StaticFeedService] Refusing to generate sitemaps: getPublicSiteUrl() resolved to the ` +
-                `local origin ${JSON.stringify(baseUrl)}. Publishing this would put localhost URLs in ` +
-                'every <loc>, which no crawler can fetch. Set PUBLIC_FRONTEND_URL to the public web ' +
-                'origin, e.g. https://fresherflow.in'
-        );
-    }
-
-    if (hostname === '127.0.0.1' || /^(\d{1,3}\.){3}\d{1,3}$/.test(hostname)) {
-        throw new Error(
-            `[StaticFeedService] Refusing to generate sitemaps: getPublicSiteUrl() resolved to a ` +
-                `private/loopback address ${JSON.stringify(baseUrl)}. Set PUBLIC_FRONTEND_URL to the ` +
-                'public web origin, e.g. https://fresherflow.in'
-        );
-    }
-}
-
-/**
  * Service to generate "Distributed Static Data Shards" for discovery.
  * Decoupled from live API for high performance and low infrastructure cost.
  *
@@ -162,7 +104,7 @@ export class StaticFeedService {
     static scheduleRefresh(target: string = 'bootstrap'): Promise<void> {
         return new Promise<void>((resolve) => {
             this.refreshWaiters.push(resolve);
-            const debounceMs = parseInt(process.env.FEED_REFRESH_DEBOUNCE_MS || '5000', 10);
+            const debounceMs = parseInt(env.FEED_REFRESH_DEBOUNCE_MS || '5000', 10);
             if (this.refreshTimer) clearTimeout(this.refreshTimer);
             this.refreshTimer = setTimeout(() => {
                 this.refreshTimer = null;

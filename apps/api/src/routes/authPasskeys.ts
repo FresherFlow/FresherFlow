@@ -16,14 +16,14 @@ import type {
 import { requireAuth } from '../middleware/auth';
 import { createRateLimiter } from '../middleware/rateLimit';
 import { AppError } from '../middleware/errorHandler';
-import { logger } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 import { eventService } from '../infrastructure/services/platform/event.service';
 import { getPublicSiteUrl } from '../utils/runtimeConfig';
 import { setAuthCookies } from './auth';
 
 const router: Router = express.Router();
 
-const RP_ID = process.env.RP_ID || 'localhost';
+const RP_ID = env.RP_ID || 'localhost';
 const RP_NAME = 'FresherFlow';
 
 function normalizeOrigin(value: string): string | null {
@@ -45,9 +45,9 @@ function normalizeOrigin(value: string): string | null {
 // in the shared WebAuthnChallenge table.
 function resolveUserExpectedOrigins(): string[] {
     const configured = [
-        process.env.FRONTEND_URL,
-        ...(process.env.FRONTEND_URLS || '').split(','),
-        process.env.NODE_ENV === 'production' ? getPublicSiteUrl() : null,
+        env.FRONTEND_URL,
+        ...(env.FRONTEND_URLS || '').split(','),
+        env.NODE_ENV === 'production' ? getPublicSiteUrl() : null,
     ]
         .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
         .map(normalizeOrigin)

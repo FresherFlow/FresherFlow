@@ -10,7 +10,7 @@ import { getAdminDeliveryControls, updateAdminDeliveryControls } from '../../inf
 import { StaticFeedService } from '../../infrastructure/services/opportunity/staticFeed.service';
 import { redis } from '@fresherflow/database';
 import { enqueueCacheRevalidation } from '@fresherflow/queue';
-import { logger } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 import { deliverFeedRevalidation, resolveWebOrigins } from '../../infrastructure/services/opportunity/webRevalidation.service';
 import { z } from 'zod';
 import { validate } from '../../middleware/validate';
@@ -130,7 +130,7 @@ router.post('/regenerate-feeds', requireAdmin, adminRateLimit, validate(regenera
 
         // Bust Next.js feed caches via tags only (stale-while-revalidate, zero ISR writes).
         // DO NOT add paths here — see ⚠️ ISR WRITE SAFETY note at the top of this file.
-        const secret = process.env.REVALIDATE_SECRET_TOKEN;
+        const secret = env.REVALIDATE_SECRET_TOKEN;
         // Resolve every configured web origin (PUBLIC_WEB_URL, then
         // PUBLIC_FRONTEND_URL, then FRONTEND_URL) instead of reading only
         // PUBLIC_WEB_URL: production sets the other two, so this button used to
@@ -220,7 +220,7 @@ router.post('/regenerate-feeds', requireAdmin, adminRateLimit, validate(regenera
  */
 router.post('/revalidate-web', requireAdmin, async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const secret = process.env.REVALIDATE_SECRET_TOKEN;
+        const secret = env.REVALIDATE_SECRET_TOKEN;
         // Same origin resolution as the publish path and "Regenerate feeds".
         const webOrigins = resolveWebOrigins();
 

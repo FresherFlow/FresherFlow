@@ -93,7 +93,6 @@ describe.skipIf(!LIVE)('live auth/RBAC smoke (PHASE 3/4 gates)', () => {
     beforeAll(async () => {
         process.env.PORT = String(PORT);
         process.env.APP_MODE = 'all';
-        process.env.REDIS_ENABLED = 'false';
 
         await import('../index');
         await waitForReady(BASE, 120000);

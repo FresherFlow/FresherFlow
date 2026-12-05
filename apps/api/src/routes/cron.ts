@@ -4,14 +4,14 @@ import { runAlertsCycle } from '../infrastructure/services/alerts/alerts.service
 import { runDueSources } from '../application/ingestion/scheduling';
 import { runPromote } from '../application/ingestion/promote';
 import { StaticFeedService } from '../infrastructure/services/opportunity/staticFeed.service';
-import { logger } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 import { sendError, ErrorCode } from '../middleware/errorHandler';
 
 const router = Router();
 
 function isCronTaskEnabled(envVar: string): boolean {
     // Check global master switch first
-    if (process.env.ENABLE_CRON_TASKS === 'false') return false;
+    if (env.ENABLE_CRON_TASKS === false) return false;
 
     const rawValue = process.env[envVar];
     if (typeof rawValue === 'string') {
@@ -26,7 +26,7 @@ function isCronTaskEnabled(envVar: string): boolean {
 // Middleware to verify cron secret
 router.use((req, res, next) => {
     const authHeader = req.headers.authorization;
-    const cronSecret = process.env.CRON_SECRET;
+    const cronSecret = env.CRON_SECRET;
 
     if (!cronSecret) {
         logger.error('CRON_SECRET is not configured for github actions');

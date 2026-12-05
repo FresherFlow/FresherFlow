@@ -148,26 +148,15 @@ export async function handleOpportunityPublished(
     });
   });
 
-  // 8. Generate the versioned static OG cards and upload them to R2.
-  // This makes Vercel OG image routes irrelevant — zero compute for OG after this.
+  // 8. Re-render the static OG cards in the worker and overwrite their R2 keys.
+  // This makes the Vercel OG routes irrelevant — zero render cost per crawl.
   // Runs on publish AND on every edit of a live listing (listingWrite calls the
-  // same helper): the key includes `updatedAt`, so a title/company change gets a
-  // new URL instead of an immutable cache entry holding the old card forever.
-  // Only employment listings are job-shaped; competitions/scholarships are not.
+  // same helper): the key is stable, so the re-render is what replaces the old
+  // card. Only employment listings are job-shaped; competitions are not.
   refreshOpportunityOgImages({
     id: opportunity.id,
-    title: opportunity.title,
     company: opportunity.company,
-    locations: opportunity.locations,
-    companyLogoUrl: opportunity.companyLogoUrl,
     category: opportunity.category,
-    employmentTypes: opportunity.employmentTypes as unknown as string[] | null,
-    recruitmentMethod: opportunity.recruitmentMethod as unknown as string | null,
-    sector: opportunity.sector as unknown as string | null,
-    allowedPassoutYears: opportunity.allowedPassoutYears,
-    // `updatedAt` is on the Prisma row but not on the shared `Opportunity`
-    // interface. The OG key is versioned by it, so read it off the record.
-    updatedAt: (opportunity as unknown as { updatedAt?: Date }).updatedAt,
   }).catch((err) => {
     logger.error('[publish] OG image generation failed', {
       opportunityId: opportunity.id,

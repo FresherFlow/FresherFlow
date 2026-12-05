@@ -1,8 +1,9 @@
+import { env } from '@fresherflow/utils';
 import morgan, { TokenIndexer } from 'morgan';
 import chalk from 'chalk';
 import { IncomingMessage, ServerResponse } from 'http';
 
-const isProd = process.env.NODE_ENV === 'production';
+const isProd = env.NODE_ENV === 'production';
 
 const noisyProbePatterns = [
     /\.env/i,

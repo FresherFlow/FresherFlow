@@ -1,5 +1,5 @@
 import express, { Response, NextFunction } from 'express';
-import { verifyAccessToken, verifyAdminToken } from '@fresherflow/utils';
+import { verifyAccessToken, verifyAdminToken, env } from '@fresherflow/utils';
 import { AppError } from './errorHandler';
 import prisma from '../infrastructure/database/prisma';
 import { logger } from '@fresherflow/utils';
@@ -211,7 +211,7 @@ export async function requireAdmin(req: express.Request, res: Response, next: Ne
             await prisma.user.create({
                 data: {
                     id: adminId,
-                    email: process.env.ADMIN_EMAIL!,
+                    email: env.ADMIN_EMAIL!,
                     fullName: 'Admin User',
                     role: 'ADMIN',
                     isAnonymous: false,
@@ -264,7 +264,7 @@ export async function requireStaff(req: express.Request, res: Response, next: Ne
                     await prisma.user.create({
                         data: {
                             id: adminId,
-                            email: process.env.ADMIN_EMAIL!,
+                            email: env.ADMIN_EMAIL!,
                             fullName: 'Admin User',
                             role: 'ADMIN',
                             isAnonymous: false,
@@ -357,7 +357,7 @@ async function authorizeStaffUser(req: express.Request, next: NextFunction, user
  */
 export function requireInternalApiKey(req: express.Request, res: Response, next: NextFunction) {
     const apiKey = req.headers['x-api-key'];
-    const secret = process.env.INTERNAL_API_SECRET;
+    const secret = env.INTERNAL_API_SECRET;
 
     if (!secret) {
         logger.error('[requireInternalApiKey] INTERNAL_API_SECRET is not configured on this server.');

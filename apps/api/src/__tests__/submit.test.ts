@@ -3,8 +3,6 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Set environment variables
-process.env.JWT_ACCESS_SECRET = 'test-access-secret';
-process.env.JWT_REFRESH_SECRET = 'test-refresh-secret';
 process.env.INTERNAL_API_SECRET = 'test-secret';
 
 const prismaMock = {

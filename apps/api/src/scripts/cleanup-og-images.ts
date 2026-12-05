@@ -1,5 +1,5 @@
 import { S3Client, ListObjectsV2Command, ListObjectsV2CommandOutput, DeleteObjectCommand } from '@aws-sdk/client-s3';
-import { logger } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 import dotenv from 'dotenv';
 import path from 'path';
 
@@ -8,10 +8,10 @@ dotenv.config({ path: path.join(process.cwd(), '../../.env') });
 
 async function main() {
   const isDryRun = process.argv.includes('--dry-run');
-  const endpoint = process.env.R2_ENDPOINT;
-  const accessKeyId = process.env.R2_ACCESS_KEY_ID;
-  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
-  const bucketName = process.env.R2_BUCKET_NAME;
+  const endpoint = env.R2_ENDPOINT;
+  const accessKeyId = env.R2_ACCESS_KEY_ID;
+  const secretAccessKey = env.R2_SECRET_ACCESS_KEY;
+  const bucketName = env.R2_BUCKET_NAME;
 
   if (!endpoint || !accessKeyId || !secretAccessKey || !bucketName) {
     logger.error('R2 credentials not fully configured in environment.');

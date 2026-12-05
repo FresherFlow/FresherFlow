@@ -1,5 +1,4 @@
-import { logger } from '@fresherflow/utils';
-import { env } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 import { enqueueEmail } from '@fresherflow/queue';
 
 /**
@@ -16,7 +15,7 @@ export class EmailService {
             return;
         }
 
-        if (process.env.NODE_ENV !== 'production') {
+        if (env.NODE_ENV !== 'production') {
             logger.info(`[DEV] Email queued for ${to}: ${subject}`);
         }
 
@@ -26,7 +25,7 @@ export class EmailService {
         } catch (error) {
             logger.error(`Failed to add email job to queue for ${to}:`, error);
             // In production, we might want to throw if the queue is critical
-            if (process.env.NODE_ENV === 'production') {
+            if (env.NODE_ENV === 'production') {
                 throw new Error('Failed to queue email notification');
             }
         }
@@ -36,7 +35,7 @@ export class EmailService {
      * Send an OTP code to a user's email
      */
     static async sendOtp(email: string, code: string): Promise<void> {
-        if (process.env.NODE_ENV !== 'production') {
+        if (env.NODE_ENV !== 'production') {
             logger.info(`\n${'='.repeat(40)}\n🔑 DEV OTP for ${email}: ${code}\n${'='.repeat(40)}\n`);
         }
 

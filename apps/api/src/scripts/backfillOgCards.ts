@@ -1,12 +1,11 @@
 /**
- * One-off backfill for the versioned OG cards.
+ * One-off backfill for the OG cards.
  *
- * Cards are only written on publish and on edit, and their R2 keys now include
- * `updatedAt`. Listings that were published before that change therefore have
- * no current-version object yet, while their metadata already points at one.
- * This enqueues a render for every published listing (and every company that
- * has one) so the worker can fill the gap in batches. Safe to re-run: each job
- * reads the row and overwrites its own versioned key.
+ * Cards are only written on publish and on edit, so anything that predates the
+ * worker owning the render has no object at its key while its metadata already
+ * points at one. This enqueues a render for every published listing (and every
+ * company that has one) so the worker can fill the gap in batches. Safe to
+ * re-run: each job reads the row and overwrites the same stable key.
  *
  * Usage: pnpm --filter fresherflow-api backfill:og
  * Requires Redis + a running worker (queue `media`).

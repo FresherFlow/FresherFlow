@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import crypto from 'crypto';
 import os from 'os';
 
@@ -197,7 +198,7 @@ export function getObservabilitySnapshot(): ObservabilitySnapshotV2 {
  */
 export function getInstanceIdentity(): { instance: string; pid: number; startedAt: string; uptimeSec: number } {
     return {
-        instance: `${process.env.HOSTNAME || os.hostname()}-${process.pid}`,
+        instance: `${env.HOSTNAME || os.hostname()}-${process.pid}`,
         pid: process.pid,
         startedAt: new Date(startedAt).toISOString(),
         uptimeSec: Math.floor((Date.now() - startedAt) / 1000)
@@ -286,7 +287,7 @@ export function renderMetricsExposition(): string {
  * used to probe the real one byte by byte.
  */
 function scrapeTokenConfigured(): string | null {
-    const token = process.env.METRICS_SCRAPE_TOKEN;
+    const token = env.METRICS_SCRAPE_TOKEN;
     return typeof token === 'string' && token.length > 0 ? token : null;
 }
 

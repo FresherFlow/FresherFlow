@@ -5,8 +5,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AlertKind } from '@fresherflow/database';
 
-process.env.JWT_ACCESS_SECRET = 'test-access-secret';
-process.env.REDIS_ENABLED = 'false';
 
 const prismaMock = {
     opportunity: {

@@ -1,13 +1,13 @@
 import './bootstrap';
 
-import { logger } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 import { redis } from '@fresherflow/database';
 import { eventService } from './infrastructure/services/platform/event.service';
 import { StorageService } from './infrastructure/services/platform/storage.service';
 import { announceFeedChangeNow } from './infrastructure/services/opportunity/webRevalidation.service';
 
 logger.info('Starting FresherFlow background worker', {
-    nodeEnv: process.env.NODE_ENV || 'development'
+    nodeEnv: env.NODE_ENV || 'development'
 });
 
 /**
@@ -48,16 +48,16 @@ const RECONCILE_INTERVAL_MS = 2 * 60 * 1000;
 const ANNOUNCED_VERSION_KEY = 'web:announced-feed-version';
 
 function announcementConfigured(): boolean {
-    const hasSecret = Boolean((process.env.REVALIDATE_SECRET_TOKEN || '').trim());
+    const hasSecret = Boolean((env.REVALIDATE_SECRET_TOKEN || '').trim());
     const hasOrigin = Boolean(
-        (process.env.PUBLIC_WEB_URL || process.env.PUBLIC_FRONTEND_URL || process.env.FRONTEND_URL || '').trim()
+        (env.PUBLIC_WEB_URL || env.PUBLIC_FRONTEND_URL || env.FRONTEND_URL || '').trim()
     );
     return hasSecret && hasOrigin;
 }
 
 async function readFeedVersion(): Promise<string | null> {
     // A db-mode deployment reads Postgres directly and has no CDN manifest.
-    if ((process.env.FEED_SOURCE || '').trim().toLowerCase() === 'db') return null;
+    if ((env.FEED_SOURCE || '').trim().toLowerCase() === 'db') return null;
 
     const raw = await StorageService.fetchFromR2('meta/feed-version.json');
     if (!raw) return null;

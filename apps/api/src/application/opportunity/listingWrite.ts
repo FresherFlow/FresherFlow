@@ -624,23 +624,14 @@ export async function updateListing(
                 });
             });
 
-        // The OG cards are cached `immutable` for a year on a key versioned by
-        // `updatedAt`, so an edit MUST write a new card. Without this an edited
-        // title kept its publish-day image forever, and the metadata now points
-        // at the new versioned URL.
+        // The key is stable, so the object on R2 is only correct until the next
+        // edit. An edit MUST re-render it, otherwise a corrected title keeps
+        // showing the publish-day image until the cached copy expires.
         void import('../../infrastructure/services/opportunity/ogImage.service')
             .then(({ refreshOpportunityOgImages }) => refreshOpportunityOgImages({
                 id: listing.id as string,
-                title: listing.title as string,
                 company: listing.company as string,
-                locations: listing.locations as string[],
-                companyLogoUrl: listing.companyLogoUrl as string | null,
                 category: listing.category as string,
-                employmentTypes: listing.employmentTypes as unknown as string[] | null,
-                recruitmentMethod: listing.recruitmentMethod as unknown as string | null,
-                sector: listing.sector as unknown as string | null,
-                allowedPassoutYears: listing.allowedPassoutYears as number[],
-                updatedAt: listing.updatedAt as Date,
             }))
             .catch((err) => {
                 logger.error('[listingWrite] OG image refresh failed', {

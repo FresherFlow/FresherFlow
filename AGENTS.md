@@ -9,12 +9,19 @@ This file is the repo-wide source of truth. Read the app-level `AGENTS.md` befor
 | Web | `apps/web/AGENTS.md` |
 | API | `apps/api/AGENTS.md` |
 | Mobile | `apps/mobile/AGENTS.md` |
-| Admin mobile | `apps/admin-mobile/AGENTS.md` |
 | Job discovery | `scripts/job-discovery/AGENTS.md` |
 | Job processor | `scripts/job-processor/AGENTS.md` |
 | MCP server | no app guide yet — see the MCP section below |
 
+Platform, cache and release decisions are frozen in **`DECISIONS.md`** at the repo root. Read it before changing any deploy config, cache header, publish/freshness path or env surface — changing those is a decision, not a fix. `DECISIONS.md` wins over `docs/deploy.md` and every `docs/reviews/*` document.
+
 Tooling and workflow notes live in `docs/skills/` (`pnpm.md`, `turborepo.md`, `prisma.md`, `nextjs.md`, `expo.md`, `git-commit.md`, `security-review.md`). Dated architecture reviews live in `docs/reviews/<date>-<slug>/`.
+
+Deployment topology (Vercel web, Render API, Render worker), env ownership per service, deploy order and rollback live in `docs/deploy.md`.
+
+## UI SDK
+
+Before using `@ui-sdk/*`, follow the `ui-sdk` skill if it is installed, then read `node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `node_modules/@ui-sdk/react/docs/core.md` **by heading** (it is over 300 KB — do not read it whole) and read `rendering.md` next to it.
 
 ## Core Principles
 
@@ -169,6 +176,18 @@ Use raw `process.env` only on trusted server surfaces.
 | API | Server-only env vars through `process.env` |
 | Scripts | Server-only env vars through `process.env` |
 
+### One env reader
+
+Server code reads `env` from `@fresherflow/utils`, not `process.env`. The proxy validates against a zod schema: values are trimmed, an empty value behaves like an unset one, boolean flags come back as booleans, and `NODE_ENV` is a checked enum. The JWT secrets resolve through it too (`getAccessTokenSecret`, `getRefreshTokenSecret`, `getAdminTokenSecret`), so production refuses a missing or placeholder signing key instead of silently signing with a repository constant.
+
+Raw `process.env` is allowed in exactly three cases, and `pnpm check:env:reads` fails CI on anything else:
+
+- the modules that own the environment (`packages/utils/src/config.ts`, `packages/feed/src/runtimeConfig.ts`, `apps/web/src/lib/server/env.ts`, `apps/web/src/lib/utils/runtimeConfig.ts`);
+- `NEXT_PUBLIC_*` / `EXPO_PUBLIC_*`, which Next and Expo inline at build time — a runtime proxy would read `undefined` in the client bundle;
+- tooling that runs before or outside the app process (Next config, Playwright, Prisma CLI, edge middleware).
+
+`apps/*/env.contract.json` records every name a service reads, transitively through workspace packages. After adding a read run `pnpm check:env:update`, then set the variable in `render.yaml` (API, worker) or the Vercel project (web). `pnpm check:env` fails when code and contract disagree in either direction.
+
 Never commit `.env` files, secrets, service account JSON, token dumps, or generated credential files.
 
 ## Security and CodeQL rules
@@ -244,6 +263,9 @@ CI runs this order (`.github/workflows/deploy.yml`). Match it locally:
 
 ```bash
 pnpm install --frozen-lockfile
+pnpm check:env                   # env reads must match apps/*/env.contract.json
+pnpm check:env:reads             # no raw process.env outside the owner modules
+pnpm check:node                  # one Node major across package.json, render.yaml, CI
 pnpm db:generate                 # postinstall deliberately skips this
 pnpm turbo lint --filter=fresherflow-api --filter=fresherflow-web
 pnpm turbo typecheck --filter=fresherflow-api --filter=fresherflow-web
@@ -276,6 +298,7 @@ Additional checks:
 | Web UI | Render route, loading state, error state, and empty state |
 | Mobile UI | Verify cold start, warm start, navigation, loading, error, and empty states |
 | Feed pipeline | Run dry-run or test mode before production upload |
+| New env var | `pnpm check:env:update`, then set it on the service named in `docs/deploy.md` |
 
 ### Agent skills
 
@@ -293,7 +316,7 @@ Skills and MCP are separate channels. A skill is markdown loaded by whoever runs
 npx turbo query affected --packages --base main
 ```
 
-- Architecture boundaries are mechanically checked (advisory, not CI-blocking) with `npx turbo boundaries`. Tag rules live in root `turbo.json` under `boundaries.tags`: packages tagged `client-ui` (mobile, admin-mobile, ui, frontend-core) must not depend on packages tagged `server-only` (`@fresherflow/database`, `@fresherflow/queue`), and vice versa (`server-only` must not be imported by `client-ui`). Per-package tags are declared in each package's own `turbo.json`. `types`, `constants`, `utils`, and `api-client` are deliberately untagged: they are shared-neutral and both sides legitimately depend on them. It also reports imports of undeclared dependencies; known findings exist in `apps/web` and `dist/` output noise — treat new src-level findings as regressions.
+- Architecture boundaries are mechanically checked (advisory, not CI-blocking) with `npx turbo boundaries`. Tag rules live in root `turbo.json` under `boundaries.tags`: packages tagged `client-ui` (mobile, ui, frontend-core) must not depend on packages tagged `server-only` (`@fresherflow/database`, `@fresherflow/queue`), and vice versa (`server-only` must not be imported by `client-ui`). Per-package tags are declared in each package's own `turbo.json`. `types`, `constants`, `utils`, and `api-client` are deliberately untagged: they are shared-neutral and both sides legitimately depend on them. It also reports imports of undeclared dependencies; known findings exist in `apps/web` and `dist/` output noise — treat new src-level findings as regressions.
 
 ## Dirty worktree policy
 
@@ -341,7 +364,6 @@ Read the app design system before frontend UI changes:
 |---|---|
 | Web | `apps/web/DESIGN_SYSTEM.md` |
 | Mobile | `apps/mobile/DESIGN_SYSTEM.md` |
-| Admin mobile | `apps/admin-mobile/DESIGN_SYSTEM.md` |
 
 Use existing primitives before creating new components. Do not hardcode colors, spacing, fonts, or elevation values when tokens exist.
 
@@ -354,7 +376,7 @@ Use subagents when the runtime supports them. Do not block the task if the runti
 | `api-engineer` | `apps/api` routes, middleware, services, workers |
 | `web-engineer` | `apps/web` pages, features, hooks, UI wiring |
 | `mobile-engineer` | `apps/mobile` screens, navigation, MMKV, feed sync |
-| `admin-engineer` | `apps/admin-mobile` moderation and operations workflows |
+| `admin-engineer` | `apps/web` admin and moderator routes, moderation workflows |
 | `package-engineer` | Shared packages under `packages/*` |
 | `pipeline-engineer` | `scripts/job-discovery` and `scripts/job-processor` |
 | `ui-designer` | UI redesigns, design system polish, motion |

@@ -6,7 +6,7 @@ import { educationSchema, preferencesSchema, readinessSchema, demographicsSchema
 import { ProfileService } from '../infrastructure/services/platform/profile.service';
 import { AppError } from '../middleware/errorHandler';
 import { createRateLimiter } from '../middleware/rateLimit';
-import { profileBoostEndsAt } from '@fresherflow/utils';
+import { profileBoostEndsAt, env } from '@fresherflow/utils';
 
 const router: Router = express.Router();
 
@@ -214,7 +214,7 @@ router.get('/username/check', profileReadLimiter, optionalAuth, async (req: Requ
 router.post('/username/claim', profileWriteLimiter, requireVerifiedAuth, validate(z.object({ username: z.string().min(3).max(30).regex(/^[a-zA-Z0-9_]+$/) })), async (req: Request, res: Response, next: NextFunction) => {
     try {
         const { username } = req.body;
-        const cooldownDays = Number(process.env.USERNAME_COOLDOWN_DAYS || 30);
+        const cooldownDays = Number(env.USERNAME_COOLDOWN_DAYS || 30);
         const claimed = await ProfileService.claimUsername(req.userId as string, username, cooldownDays);
         res.json({
             success: true,

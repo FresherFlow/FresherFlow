@@ -26,7 +26,6 @@ process.env.API_URL = 'http://127.0.0.1:5000';
 process.env.PUBLIC_FRONTEND_URL = 'http://127.0.0.1:3000';
 process.env.APP_FRONTEND_URL = 'http://127.0.0.1:3000';
 process.env.MCP_PUBLIC_URL = 'http://127.0.0.1:8787';
-process.env.REDIS_ENABLED = 'false';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const prismaMock: any = {

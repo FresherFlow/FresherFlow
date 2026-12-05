@@ -1,12 +1,12 @@
 import { S3Client, GetObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3';
-import { logger } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 import { getCompanySlug } from '@fresherflow/utils';
 import { normalizeSkillName } from '@fresherflow/constants';
 
-const endpoint = process.env.R2_ENDPOINT;
-const accessKeyId = process.env.R2_ACCESS_KEY_ID;
-const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY;
-const bucketName = process.env.R2_BUCKET_NAME ;
+const endpoint = env.R2_ENDPOINT;
+const accessKeyId = env.R2_ACCESS_KEY_ID;
+const secretAccessKey = env.R2_SECRET_ACCESS_KEY;
+const bucketName = env.R2_BUCKET_NAME ;
 
 const s3 = new S3Client({
     region: 'auto',

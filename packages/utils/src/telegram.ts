@@ -1,6 +1,7 @@
+import { env } from './config.js';
 export async function sendTelegramMessage(text: string) {
-    const botToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim().replace(/^["']|["']$/g, '').replace(/^bot/i, '');
-    const chatId = (process.env.TELEGRAM_CHAT_ID || '').trim().replace(/^["']|["']$/g, '');
+    const botToken = (env.TELEGRAM_BOT_TOKEN || '').trim().replace(/^["']|["']$/g, '').replace(/^bot/i, '');
+    const chatId = (env.TELEGRAM_CHAT_ID || '').trim().replace(/^["']|["']$/g, '');
 
     if (!botToken || !chatId) {
         console.warn("Telegram credentials missing, skipping message.");

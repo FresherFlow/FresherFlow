@@ -23,9 +23,6 @@ import { generateAccessToken } from '@fresherflow/utils';
 // enum values are referenced as string literals instead, which is also what the
 // Prisma client actually stores.
 
-process.env.JWT_ACCESS_SECRET = 'test-access-secret';
-process.env.JWT_ADMIN_SECRET = 'test-admin-secret';
-process.env.REDIS_ENABLED = 'false';
 
 // String-valued mirrors of the Prisma enums. Declared locally because the
 // module that owns them is mocked (see the note above).

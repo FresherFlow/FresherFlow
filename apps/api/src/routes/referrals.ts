@@ -133,7 +133,7 @@ router.get('/me', requireAuth, async (req: Request, res: Response, next: NextFun
         }
 
         const code = user.referralCode!;
-        const origin = process.env.FRONTEND_URL ?? getPublicSiteUrl();
+        const origin = getPublicSiteUrl();
         const shareUrl = `${origin}/r/${code}`;
 
         // Stats from PlatformEvent

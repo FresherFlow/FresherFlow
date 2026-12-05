@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import { Request, Response, NextFunction } from 'express';
 import { redis } from '@fresherflow/database';
 import { AppError } from './errorHandler';
@@ -6,7 +7,7 @@ import { AppError } from './errorHandler';
 const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
 
 function isRedisEnabled() {
-    return process.env.REDIS_ENABLED !== 'false';
+    return env.REDIS_ENABLED !== false;
 }
 
 /**
@@ -20,7 +21,7 @@ function isRedisEnabled() {
  */
 export async function adminRateLimit(req: Request, res: Response, next: NextFunction) {
     // Skip rate limiting in development or test
-    if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') {
+    if (env.NODE_ENV === 'development' || env.NODE_ENV === 'test') {
         return next();
     }
 

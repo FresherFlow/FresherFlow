@@ -2,9 +2,6 @@ import express from 'express';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-process.env.JWT_ACCESS_SECRET = 'test-access-secret-min-32-chars-long-enough';
-process.env.JWT_ADMIN_SECRET = 'test-admin-secret-min-32-chars-long-enough';
-process.env.REDIS_ENABLED = 'false';
 
 const userMock = { findUnique: vi.fn() };
 const membershipMock = { findFirst: vi.fn() };

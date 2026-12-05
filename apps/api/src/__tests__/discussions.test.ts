@@ -3,8 +3,6 @@ import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Secrets/env for token + redis-free rate limiting (mirrors community.test.ts)
-process.env.JWT_ACCESS_SECRET = 'test-access-secret';
-process.env.REDIS_ENABLED = 'false';
 
 // Firebase is the live comment plane; the fanout reads the follower set with the
 // admin SDK. Only `.ref(path).get() -> snapshot.val()` is exercised, so that is

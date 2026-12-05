@@ -1,3 +1,4 @@
+import { env } from './config.js';
 export interface Logger {
     info(message: string, ...meta: unknown[]): void;
     warn(message: string, ...meta: unknown[]): void;
@@ -79,7 +80,7 @@ export const createLogger = (serviceName: string): Logger => {
         };
     }
 
-    const isProduction = process.env.NODE_ENV === 'production';
+    const isProduction = env.NODE_ENV === 'production';
 
     const log = (level: 'info' | 'warn' | 'error' | 'debug', message: string, meta: unknown[]) => {
         const timestamp = new Date().toISOString();

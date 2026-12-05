@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import prisma from '../infrastructure/database/prisma';
 import { redis } from '@fresherflow/database';
 
@@ -52,14 +53,14 @@ export type ReadinessOptions = {
     probeTimeoutMs?: number;
 };
 
-const DEFAULT_PROBE_TIMEOUT_MS = Number(process.env.READINESS_PROBE_TIMEOUT_MS ?? 2000);
+const DEFAULT_PROBE_TIMEOUT_MS = Number(env.READINESS_PROBE_TIMEOUT_MS ?? 2000);
 
 /**
  * Shutdown budget. The platform sends SIGTERM, then SIGKILL after a grace
  * window. We must be answering /ready with 503 and releasing connections
  * inside that window, so everything after the first signal is bounded by this.
  */
-const DEFAULT_SHUTDOWN_TIMEOUT_MS = Number(process.env.SHUTDOWN_TIMEOUT_MS ?? 10000);
+const DEFAULT_SHUTDOWN_TIMEOUT_MS = Number(env.SHUTDOWN_TIMEOUT_MS ?? 10000);
 
 let state: ReadinessState = 'starting';
 

@@ -1,3 +1,4 @@
+import { env } from '../config.js';
 // Eligibility Matching Engine
 // Deterministic, explainable, logged
 
@@ -14,7 +15,7 @@ export interface EligibilityResult {
     failedRules: string[];
 }
 
-const SHOULD_LOG_ELIGIBILITY_CHECKS = typeof process !== 'undefined' && process.env.LOG_ELIGIBILITY_CHECKS === 'true';
+const SHOULD_LOG_ELIGIBILITY_CHECKS = typeof process !== 'undefined' && env.LOG_ELIGIBILITY_CHECKS === 'true';
 
 /**
  * Check if user is eligible for an opportunity

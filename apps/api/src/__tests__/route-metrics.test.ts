@@ -21,7 +21,6 @@ const SECRET = 'test-internal-secret';
 process.env.INTERNAL_API_SECRET = SECRET;
 // Rate limiting must not need a live Redis; the in-memory fallback is fine and
 // this file stays well under the 60/min budget.
-process.env.REDIS_ENABLED = 'false';
 
 const store = new Map<string, string>();
 const get = vi.fn(async (key: string) => store.get(key) ?? null);

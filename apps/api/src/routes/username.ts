@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import { Router, Request, Response, NextFunction } from 'express';
 import prisma from '../infrastructure/database/prisma';
 import { requireAuth } from '../middleware/auth';
@@ -64,7 +65,7 @@ router.post('/claim', requireAuth, validate(claimUsernameSchema), async (req: Re
             throw new AppError('Username is already taken', 409);
         }
 
-        const cooldownDays = Number(process.env.USERNAME_COOLDOWN_DAYS || 30);
+        const cooldownDays = Number(env.USERNAME_COOLDOWN_DAYS || 30);
         const cooldownThreshold = new Date(Date.now() - cooldownDays * 24 * 60 * 60 * 1000);
 
         // Atomic update with cooldown check

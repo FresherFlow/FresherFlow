@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { redis } from '@fresherflow/database';
 import { AppError } from './errorHandler';
-import { logger } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 
 // In-memory fallback store
 const rateLimitStore = new Map<string, { count: number; resetAt: number }>();
@@ -15,7 +15,7 @@ export function resetRateLimitStoreForTests() {
 }
 
 function isRedisEnabled() {
-    return process.env.REDIS_ENABLED !== 'false';
+    return env.REDIS_ENABLED !== false;
 }
 
 interface RateLimitOptions {

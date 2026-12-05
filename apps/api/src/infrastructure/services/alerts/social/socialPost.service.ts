@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import { prisma } from '@fresherflow/database';
 import { SocialPlatform, SocialPostStatus } from '@prisma/client';
 import { Sector, OpportunityCategory } from '@fresherflow/types';
@@ -5,7 +6,7 @@ import { Sector, OpportunityCategory } from '@fresherflow/types';
 import { buildCaption } from './caption.service';
 import { enqueueSocialPost } from '@fresherflow/queue';
 import { buildSocialOpportunityUrl } from '../../../../utils/share';
-import { getPublicSiteUrl } from '../../../../utils/runtimeConfig';
+import { getCanonicalShareOrigin } from '../../../../utils/runtimeConfig';
 import { getAdminDeliveryControls } from '../../platform/adminDeliveryControl.service';
 
 /** Minimal interface for social posting logic to avoid tight coupling */
@@ -44,7 +45,7 @@ const PLATFORM_ENV: Record<SocialPlatform, string> = {
 
 function getPlatformDisabledState(platform: SocialPlatform, socialAutoPostingEnabled: boolean): 'disabled_by_admin' | 'disabled_by_env' | null {
   if (!socialAutoPostingEnabled) return 'disabled_by_admin';
-  if (process.env.SOCIAL_AUTO_POST_ENABLED !== 'true') return 'disabled_by_env';
+  if (env.SOCIAL_AUTO_POST_ENABLED !== 'true') return 'disabled_by_env';
   if (process.env[PLATFORM_ENV[platform]] !== 'true') return 'disabled_by_env';
   return null;
 }
@@ -60,7 +61,7 @@ async function postOnePlatform(
 ): Promise<void> {
   const dedupeKey = `${platform}:${opportunity.id}`;
 
-  const baseUrl = (process.env.FRONTEND_URL?.replace(/\/$/, '') || getPublicSiteUrl());
+  const baseUrl = getCanonicalShareOrigin();
   
   // Use the standardized share utility (Issue #7 cleanup)
   const socialLink = buildSocialOpportunityUrl({

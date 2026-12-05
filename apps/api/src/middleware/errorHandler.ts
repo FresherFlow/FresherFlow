@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
-import { logger } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 import chalk from 'chalk';
 import TelegramService from '../infrastructure/services/alerts/telegram.service';
 
@@ -148,7 +148,7 @@ export function errorHandler(
         }
     }
 
-    if (process.env.NODE_ENV !== 'production') {
+    if (env.NODE_ENV !== 'production') {
         const trimmedMsg = errorMsg.trim();
         const isRateLimited = statusCode === 429 || trimmedMsg.includes('Too many failed attempts') || trimmedMsg.includes('Too many verification codes');
         const isExpectedOtpError = statusCode === 401 && (
@@ -171,7 +171,7 @@ export function errorHandler(
                 logger.error(chalk.gray(describeErrorForLog(err)));
             }
         }
-    } else if (process.env.DEBUG) {
+    } else if (env.DEBUG) {
         logger.error('Full error details', {
             error: err.message,
             stack: err.stack,

@@ -1,7 +1,7 @@
 import prisma from '../../../infrastructure/database/prisma';
 import axios from 'axios';
 import { enqueueTelegramBroadcast } from '@fresherflow/queue';
-import { formatLocationText, logger } from '@fresherflow/utils';
+import { formatLocationText, logger, env } from '@fresherflow/utils';
 
 import { getCanonicalShareOrigin, getPublicSiteUrl, getAppSiteUrl, getRootDomainHost } from '../../../utils/runtimeConfig';
 
@@ -15,13 +15,13 @@ class TelegramService {
     private errorCooldownMs: number;
 
     constructor() {
-        this.botToken = process.env.TELEGRAM_BOT_TOKEN || '';
-        this.chatId = process.env.TELEGRAM_ADMIN_CHAT_ID || '';
+        this.botToken = env.TELEGRAM_BOT_TOKEN || '';
+        this.chatId = env.TELEGRAM_ADMIN_CHAT_ID || '';
         this.baseUrl = `https://api.telegram.org/bot${this.botToken}`;
-        this.allowInDev = process.env.TELEGRAM_ALLOW_DEV === 'true';
+        this.allowInDev = env.TELEGRAM_ALLOW_DEV === 'true';
         this.hasWarnedFailure = false;
         this.lastErrorSentAt = new Map();
-        const cooldownMinutes = Number(process.env.TELEGRAM_ERROR_COOLDOWN_MINUTES || '5');
+        const cooldownMinutes = Number(env.TELEGRAM_ERROR_COOLDOWN_MINUTES || '5');
         this.errorCooldownMs = Math.max(1, cooldownMinutes) * 60 * 1000;
     }
 
@@ -35,7 +35,7 @@ class TelegramService {
     }
 
     private get isConfigured(): boolean {
-        if (process.env.NODE_ENV !== 'production' && !this.allowInDev) return false;
+        if (env.NODE_ENV !== 'production' && !this.allowInDev) return false;
         return !!this.botToken && !!this.chatId;
     }
 
@@ -63,7 +63,7 @@ class TelegramService {
     async sendMessage(text: string): Promise<void> {
         if (!this.isConfigured) {
             if (!this.hasWarnedFailure) {
-                const reason = process.env.NODE_ENV !== 'production' && !this.allowInDev
+                const reason = env.NODE_ENV !== 'production' && !this.allowInDev
                     ? 'disabled in non-production'
                     : 'credentials missing';
                 logger.warn(`TelegramService: ${reason}, skipping message.`);
@@ -263,7 +263,7 @@ class TelegramService {
         slug: string,
         options?: { force?: boolean }
     ): Promise<void> {
-        const publicChannel = process.env.TELEGRAM_PUBLIC_CHANNEL;
+        const publicChannel = env.TELEGRAM_PUBLIC_CHANNEL;
         const dedupeKey = `${opportunityId}:${publicChannel || 'unknown'}`;
 
         if (!publicChannel || !this.botToken) {

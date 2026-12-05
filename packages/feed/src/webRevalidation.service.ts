@@ -1,4 +1,4 @@
-import { logger } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 
 /**
  * Tell the web app that the discovery feeds on the CDN have moved.
@@ -121,9 +121,9 @@ function parseRevalidateBaseUrl(raw: string): string | null {
  */
 export function resolveWebOrigins(): string[] {
     const configured =
-        process.env.PUBLIC_WEB_URL ||
-        process.env.PUBLIC_FRONTEND_URL ||
-        process.env.FRONTEND_URL ||
+        env.PUBLIC_WEB_URL ||
+        env.PUBLIC_FRONTEND_URL ||
+        env.FRONTEND_URL ||
         '';
 
     const origins: string[] = [];
@@ -159,7 +159,7 @@ export async function deliverFeedRevalidation(
     secret?: string,
     paths?: string[],
 ): Promise<RevalidationDelivery> {
-    const token = secret || process.env.REVALIDATE_SECRET_TOKEN;
+    const token = secret || env.REVALIDATE_SECRET_TOKEN;
     if (!token) return { ok: false, reason: 'REVALIDATE_SECRET_TOKEN is not configured' };
 
     const pathList = Array.from(new Set((paths ?? []).filter(Boolean)));
@@ -233,7 +233,7 @@ export async function announceFeedChangeNow(
     reason: string,
     paths: string[] = [],
 ): Promise<FeedAnnouncementResult> {
-    const secret = process.env.REVALIDATE_SECRET_TOKEN;
+    const secret = env.REVALIDATE_SECRET_TOKEN;
     if (!secret) {
         logger.warn(MISSING_SECRET_MESSAGE, { trigger: reason });
         return { targets: 0, delivered: 0, failures: [], skipped: MISSING_SECRET_MESSAGE };

@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { prisma, OpportunityStatus as DbOpportunityStatus, EducationLevel as DbEducationLevel, WorkMode as DbWorkMode, SalaryPeriod as DbSalaryPeriod } from '@fresherflow/database';
 import { OpportunityStatus } from '@fresherflow/types';
 import { normaliseEmploymentTypes as parseEmploymentTypes, submitLimiter } from '../../../infrastructure/services/community/community.service';
-import { slugify } from '@fresherflow/utils';
+import { slugify, env } from '@fresherflow/utils';
 import { tryResolveUserIdFromCookie } from './_helpers';
 import { opportunitySubmitSchema } from '../../../utils/validation';
 import { adminCache } from '../../../infrastructure/cache/adminCache';
@@ -24,7 +24,7 @@ router.post('/submit', submitLimiter, async (req: Request, res: Response, next: 
     try {
         // 1. API Key Auth check
         const apiKey = req.headers['x-api-key'];
-        const secret = process.env.INTERNAL_API_SECRET;
+        const secret = env.INTERNAL_API_SECRET;
         let attributionUserId: string | null = null;
         const isApiKeyRequest = !!apiKey;
 

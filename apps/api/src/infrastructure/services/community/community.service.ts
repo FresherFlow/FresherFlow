@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import prisma from '../../database/prisma';
 import { AppError } from '../../../middleware/errorHandler';
 import { createRateLimiter } from '../../../middleware/rateLimit';
-import { slugify } from '@fresherflow/utils';
+import { slugify, env } from '@fresherflow/utils';
 import { logger } from '@fresherflow/utils';
 import { extractDegreesFromQualifications } from '@fresherflow/constants';
 import {
@@ -830,7 +830,7 @@ function normalizeUrl(raw: string): string {
     }
 
     const isLocalDev =
-        process.env.NODE_ENV !== 'production' &&
+        env.NODE_ENV !== 'production' &&
         (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLocalDev)) {
         throw new AppError('Only https links are supported', 400);

@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import prisma from '../../../infrastructure/database/prisma';
 import { User } from '@fresherflow/database';
 import { OAuth2Client } from 'google-auth-library';
@@ -5,7 +6,7 @@ import crypto from 'crypto';
 import { AppError } from '../../../middleware/errorHandler';
 
 
-const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+const googleClient = new OAuth2Client(env.GOOGLE_CLIENT_ID);
 
 // In-memory OTP store (dub + openship pattern: 10m expiry, 5 attempts/24h lockout)
 // Adapted from dub EmailVerificationToken (10m) + openship emailOTP (6, 600s, 5 attempts)
@@ -87,7 +88,7 @@ export class AuthService {
     static async verifyGoogleIdToken(idToken: string, refCode?: string, firebaseUid?: string): Promise<{ user: User; isNewUser: boolean }> {
         const ticket = await googleClient.verifyIdToken({
             idToken,
-            audience: process.env.GOOGLE_CLIENT_ID
+            audience: env.GOOGLE_CLIENT_ID
         });
 
         const payload = ticket.getPayload();

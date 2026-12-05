@@ -1,6 +1,6 @@
 import { Request } from 'express';
 import type { Prisma } from '@fresherflow/database';
-import { verifyAccessToken } from '@fresherflow/utils';
+import { verifyAccessToken, env } from '@fresherflow/utils';
 import { createRateLimiter } from '../../../middleware/rateLimit';
 
 export type PublicSiteMode = 'private' | 'govt';
@@ -10,11 +10,11 @@ function parsePositiveIntEnv(value: string | undefined, fallback: number): numbe
     return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
 }
 
-export const GUEST_FEED_LIMIT = parsePositiveIntEnv(process.env.GUEST_FEED_LIMIT, 200);
-export const MAX_FEED_LIMIT = parsePositiveIntEnv(process.env.PUBLIC_FEED_MAX_LIMIT, 200);
-export const MAX_FEED_PAGE = parsePositiveIntEnv(process.env.PUBLIC_FEED_MAX_PAGE, 50);
-export const GUEST_FEED_CACHE_TTL_SECONDS = parsePositiveIntEnv(process.env.PUBLIC_FEED_CACHE_TTL_SECONDS, 21600);
-export const GUEST_DETAIL_CACHE_TTL_SECONDS = parsePositiveIntEnv(process.env.PUBLIC_DETAIL_CACHE_TTL_SECONDS, 21600);
+export const GUEST_FEED_LIMIT = parsePositiveIntEnv(env.GUEST_FEED_LIMIT, 200);
+export const MAX_FEED_LIMIT = parsePositiveIntEnv(env.PUBLIC_FEED_MAX_LIMIT, 200);
+export const MAX_FEED_PAGE = parsePositiveIntEnv(env.PUBLIC_FEED_MAX_PAGE, 50);
+export const GUEST_FEED_CACHE_TTL_SECONDS = parsePositiveIntEnv(env.PUBLIC_FEED_CACHE_TTL_SECONDS, 21600);
+export const GUEST_DETAIL_CACHE_TTL_SECONDS = parsePositiveIntEnv(env.PUBLIC_DETAIL_CACHE_TTL_SECONDS, 21600);
 export const GUEST_FEED_CACHE_CONTROL = 'public, max-age=300, s-maxage=21600, stale-while-revalidate=86400';
 export const GUEST_DETAIL_CACHE_CONTROL = 'public, max-age=300, s-maxage=21600, stale-while-revalidate=86400';
 export const MAX_DETAIL_ID_LENGTH = 200;

@@ -15,7 +15,7 @@ import type {
     GenerateAuthenticationOptionsOpts,
     AuthenticatorTransportFuture,
 } from '@simplewebauthn/server';
-import { generateAdminToken, verifyAdminToken, logger } from '@fresherflow/utils';
+import { generateAdminToken, verifyAdminToken, logger, env } from '@fresherflow/utils';
 import { AppError } from '../../middleware/errorHandler';
 import { requireAdmin } from '../../middleware/auth';
 import rateLimit from 'express-rate-limit';
@@ -24,12 +24,12 @@ import { getAdminSiteUrl, getCookieDomain } from '../../utils/runtimeConfig';
 const router: Router = express.Router();
 
 
-const RP_ID = process.env.RP_ID || 'localhost';
+const RP_ID = env.RP_ID || 'localhost';
 function getAdminEmail(): string {
-    if (!process.env.ADMIN_EMAIL) {
+    if (!env.ADMIN_EMAIL) {
         throw new Error('FATAL: ADMIN_EMAIL environment variable is required for admin authentication.');
     }
-    return process.env.ADMIN_EMAIL.toLowerCase();
+    return env.ADMIN_EMAIL.toLowerCase();
 }
 
 function normalizeOrigin(value: string): string | null {
@@ -48,10 +48,10 @@ function normalizeOrigin(value: string): string | null {
 
 function resolveExpectedOrigins(): string[] {
     const configuredOrigins = [
-        process.env.FRONTEND_URL,
-        process.env.ADMIN_FRONTEND_URL,
-        ...(process.env.FRONTEND_URLS || '').split(','),
-        process.env.NODE_ENV === 'production' ? getAdminSiteUrl() : null,
+        env.FRONTEND_URL,
+        env.ADMIN_FRONTEND_URL,
+        ...(env.FRONTEND_URLS || '').split(','),
+        env.NODE_ENV === 'production' ? getAdminSiteUrl() : null,
     ]
         .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
         .map(normalizeOrigin)
@@ -67,7 +67,7 @@ const COOKIE_DOMAIN = getCookieDomain();
 
 const COOKIE_OPTIONS = {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: env.NODE_ENV === 'production',
     sameSite: 'lax' as 'lax' | 'strict' | 'none',
     path: '/',
     ...(COOKIE_DOMAIN ? { domain: COOKIE_DOMAIN } : {})
@@ -80,7 +80,7 @@ const ADMIN_SESSION_MARKER_OPTIONS = {
 function clearCookieVariants(res: Response, name: string, httpOnly = true) {
     const baseOptions = {
         path: '/',
-        secure: process.env.NODE_ENV === 'production',
+        secure: env.NODE_ENV === 'production',
         sameSite: 'lax' as 'lax' | 'strict' | 'none',
         httpOnly,
     };
@@ -127,11 +127,11 @@ function parseDurationToMs(value: string): number | null {
 }
 
 function getAdminCookieMaxAgeMs(): number {
-    const explicitDays = Number(process.env.ADMIN_ACCESS_COOKIE_DAYS || '7');
+    const explicitDays = Number(env.ADMIN_ACCESS_COOKIE_DAYS || '7');
     if (Number.isFinite(explicitDays) && explicitDays > 0) {
         return Math.floor(explicitDays * 24 * 60 * 60 * 1000);
     }
-    const tokenExpiry = process.env.ADMIN_ACCESS_TOKEN_EXPIRY || process.env.ACCESS_TOKEN_EXPIRY || '7d';
+    const tokenExpiry = env.ADMIN_ACCESS_TOKEN_EXPIRY || env.ACCESS_TOKEN_EXPIRY || '7d';
     return parseDurationToMs(tokenExpiry) || (7 * 24 * 60 * 60 * 1000);
 }
 
@@ -229,7 +229,7 @@ router.post('/register/options', adminAuthLimiter, async (req: Request, res: Res
             }
         } else {
             // Bootstrap phase: verify bootstrap secret if configured
-            const expectedSecret = process.env.ADMIN_BOOTSTRAP_SECRET;
+            const expectedSecret = env.ADMIN_BOOTSTRAP_SECRET;
             if (expectedSecret && expectedSecret.length > 0) {
                 const secret = req.body.bootstrapSecret;
                 if (!secret || !crypto.timingSafeEqual(Buffer.from(String(secret)), Buffer.from(expectedSecret))) {

@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from './errorHandler';
-import { logger } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 import crypto from 'crypto';
 
 /**
@@ -26,7 +26,7 @@ export function csrfGate(req: Request, res: Response, next: NextFunction) {
     if (req.path === '/api/ingestion/email') {
         const authHeader = req.header('authorization') || '';
         const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-        const expectedToken = process.env.INGESTION_WORKER_TOKEN || '';
+        const expectedToken = env.INGESTION_WORKER_TOKEN || '';
         if (token && expectedToken && token === expectedToken) {
             return next();
         }
@@ -51,7 +51,7 @@ export function csrfGate(req: Request, res: Response, next: NextFunction) {
     // clients attach automatically on every call, so treating its mere presence as
     // proof of a non-browser caller disabled CSRF for every browser mutation.
     const apiKey = req.header('x-api-key');
-    const internalSecret = process.env.INTERNAL_API_SECRET;
+    const internalSecret = env.INTERNAL_API_SECRET;
     if (apiKey && internalSecret) {
         const presented = Buffer.from(String(apiKey));
         const expected = Buffer.from(internalSecret);
@@ -114,8 +114,8 @@ export function csrfGate(req: Request, res: Response, next: NextFunction) {
     if (origin) {
         try {
             const parsedOrigin = new URL(origin).hostname;
-            const envHosts = process.env.ALLOWED_ORIGINS
-                ? process.env.ALLOWED_ORIGINS.split(',').map(h => h.trim()).filter(Boolean)
+            const envHosts = env.ALLOWED_ORIGINS
+                ? env.ALLOWED_ORIGINS.split(',').map(h => h.trim()).filter(Boolean)
                 : [];
             const allowedHosts = envHosts.length > 0 ? envHosts : ['localhost', '127.0.0.1', 'fresherflow.com', 'fresherflow.in'];
             if (!allowedHosts.some(h => parsedOrigin === h || parsedOrigin.endsWith('.' + h))) {

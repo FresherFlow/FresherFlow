@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
@@ -19,7 +20,7 @@ import { registerHealthSnapshotCron, processHealthSnapshot } from './cron/health
 
 const app = express();
 app.set('trust proxy', 1); // Trust Render's reverse proxy for rate limiting
-const port = process.env.PORT || 3005;
+const port = env.PORT || 3005;
 
 app.use(cors());
 app.use(express.json());
@@ -80,7 +81,7 @@ const server = app.listen(port, () => {
 });
 
 // Schedule auto-run every 6 hours
-if (process.env.REDIS_ENABLED !== 'false') {
+if (env.REDIS_ENABLED !== false) {
   applyPluginPolicies();
   bindCircuitBreakerMetrics();
 
@@ -109,7 +110,7 @@ if (process.env.REDIS_ENABLED !== 'false') {
     }
   }, {
     connection: getQueueConnection(),
-    concurrency: parseInt(process.env.SCRAPER_CONCURRENCY || '5', 10),
+    concurrency: parseInt(env.SCRAPER_CONCURRENCY || '5', 10),
     limiter: {
       max: 2,
       duration: 5000

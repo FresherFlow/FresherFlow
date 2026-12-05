@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import { AppError } from './errorHandler';
-import { logger } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 import prisma from '../infrastructure/database/prisma';
 import { verifyAccessToken as verifyMcpAccessToken } from '../infrastructure/services/platform/mcpOAuth.service';
 import { getMcpPublicUrl } from '../utils/runtimeConfig';
@@ -71,7 +71,7 @@ export async function mcpSurfaceAuth(req: Request, res: Response, next: NextFunc
     }
 
     const apiKey = req.headers['x-api-key'];
-    const secret = process.env.INTERNAL_API_SECRET;
+    const secret = env.INTERNAL_API_SECRET;
     if (!secret) {
         logger.error('[mcpSurfaceAuth] INTERNAL_API_SECRET is not configured on this server.');
         next(new AppError('Internal API not configured', 503));
@@ -103,7 +103,7 @@ export async function mcpSurfaceAuth(req: Request, res: Response, next: NextFunc
 let reportedInvalidMcpPublicUrl = false;
 
 export function resourceMetadataUrl(): string | null {
-    const raw = process.env.MCP_PUBLIC_URL?.trim();
+    const raw = env.MCP_PUBLIC_URL?.trim();
     if (!raw) {
         if (!reportedInvalidMcpPublicUrl) {
             logger.error('[mcpSurfaceAuth] MCP_PUBLIC_URL is missing; OAuth metadata challenge cannot be advertised.');
