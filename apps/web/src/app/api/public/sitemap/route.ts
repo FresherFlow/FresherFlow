@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { CDN_URL, SITE_URL } from '@/lib/utils/runtimeConfig';
 import { withRateLimit } from '@/lib/api/rateLimit';
 
-export const revalidate = false;
+export const revalidate = 3600;
 export const dynamic = 'force-dynamic';
 
 async function serveSitemap(request: NextRequest) {

@@ -44,5 +44,27 @@
     "ADMIN_WEB_HOST": "admin.fresherflow.in",
     "PUBLIC_WEB_HOST": "fresherflow.in",
     "WORKER_URL": "https://worker.fresherflow.in"
-  }
+  },
+  "kv_namespaces": [
+    {
+      "binding": "NEXT_TAG_CACHE_KV",
+      "id": "3924e4cd851843e7a10840939561a729"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "NEXT_CACHE_DO_QUEUE",
+        "class_name": "DOQueueHandler"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "DOQueueHandler"
+      ]
+    }
+  ]
 }

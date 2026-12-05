@@ -9,7 +9,7 @@ import { withRateLimit } from '@/lib/api/rateLimit';
 // 55 invocations cost 9s of Fluid Active CPU in one 12-hour window, ~164ms
 // each, against a payload of six integers. As a cached GET it is served from
 // the edge, and the `feed-stats` tag bust from a publish is what refreshes it.
-export const revalidate = false;
+export const revalidate = 3600;
 
 const CACHE_HEADERS = {
     'Cache-Control': 'public, max-age=300, s-maxage=600, stale-while-revalidate=3600',

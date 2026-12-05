@@ -4,7 +4,7 @@ import { fetchSkillsMetadata, fetchCompaniesMetadata, fetchEducationMetadata } f
 import { CONTROLLED_TAGS } from '@fresherflow/constants';
 import { CITIES_METADATA_URL } from '@/lib/utils/runtimeConfig';
 
-export const revalidate = false;
+export const revalidate = 3600;
 export const dynamic = 'force-dynamic';
 
 const CACHE_HEADERS = {

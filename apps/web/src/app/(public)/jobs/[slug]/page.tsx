@@ -154,7 +154,7 @@ type Props = {
 // which is what drove the Vercel Fluid CPU burn. Bogus slugs simply notFound();
 // opting a miss out of the cache with connection() throws DYNAMIC_SERVER_USAGE
 // inside this ISR path, so it was removed.
-export const revalidate = false;
+export const revalidate = 3600;
 
 // dynamicParams = true: allows newly published jobs to be dynamically generated on their first visit,
 // rather than 404ing.

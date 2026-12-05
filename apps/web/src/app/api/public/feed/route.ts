@@ -11,7 +11,7 @@ import { startRouteTrace } from '@/lib/routeMetrics';
 // CDN was. It is now a normal tracked + bounded read, so the body follows the
 // feed version and the shared cache below can only make it staler by its own
 // declared TTL.
-export const revalidate = false;
+export const revalidate = 3600;
 export const dynamic = 'force-dynamic';
 
 const DEFAULT_LIMIT = 50;

@@ -20,7 +20,7 @@ import { OpportunityDetailSkeleton } from '@/features/jobs/components/Opportunit
 // which marks the feed tags stale, and the next request regenerates this
 // page once. A number here would make every visitor and crawler pay for a
 // full render.
-export const revalidate = false;
+export const revalidate = 3600;
 // Newly published drives must resolve on their first visit. Unknown segments
 // are still rejected by the explicit city/slug resolution below, so opening
 // this to dynamic params does not let bots mint arbitrary city pages.

@@ -5,7 +5,7 @@ import { withRateLimit } from '@/lib/api/rateLimit';
 // The route renders per request (force-dynamic) and its own response is
 // edge-cacheable. The INNER read used to be untracked, so it served one
 // snapshot forever; it is now tracked and bounded like every other feed read.
-export const revalidate = false;
+export const revalidate = 3600;
 export const dynamic = 'force-dynamic';
 
 /**
