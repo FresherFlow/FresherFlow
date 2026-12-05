@@ -23,6 +23,7 @@ import {
 import * as Updates from 'expo-updates';
 import Constants from 'expo-constants';
 import * as Haptics from 'expo-haptics';
+import { APP_ENVIRONMENT } from '@/config/publicEnv';
 import Animated, { 
     useSharedValue, 
     useAnimatedStyle, 
@@ -99,7 +100,7 @@ export const OTAUpdatesScreen: React.FC = memo(() => {
     };
 
     // Expo-Updates metadata resolution
-    const appEnv = Constants.expoConfig?.extra?.appEnv || (process.env.EXPO_PUBLIC_APP_ENV || 'development');
+    const appEnv = Constants.expoConfig?.extra?.appEnv || APP_ENVIRONMENT;
     const currentUpdateId = Updates.updateId 
         ? Updates.updateId.substring(0, 8) 
         : (appEnv === 'staging' ? 'Staging-Build' : (__DEV__ ? 'Dev-Client' : 'Production-Build'));

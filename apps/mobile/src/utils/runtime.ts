@@ -23,15 +23,16 @@ function normalizePrefixList(value: string | undefined, fallback: string[]): str
 }
 
 import Constants from 'expo-constants';
+import { EXPO_LINKING_PREFIXES, EXPO_SITE_URL, IS_STAGING } from '@/config/publicEnv';
 
 export const MOBILE_SITE_URL = normalizeUrl(
-    process.env.EXPO_PUBLIC_SITE_URL,
-    (process.env.EXPO_PUBLIC_APP_ENV === 'staging' || Constants.expoConfig?.extra?.appEnv === 'staging')
+    EXPO_SITE_URL,
+    (IS_STAGING || Constants.expoConfig?.extra?.appEnv === 'staging')
       ? 'https://staging.fresherflow.in'
       : 'https://fresherflow.in'
 );
 
 export const MOBILE_LINKING_PREFIXES = normalizePrefixList(
-    process.env.EXPO_PUBLIC_LINKING_PREFIXES,
+    EXPO_LINKING_PREFIXES,
     [MOBILE_SITE_URL]
 );

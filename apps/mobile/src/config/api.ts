@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
+import { EXPO_API_URL, EXPO_CDN_URL, EXPO_USE_LOCAL_CDN } from './publicEnv';
 
 const DEV_LOCAL_URL = 'http://localhost:5000';
 const DEFAULT_CDN_URL = 'https://cdn.fresherflow.in';
@@ -51,13 +52,13 @@ function resolveLocalUrl(envUrl: string | undefined, defaultUrl: string): string
     }
 }
 
-export const API_URL = resolveLocalUrl(process.env.EXPO_PUBLIC_API_URL, DEV_LOCAL_URL);
+export const API_URL = resolveLocalUrl(EXPO_API_URL, DEV_LOCAL_URL);
 
 function resolveCdnUrl(): string {
-    const envCdnUrl = process.env.EXPO_PUBLIC_CDN_URL;
+    const envCdnUrl = EXPO_CDN_URL;
     if (envCdnUrl) {
         const resolvedEnvCdnUrl = resolveLocalUrl(envCdnUrl, envCdnUrl);
-        const allowLocalCdn = process.env.EXPO_PUBLIC_USE_LOCAL_CDN === 'true';
+        const allowLocalCdn = EXPO_USE_LOCAL_CDN === 'true';
 
         try {
             const host = new URL(resolvedEnvCdnUrl).hostname;

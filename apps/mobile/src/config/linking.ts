@@ -2,6 +2,7 @@ import * as Linking from 'expo-linking';
 import { LinkingOptions, getStateFromPath } from '@react-navigation/native';
 import { RootStackParamList } from '@/navigation/types';
 import { MOBILE_LINKING_PREFIXES } from '@/utils/runtime';
+import { EXPO_APP_ENV } from './publicEnv';
 import Constants from 'expo-constants';
 import * as WebBrowser from 'expo-web-browser';
 
@@ -103,7 +104,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
 
       if (!isWalkinDetail) {
         console.log('[Linking] Web-only route detected. Opening in WebBrowser:', rewrittenPath);
-        const appEnv = process.env.EXPO_PUBLIC_APP_ENV || Constants.expoConfig?.extra?.appEnv || 'development';
+        const appEnv = EXPO_APP_ENV || Constants.expoConfig?.extra?.appEnv || 'development';
         const host = appEnv === 'staging' ? 'staging.fresherflow.in' : 'fresherflow.in';
         void WebBrowser.openBrowserAsync(`https://${host}/${cleanPath}`);
         return undefined;
