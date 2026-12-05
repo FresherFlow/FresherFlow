@@ -13,7 +13,11 @@ import {
     StatusBar,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { X, Plus, Zap, Timer, Pencil } from 'lucide-react-native';
+import X from 'lucide-react-native/dist/esm/icons/x';
+import Plus from 'lucide-react-native/dist/esm/icons/plus';
+import Zap from 'lucide-react-native/dist/esm/icons/zap';
+import Timer from 'lucide-react-native/dist/esm/icons/timer';
+import Pencil from 'lucide-react-native/dist/esm/icons/pencil';
 import { useTheme, AppTheme } from '@/contexts/ThemeContext';
 import { AVAILABILITY_OPTIONS } from '@/utils/constants';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';

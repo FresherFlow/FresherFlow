@@ -9,7 +9,15 @@ import {
   Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronRight, PlayCircle, FolderOpen, Compass, Globe, Info, ExternalLink, FileText, Bookmark } from 'lucide-react-native';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
+import PlayCircle from 'lucide-react-native/dist/esm/icons/circle-play';
+import FolderOpen from 'lucide-react-native/dist/esm/icons/folder-open';
+import Compass from 'lucide-react-native/dist/esm/icons/compass';
+import Globe from 'lucide-react-native/dist/esm/icons/globe';
+import Info from 'lucide-react-native/dist/esm/icons/info';
+import ExternalLink from 'lucide-react-native/dist/esm/icons/external-link';
+import FileText from 'lucide-react-native/dist/esm/icons/file-text';
+import Bookmark from 'lucide-react-native/dist/esm/icons/bookmark';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { openExternalURL } from '@/utils/browser';
 import * as Haptics from 'expo-haptics';

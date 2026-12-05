@@ -6,14 +6,12 @@ import {
     TouchableOpacity,
     BackHandler
 } from 'react-native';
-import {
-    Bookmark,
-    Send,
-    FileText,
-    Users,
-    Award,
-    XCircle,
-} from 'lucide-react-native';
+import Bookmark from 'lucide-react-native/dist/esm/icons/bookmark';
+import Send from 'lucide-react-native/dist/esm/icons/send';
+import FileText from 'lucide-react-native/dist/esm/icons/file-text';
+import Users from 'lucide-react-native/dist/esm/icons/users';
+import Award from 'lucide-react-native/dist/esm/icons/award';
+import XCircle from 'lucide-react-native/dist/esm/icons/circle-x';
 import * as Haptics from 'expo-haptics';
 import { 
     BottomSheetModal, 

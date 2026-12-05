@@ -54,6 +54,21 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   // `@fresherflow/utils` ships one barrel that re-exports server-only modules
   // (winston, JWT, AWS SDK, Node `crypto`). Point the app at a pure-only barrel
   // so the server graph never enters the React Native bundle.
+  // Workspace packages whose package.json main points at dist/index.js:
+  // the EAS upload archive excludes dist/ (repo-root .gitignore), so the
+  // cloud bundle must resolve these to source, same as @fresherflow/utils.
+  const workspaceSrcPackages = {
+    '@fresherflow/api-client': 'api-client',
+    '@fresherflow/types': 'types',
+    '@fresherflow/constants': 'constants',
+  };
+  if (workspaceSrcPackages[moduleName]) {
+    return {
+      type: 'sourceFile',
+      filePath: path.resolve(workspaceRoot, 'packages', workspaceSrcPackages[moduleName], 'src/index.ts'),
+    };
+  }
+
   if (moduleName === '@fresherflow/utils') {
     return {
       type: 'sourceFile',

@@ -11,7 +11,14 @@ import {
     Image
 } from 'react-native';
 import { MotiView } from 'moti';
-import { ChevronRight, Compass, BellRing, Share2, Clipboard, ShieldCheck, Check, Bell } from 'lucide-react-native';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
+import Compass from 'lucide-react-native/dist/esm/icons/compass';
+import BellRing from 'lucide-react-native/dist/esm/icons/bell-ring';
+import Share2 from 'lucide-react-native/dist/esm/icons/share-2';
+import Clipboard from 'lucide-react-native/dist/esm/icons/clipboard';
+import ShieldCheck from 'lucide-react-native/dist/esm/icons/shield-check';
+import Check from 'lucide-react-native/dist/esm/icons/check';
+import Bell from 'lucide-react-native/dist/esm/icons/bell';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/contexts/ThemeContext';

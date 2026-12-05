@@ -1,12 +1,19 @@
 import React, { memo } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, Pressable } from 'react-native';
-import { IndianRupee, MapPin, Users, Clock, Bookmark, ChevronRight, Briefcase, Trophy } from 'lucide-react-native';
+import IndianRupee from 'lucide-react-native/dist/esm/icons/indian-rupee';
+import MapPin from 'lucide-react-native/dist/esm/icons/map-pin';
+import Users from 'lucide-react-native/dist/esm/icons/users';
+import Clock from 'lucide-react-native/dist/esm/icons/clock';
+import Bookmark from 'lucide-react-native/dist/esm/icons/bookmark';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
+import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase';
+import Trophy from 'lucide-react-native/dist/esm/icons/trophy';
 import { Opportunity } from '@fresherflow/types';
 import { getFeedBadgeLabel } from '@/utils/taxonomy';
 import { useTheme, AppTheme } from '@/contexts/ThemeContext';
 import { alpha } from '@/theme';
 import { SurfaceCard } from './PremiumPrimitives';
-import { CompanyLogo } from '@fresherflow/ui';
+import { CompanyLogo } from '@fresherflow/ui/src/CompanyLogo';
 import { mScale, SPACING, RADIUS } from '../constants/dimensions';
 import { TYPOGRAPHY } from '../constants/typography';
 
@@ -44,7 +51,7 @@ const getTypeConfig = (opportunity: Opportunity, theme: AppTheme) => {
   }
 };
 
-import { differenceInCalendarDays } from 'date-fns';
+import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
 import { useUIStore } from '@/store/useUIStore';
 
 export const OpportunityCard = memo(({

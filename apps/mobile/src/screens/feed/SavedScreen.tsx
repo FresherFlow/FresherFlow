@@ -17,7 +17,14 @@ import {
     InteractionManager,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Bookmark, Compass, Bell, ExternalLink, PlayCircle, FolderOpen, Globe, FileText } from 'lucide-react-native';
+import Bookmark from 'lucide-react-native/dist/esm/icons/bookmark';
+import Compass from 'lucide-react-native/dist/esm/icons/compass';
+import Bell from 'lucide-react-native/dist/esm/icons/bell';
+import ExternalLink from 'lucide-react-native/dist/esm/icons/external-link';
+import PlayCircle from 'lucide-react-native/dist/esm/icons/circle-play';
+import FolderOpen from 'lucide-react-native/dist/esm/icons/folder-open';
+import Globe from 'lucide-react-native/dist/esm/icons/globe';
+import FileText from 'lucide-react-native/dist/esm/icons/file-text';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useScrollToTop, useFocusEffect } from '@react-navigation/native';

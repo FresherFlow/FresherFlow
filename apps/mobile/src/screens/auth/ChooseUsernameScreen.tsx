@@ -13,7 +13,10 @@ import {
 } from 'react-native';
 import { MotiView, AnimatePresence } from 'moti';
 import debounce from 'lodash.debounce';
-import { CheckCircle2, XCircle, AtSign, ArrowRight } from 'lucide-react-native';
+import CheckCircle2 from 'lucide-react-native/dist/esm/icons/circle-check';
+import XCircle from 'lucide-react-native/dist/esm/icons/circle-x';
+import AtSign from 'lucide-react-native/dist/esm/icons/at-sign';
+import ArrowRight from 'lucide-react-native/dist/esm/icons/arrow-right';
 import { useTheme, AppTheme } from '@/contexts/ThemeContext';
 import { useAuthStore } from '@/store/useAuthStore';
 import { usernameApi } from '@fresherflow/api-client';

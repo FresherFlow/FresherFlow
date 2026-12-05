@@ -6,7 +6,12 @@ import {
     TouchableOpacity,
     BackHandler
 } from 'react-native';
-import { AlertTriangle, ChevronRight, Info, Link, Trash2, Ban } from 'lucide-react-native';
+import AlertTriangle from 'lucide-react-native/dist/esm/icons/triangle-alert';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
+import Info from 'lucide-react-native/dist/esm/icons/info';
+import Link from 'lucide-react-native/dist/esm/icons/link';
+import Trash2 from 'lucide-react-native/dist/esm/icons/trash-2';
+import Ban from 'lucide-react-native/dist/esm/icons/ban';
 import * as Haptics from 'expo-haptics';
 import { 
     BottomSheetModal, 

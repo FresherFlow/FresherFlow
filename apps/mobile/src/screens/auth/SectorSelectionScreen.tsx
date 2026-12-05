@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, Platform, ActivityIndicator } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { Briefcase, Landmark } from 'lucide-react-native';
+import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase';
+import Landmark from 'lucide-react-native/dist/esm/icons/landmark';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useSectorStore } from '@/store/useSectorStore';
 import { JobSector } from '@/utils/storage/scopedKeys';

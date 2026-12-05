@@ -12,7 +12,16 @@ import {
     KeyboardAvoidingView,
     Platform,
 } from 'react-native';
-import { Plus, X, Target, MapPin, Briefcase, Globe, Pencil, CheckSquare, Square, Check } from 'lucide-react-native';
+import Plus from 'lucide-react-native/dist/esm/icons/plus';
+import X from 'lucide-react-native/dist/esm/icons/x';
+import Target from 'lucide-react-native/dist/esm/icons/target';
+import MapPin from 'lucide-react-native/dist/esm/icons/map-pin';
+import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase';
+import Globe from 'lucide-react-native/dist/esm/icons/globe';
+import Pencil from 'lucide-react-native/dist/esm/icons/pencil';
+import CheckSquare from 'lucide-react-native/dist/esm/icons/square-check-big';
+import Square from 'lucide-react-native/dist/esm/icons/square';
+import Check from 'lucide-react-native/dist/esm/icons/check';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { useTheme, AppTheme } from '@/contexts/ThemeContext';

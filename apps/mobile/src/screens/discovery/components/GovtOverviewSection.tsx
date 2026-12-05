@@ -1,16 +1,24 @@
 import React, { memo, useCallback } from 'react';
 import { StyleSheet, Text, View, ScrollView, TouchableOpacity } from 'react-native';
-import { 
-  FileText, AlertCircle, Trophy, Users, BookOpen, ListTodo, 
-  ExternalLink, ChevronRight, Calendar, Clock 
-} from 'lucide-react-native';
+import FileText from 'lucide-react-native/dist/esm/icons/file-text';
+import AlertCircle from 'lucide-react-native/dist/esm/icons/circle-alert';
+import Trophy from 'lucide-react-native/dist/esm/icons/trophy';
+import Users from 'lucide-react-native/dist/esm/icons/users';
+import BookOpen from 'lucide-react-native/dist/esm/icons/book-open';
+import ListTodo from 'lucide-react-native/dist/esm/icons/list-todo';
+import ExternalLink from 'lucide-react-native/dist/esm/icons/external-link';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
+import Calendar from 'lucide-react-native/dist/esm/icons/calendar';
+import Clock from 'lucide-react-native/dist/esm/icons/clock';
 import { useTheme } from '@/contexts/ThemeContext';
 import { alpha } from '@/theme';
 import { Section } from '@/system/layout/Layout';
 import { SurfaceCard } from '@/system/components/PremiumPrimitives';
 import { toTitleCase } from '@/utils/text';
 import { openExternalURL } from '@/utils/browser';
-import { parseISO, isValid, format } from 'date-fns';
+import { parseISO } from 'date-fns/parseISO';
+import { isValid } from 'date-fns/isValid';
+import { format } from 'date-fns/format';
 
 interface Props {
   govtData: any;

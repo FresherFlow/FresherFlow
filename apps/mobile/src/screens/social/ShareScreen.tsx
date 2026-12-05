@@ -19,7 +19,16 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
-import { Clock, Link as LinkIcon, AlertCircle, Info, Sparkles, Briefcase, GraduationCap, X, Trophy, Plus } from 'lucide-react-native';
+import Clock from 'lucide-react-native/dist/esm/icons/clock';
+import LinkIcon from 'lucide-react-native/dist/esm/icons/link';
+import AlertCircle from 'lucide-react-native/dist/esm/icons/circle-alert';
+import Info from 'lucide-react-native/dist/esm/icons/info';
+import Sparkles from 'lucide-react-native/dist/esm/icons/sparkles';
+import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase';
+import GraduationCap from 'lucide-react-native/dist/esm/icons/graduation-cap';
+import X from 'lucide-react-native/dist/esm/icons/x';
+import Trophy from 'lucide-react-native/dist/esm/icons/trophy';
+import Plus from 'lucide-react-native/dist/esm/icons/plus';
 import { useTheme } from '@/contexts/ThemeContext';
 import { theme } from '@/theme';
 import { useRoute, useNavigation, useFocusEffect } from '@react-navigation/native';

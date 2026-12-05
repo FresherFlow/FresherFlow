@@ -10,7 +10,14 @@ import {
   Linking,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronRight, PlayCircle, FolderOpen, Compass, Globe, Info, ExternalLink, FileText } from 'lucide-react-native';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
+import PlayCircle from 'lucide-react-native/dist/esm/icons/circle-play';
+import FolderOpen from 'lucide-react-native/dist/esm/icons/folder-open';
+import Compass from 'lucide-react-native/dist/esm/icons/compass';
+import Globe from 'lucide-react-native/dist/esm/icons/globe';
+import Info from 'lucide-react-native/dist/esm/icons/info';
+import ExternalLink from 'lucide-react-native/dist/esm/icons/external-link';
+import FileText from 'lucide-react-native/dist/esm/icons/file-text';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { openExternalURL } from '@/utils/browser';
 import * as Haptics from 'expo-haptics';
@@ -21,7 +28,7 @@ import { RootStackParamList } from '@/navigation/types';
 import { useResourcesFeed } from '@/hooks/useResourcesFeed';
 import { useSavedJobs } from '@/hooks/useSavedJobs';
 import { useSavedItems } from '@/hooks/useSavedItems';
-import { Bookmark } from 'lucide-react-native';
+import Bookmark from 'lucide-react-native/dist/esm/icons/bookmark';
 import { Screen } from '@/system/layout/Layout';
 import { SurfaceCard, SecondaryHeader } from '@/system/components/PremiumPrimitives';
 import { CommentSection } from '@/system/components/CommentSection';

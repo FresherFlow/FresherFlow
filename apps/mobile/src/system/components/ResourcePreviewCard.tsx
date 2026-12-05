@@ -4,8 +4,13 @@ import { Image } from 'expo-image';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useLinkPreview } from '@/hooks/useLinkPreview';
 import { SurfaceCard } from './PremiumPrimitives';
-import { alpha } from '@fresherflow/ui';
-import { Link2, Bookmark, Globe as Youtube, Globe as Github, FileText, Globe } from 'lucide-react-native';
+import { alpha } from '@fresherflow/ui/src/theme';
+import Link2 from 'lucide-react-native/dist/esm/icons/link-2';
+import Bookmark from 'lucide-react-native/dist/esm/icons/bookmark';
+import Youtube from 'lucide-react-native/dist/esm/icons/globe';
+import Github from 'lucide-react-native/dist/esm/icons/globe';
+import FileText from 'lucide-react-native/dist/esm/icons/file-text';
+import Globe from 'lucide-react-native/dist/esm/icons/globe';
 import { TouchableOpacity } from 'react-native';
 import { mScale } from '@/system/constants/dimensions';
 

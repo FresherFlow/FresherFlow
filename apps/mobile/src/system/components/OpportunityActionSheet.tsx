@@ -13,13 +13,11 @@ import {
     PanResponder
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-    Bookmark,
-    Share2,
-    Copy,
-    Flag,
-    Send,
-} from 'lucide-react-native';
+import Bookmark from 'lucide-react-native/dist/esm/icons/bookmark';
+import Share2 from 'lucide-react-native/dist/esm/icons/share-2';
+import Copy from 'lucide-react-native/dist/esm/icons/copy';
+import Flag from 'lucide-react-native/dist/esm/icons/flag';
+import Send from 'lucide-react-native/dist/esm/icons/send';
 const Linkedin = Share2;
 const Twitter = Share2;
 const Instagram = Share2;
@@ -30,7 +28,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { theme } from '@/theme';
 import { useSaved, enqueueOfflineReport } from '@fresherflow/frontend-core';
 import { Analytics, EventNames } from '@/utils/analytics';
-import { CompanyLogo } from '@fresherflow/ui';
+import { CompanyLogo } from '@fresherflow/ui/src/CompanyLogo';
 import { mScale, SPACING, RADIUS } from '../constants/dimensions';
 import { feedbackApi, actionsApi } from '@fresherflow/api-client';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -39,7 +37,14 @@ import { useUIStore } from '@/store/useUIStore';
 import { submitFirebaseOpportunityFeedback, checkFirebaseOpportunityReported } from '@/utils/firebaseFeedbackDb';
 import { isJobReportedLocally, saveReportedJobLocally } from '@/utils/cache/offlineCache';
 import { ActivityIndicator } from 'react-native';
-import { ChevronLeft, Ban, Info, Link, AlertTriangle, Trash2, ChevronRight, X } from 'lucide-react-native';
+import ChevronLeft from 'lucide-react-native/dist/esm/icons/chevron-left';
+import Ban from 'lucide-react-native/dist/esm/icons/ban';
+import Info from 'lucide-react-native/dist/esm/icons/info';
+import Link from 'lucide-react-native/dist/esm/icons/link';
+import AlertTriangle from 'lucide-react-native/dist/esm/icons/triangle-alert';
+import Trash2 from 'lucide-react-native/dist/esm/icons/trash-2';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
+import X from 'lucide-react-native/dist/esm/icons/x';
 import { openExternalURL } from '@/utils/browser';
 import { WhatsAppIcon, DiscordIcon, ArattaiIcon } from '@/system/components/SocialIcons';
 

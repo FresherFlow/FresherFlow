@@ -18,7 +18,10 @@ import { PremiumHeader, PremiumRefreshControl, SurfaceCard } from '@/system/comp
 import { JobCard } from '@/system/components/OpportunityCard';
 import { SPACING, mScale } from '@/system/constants/dimensions';
 import { TYPOGRAPHY } from '@/system/constants/typography';
-import { ShieldCheck, Award, UserPlus, UserCheck } from 'lucide-react-native';
+import ShieldCheck from 'lucide-react-native/dist/esm/icons/shield-check';
+import Award from 'lucide-react-native/dist/esm/icons/award';
+import UserPlus from 'lucide-react-native/dist/esm/icons/user-plus';
+import UserCheck from 'lucide-react-native/dist/esm/icons/user-check';
 import { useFollows } from '@/hooks/useFollows';
 import * as Haptics from 'expo-haptics';
 import { getDisplayHandle } from '@fresherflow/utils';

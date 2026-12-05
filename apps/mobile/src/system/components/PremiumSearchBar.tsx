@@ -6,7 +6,8 @@ import {
     TouchableOpacity, 
     ViewStyle,
 } from 'react-native';
-import { Search, X } from 'lucide-react-native';
+import Search from 'lucide-react-native/dist/esm/icons/search';
+import X from 'lucide-react-native/dist/esm/icons/x';
 import { useTheme } from '@/contexts/ThemeContext';
 import { BlurView } from 'expo-blur';
 import { Keyboard } from 'react-native';

@@ -14,14 +14,12 @@ import {
     ScrollView,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-    LayoutDashboard,
-    Search,
-    Bookmark,
-    Send,
-    Trophy,
-    Calendar
-} from 'lucide-react-native';
+import LayoutDashboard from 'lucide-react-native/dist/esm/icons/layout-dashboard';
+import Search from 'lucide-react-native/dist/esm/icons/search';
+import Bookmark from 'lucide-react-native/dist/esm/icons/bookmark';
+import Send from 'lucide-react-native/dist/esm/icons/send';
+import Trophy from 'lucide-react-native/dist/esm/icons/trophy';
+import Calendar from 'lucide-react-native/dist/esm/icons/calendar';
 import { useTheme } from '@/contexts/ThemeContext';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/types';
@@ -47,7 +45,7 @@ import { saveDetailCache } from '@/utils/cache/offlineCache';
 import { useSaved } from '@fresherflow/frontend-core';
 
 import { useStreak } from '@/hooks/useStreak';
-import { Flame } from 'lucide-react-native';
+import Flame from 'lucide-react-native/dist/esm/icons/flame';
 
 import { useAuthStore } from '@/store/useAuthStore';
 import { UsernameNudgeCard } from '@/system/components/UsernameNudgeCard';

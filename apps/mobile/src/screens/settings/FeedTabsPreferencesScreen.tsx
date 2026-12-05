@@ -9,7 +9,15 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Clock, TrendingUp, Wifi, Calendar, Briefcase, Building2, MapPin, CreditCard, Plus } from 'lucide-react-native';
+import Clock from 'lucide-react-native/dist/esm/icons/clock';
+import TrendingUp from 'lucide-react-native/dist/esm/icons/trending-up';
+import Wifi from 'lucide-react-native/dist/esm/icons/wifi';
+import Calendar from 'lucide-react-native/dist/esm/icons/calendar';
+import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase';
+import Building2 from 'lucide-react-native/dist/esm/icons/building-2';
+import MapPin from 'lucide-react-native/dist/esm/icons/map-pin';
+import CreditCard from 'lucide-react-native/dist/esm/icons/credit-card';
+import Plus from 'lucide-react-native/dist/esm/icons/plus';
 import * as Haptics from 'expo-haptics';
 
 import { useFocusEffect } from '@react-navigation/native';

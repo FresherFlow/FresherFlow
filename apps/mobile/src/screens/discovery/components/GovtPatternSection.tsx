@@ -1,6 +1,8 @@
 import React, { memo } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
-import { Trophy, ChevronDown, ChevronRight } from 'lucide-react-native';
+import Trophy from 'lucide-react-native/dist/esm/icons/trophy';
+import ChevronDown from 'lucide-react-native/dist/esm/icons/chevron-down';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
 import { useTheme } from '@/contexts/ThemeContext';
 import { alpha } from '@/theme';
 import { Section } from '@/system/layout/Layout';

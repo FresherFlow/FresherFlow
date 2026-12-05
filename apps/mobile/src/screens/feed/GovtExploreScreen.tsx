@@ -13,7 +13,10 @@ import {
     InteractionManager,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Shield, Filter, ChevronRight, X } from 'lucide-react-native';
+import Shield from 'lucide-react-native/dist/esm/icons/shield';
+import Filter from 'lucide-react-native/dist/esm/icons/funnel';
+import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
+import X from 'lucide-react-native/dist/esm/icons/x';
 import * as Haptics from 'expo-haptics';
 import { useScrollToTop, useFocusEffect } from '@react-navigation/native';
 import { useTheme } from '@/contexts/ThemeContext';

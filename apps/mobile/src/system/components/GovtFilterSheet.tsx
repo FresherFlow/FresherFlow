@@ -8,7 +8,7 @@ import {
     Platform,
     BackHandler,
 } from 'react-native';
-import { X } from 'lucide-react-native';
+import X from 'lucide-react-native/dist/esm/icons/x';
 import { 
     BottomSheetModal, 
     BottomSheetView, 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { X } from 'lucide-react-native';
+import X from 'lucide-react-native/dist/esm/icons/x';
 import { useTheme } from '@/contexts/ThemeContext';
 import { mScale, SPACING, RADIUS } from '../constants/dimensions';
 

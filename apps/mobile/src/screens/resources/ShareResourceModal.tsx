@@ -10,7 +10,8 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import { Link2, X } from 'lucide-react-native';
+import Link2 from 'lucide-react-native/dist/esm/icons/link-2';
+import X from 'lucide-react-native/dist/esm/icons/x';
 import * as Haptics from 'expo-haptics';
 
 import { useTheme } from '@/contexts/ThemeContext';

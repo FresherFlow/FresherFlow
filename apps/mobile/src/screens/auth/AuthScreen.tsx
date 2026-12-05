@@ -14,7 +14,9 @@ import {
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Controller } from 'react-hook-form';
-import { Mail, ArrowRight, Apple } from 'lucide-react-native';
+import Mail from 'lucide-react-native/dist/esm/icons/mail';
+import ArrowRight from 'lucide-react-native/dist/esm/icons/arrow-right';
+import Apple from 'lucide-react-native/dist/esm/icons/apple';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import Svg, { Path } from 'react-native-svg';
 import { useLogin } from '@/hooks/useLogin';

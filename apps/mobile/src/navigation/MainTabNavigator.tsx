@@ -2,7 +2,11 @@ import React, { useRef, useEffect } from 'react';
 import { Platform, Animated, View, StyleSheet, Pressable, Text } from 'react-native';
 import { createBottomTabNavigator, BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Home, Compass, PlusCircle, Bookmark, User } from 'lucide-react-native';
+import Home from 'lucide-react-native/dist/esm/icons/house';
+import Compass from 'lucide-react-native/dist/esm/icons/compass';
+import PlusCircle from 'lucide-react-native/dist/esm/icons/circle-plus';
+import Bookmark from 'lucide-react-native/dist/esm/icons/bookmark';
+import User from 'lucide-react-native/dist/esm/icons/user';
 import { haptic } from '@/utils/haptics';
 import { ScreenErrorBoundary } from '@/system/components/ScreenErrorBoundary';
 

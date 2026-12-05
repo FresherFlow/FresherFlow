@@ -1,6 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 import { StyleSheet, View, Text, ViewStyle, StyleProp, TextStyle, Animated, TouchableOpacity, RefreshControl, RefreshControlProps, Platform } from 'react-native';
-import { ChevronLeft, ChevronUp } from 'lucide-react-native';
+import ChevronLeft from 'lucide-react-native/dist/esm/icons/chevron-left';
+import ChevronUp from 'lucide-react-native/dist/esm/icons/chevron-up';
 import { BlurView } from 'expo-blur';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';

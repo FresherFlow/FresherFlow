@@ -10,7 +10,12 @@ import {
     ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Users, Copy, Share2, Lock, CheckCircle2, TrendingUp } from 'lucide-react-native';
+import Users from 'lucide-react-native/dist/esm/icons/users';
+import Copy from 'lucide-react-native/dist/esm/icons/copy';
+import Share2 from 'lucide-react-native/dist/esm/icons/share-2';
+import Lock from 'lucide-react-native/dist/esm/icons/lock';
+import CheckCircle2 from 'lucide-react-native/dist/esm/icons/circle-check';
+import TrendingUp from 'lucide-react-native/dist/esm/icons/trending-up';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/contexts/ThemeContext';

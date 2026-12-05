@@ -19,7 +19,9 @@ ios/Pods/
 ios/.xcode.env.local
 
 # Local Build Output Directories
-dist/
+# NOTE: do NOT ignore dist/ here. Workspace packages (@fresherflow/api-client,
+# types, utils, constants) resolve to dist/index.js and EAS cloud builds do
+# not build them - excluding dist/ breaks Metro resolution in the cloud.
 build/
 out/
 

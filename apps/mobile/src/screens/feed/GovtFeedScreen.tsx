@@ -20,11 +20,9 @@ import {
 import PagerView from 'react-native-pager-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
-import {
-  Shield,
-  Search,
-  X,
-} from 'lucide-react-native';
+import Shield from 'lucide-react-native/dist/esm/icons/shield';
+import Search from 'lucide-react-native/dist/esm/icons/search';
+import X from 'lucide-react-native/dist/esm/icons/x';
 import * as Haptics from 'expo-haptics';
 import { haptic } from '@/utils/haptics';
 import { useSaved } from '@fresherflow/frontend-core';
