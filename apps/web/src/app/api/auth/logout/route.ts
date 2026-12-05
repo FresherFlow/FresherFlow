@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { withRateLimit } from '@/lib/api/rateLimit';
@@ -5,7 +6,7 @@ import { COOKIE_DOMAIN } from '@/lib/server/env';
 
 const COOKIE_OPTIONS = {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: env.NODE_ENV === 'production',
     sameSite: 'lax' as const,
     path: '/',
     ...(COOKIE_DOMAIN ? { domain: COOKIE_DOMAIN } : {})

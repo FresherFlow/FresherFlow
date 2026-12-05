@@ -9,10 +9,10 @@ import { getDriveDates, isCampusDriveOpportunity } from '@/features/jobs/domain/
 import { SITE_URL, CDN_URL } from '@/lib/utils/runtimeConfig';
 import { fetchBootstrapFeed, fetchExpiredFeed, fetchFeedIndex, fetchGovernmentFeed, fetchOpportunityDetail } from '@/lib/api/feedServer';
 import { slugify } from '@fresherflow/utils/slugify';
+import { ogCardUrl } from '@fresherflow/og';
 import { truncateTitleByPixels, truncateDescription } from '@/lib/seo/seoMetrics';
 
 export interface ExtendedOpportunity extends Opportunity {
-    updatedAt?: string | Date;
     normalizedRole?: string;
 }
 
@@ -316,15 +316,12 @@ export async function generateOpportunityMetadata(opportunity: ExtendedOpportuni
     const canonicalPath = getOpportunityPath(getDetailType(opportunity), canonicalId);
     const url = `${SITE_URL}${canonicalPath}`;
 
-    // Use the pre-generated static OG card from R2 (written on publish and on
-    // every edit). The key is versioned by `updatedAt`, matching the API's
-    // `og/{id}-{updatedAt}.png`: the object is cached `immutable` for a year, so
-    // a stable key would keep serving the first-ever title forever. When the feed
-    // has no timestamp, fall back to the site card rather than advertising a URL
-    // that was never written.
-    const ogVersion = opportunity.updatedAt ? new Date(opportunity.updatedAt).getTime() : NaN;
-    const staticOgUrl = Number.isFinite(ogVersion)
-        ? `${CDN_URL.replace(/\/+$/, '')}/og/${opportunity.id}-${ogVersion}.png`
+    // The pre-generated card from R2, written by the worker on publish and
+    // overwritten on every edit. The key is stable, so the web app never has to
+    // agree with the worker on a version. Until the first render lands the
+    // object is missing, so fall back to the site card.
+    const staticOgUrl = opportunity.id
+        ? ogCardUrl(CDN_URL, { kind: 'job', id: opportunity.id })
         : `${SITE_URL.replace(/\/+$/, '')}/opengraph-image`;
 
     return {

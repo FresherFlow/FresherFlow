@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { PLUGIN_REGISTRY, BOARD_SET, COMPANY_PROVIDER_SET } from '@fresherflow/plugins';
@@ -13,7 +14,7 @@ export interface IngestionTarget {
 }
 
 function resolveAtsCdnBase(): string {
-  const configured = process.env.ATS_CDN_BASE;
+  const configured = env.ATS_CDN_BASE;
   if (configured) return configured.replace(/\/$/, '');
   const cdnUrl = CDN_URL;
   if (cdnUrl) return `${cdnUrl.replace(/\/$/, '')}/api/ats/india`;

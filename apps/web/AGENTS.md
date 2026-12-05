@@ -11,7 +11,7 @@ This file is for AI coding agents working in `apps/web`. Read the root `AGENTS.m
 | Styling | Tailwind CSS with CSS variable tokens |
 | Auth | Firebase web auth and JWT cookies |
 | Data | API client, Server Components, CDN bootstrap feed |
-| Hosting | Vercel |
+| Hosting | Cloudflare Workers (OpenNext) |
 
 Read `DESIGN_SYSTEM.md` before UI changes.
 
@@ -231,7 +231,7 @@ Opportunity detail pages, company pages, and slug routes can grow without bound.
 - Keep metadata generation cheap and cacheable for public pages
 - Avoid fetching full feeds inside every slug request
 
-## Vercel cost guardrails
+## Workers cost guardrails
 
 - Prefer static or ISR public pages over per-request rendering
 - Avoid `no-store` on high-traffic public pages

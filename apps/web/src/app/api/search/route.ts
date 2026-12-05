@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import { NextRequest, NextResponse } from 'next/server';
 import { withRateLimit } from '@/lib/api/rateLimit';
 import { INGESTION_URL, LOCAL_INGESTION_URL } from '@/lib/server/env';
@@ -11,7 +12,7 @@ import { INGESTION_URL, LOCAL_INGESTION_URL } from '@/lib/server/env';
  */
 function ingestionBaseUrl(): string | null {
     if (INGESTION_URL) return INGESTION_URL;
-    if (process.env.NODE_ENV === 'production') {
+    if (env.NODE_ENV === 'production') {
         console.error(
             '[api/search] No ingestion URL configured (INGESTION_SERVICE_URL / INGESTION_URL). Search is disabled in this environment.',
         );

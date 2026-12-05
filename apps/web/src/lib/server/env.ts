@@ -16,6 +16,8 @@
  */
 
 /** Trim, and strip the surrounding quotes some deployments store in the value. */
+import { getAccessTokenSecretIfConfigured, hasAdminTokenSecret } from '@fresherflow/utils';
+
 function clean(value: string | undefined): string {
   return (value || '').trim().replace(/^['"]|['"]$/g, '');
 }
@@ -35,9 +37,7 @@ export const INGESTION_URL = cleanUrl(
 );
 
 export const INGESTION_SECRET = clean(
-  process.env.INGESTION_SECRET ||
-  process.env.JWT_ACCESS_SECRET ||
-  process.env.JWT_SECRET,
+  process.env.INGESTION_SECRET || getAccessTokenSecretIfConfigured() || '',
 );
 
 /** Developer fallback for the ingestion service; never used in production. */
@@ -54,15 +54,11 @@ export const COOKIE_DOMAIN = clean(process.env.COOKIE_DOMAIN) || undefined;
 /**
  * Whether any admin JWT signing secret is configured.
  *
- * Detection only — the secret itself is never read here. Matches the precedence
- * in `packages/utils/src/auth.ts` (`JWT_ADMIN_SECRET`, else `JWT_ACCESS_SECRET`,
- * else `JWT_SECRET`). Keep the two in sync.
+ * Detection only — the secret itself is never read here. Delegates to the one
+ * resolver in `packages/utils/src/config.ts`, so web and the API cannot drift
+ * on which of `JWT_ADMIN_SECRET`, `JWT_ACCESS_SECRET`, `JWT_SECRET` counts.
  */
-export const HAS_ADMIN_SIGNING_SECRET = [
-  process.env.JWT_ADMIN_SECRET,
-  process.env.JWT_ACCESS_SECRET,
-  process.env.JWT_SECRET,
-].some((value) => typeof value === 'string' && value.trim().length > 0);
+export const HAS_ADMIN_SIGNING_SECRET = hasAdminTokenSecret();
 
 // ── ISR revalidation webhook ─────────────────────────────────────────────────
 export const REVALIDATE_SECRET_TOKEN = clean(process.env.REVALIDATE_SECRET_TOKEN);

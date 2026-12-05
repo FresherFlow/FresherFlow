@@ -14,7 +14,8 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   webServer: {
-    command: `npm run dev -- --hostname 127.0.0.1 --port ${port}`,
+    // pnpm, not npm: the repo pins pnpm and has no package-lock.json.
+    command: `pnpm exec next dev --hostname 127.0.0.1 --port ${port}`,
     url: baseURL,
     timeout: 240_000,
     reuseExistingServer: true,

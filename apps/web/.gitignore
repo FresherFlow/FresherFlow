@@ -15,6 +15,10 @@
 
 # next.js
 /.next/
+
+# opennext / cloudflare (build output + local wrangler state)
+/.open-next/
+/.wrangler/
 /out/
 
 # production

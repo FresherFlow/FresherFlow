@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import { after } from 'next/server';
 import { logRouteResult } from './observability';
 
@@ -121,8 +122,8 @@ async function flush(): Promise<void> {
 }
 
 async function send(batch: RouteSample[]): Promise<void> {
-    const apiUrl = (process.env.API_URL || '').replace(/\/+$/, '');
-    const secret = process.env.INTERNAL_API_SECRET;
+    const apiUrl = (env.API_URL || '').replace(/\/+$/, '');
+    const secret = env.INTERNAL_API_SECRET;
 
     // Without a sink, still emit one aggregated line so Vercel's runtime logs
     // show per-route cost while the env vars are being set up.

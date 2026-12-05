@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import { initializeApp, getApps, cert, type App } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getDatabase, type Database } from 'firebase-admin/database';
@@ -46,7 +47,7 @@ if (apps.length === 0) {
         });
     } else {
         const pid = FIREBASE_ADMIN_PROJECT_ID || 'fresherflow-dev-staging';
-        if (!process.env.GCLOUD_PROJECT) process.env.GCLOUD_PROJECT = pid;
+        if (!env.GCLOUD_PROJECT) env.GCLOUD_PROJECT = pid;
         app = initializeApp({
             projectId: pid,
             databaseURL: `https://${pid}-default-rtdb.asia-southeast1.firebasedatabase.app`

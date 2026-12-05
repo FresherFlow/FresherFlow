@@ -34,7 +34,12 @@ export function estimateTitlePixelWidth(text: string): number {
 /**
  * Truncates title to fit within Google's pixel limit without breaking mid-word when possible
  */
-export function truncateTitleByPixels(title: string, maxPixels = SERP_LIMITS.desktop.title): string {
+export function truncateTitleByPixels(
+  title: string,
+  // Explicit `number`: `SERP_LIMITS` is `as const`, so a bare default narrows
+  // the parameter to the literal 580 and rejects `SERP_LIMITS.mobile.title`.
+  maxPixels: number = SERP_LIMITS.desktop.title,
+): string {
   if (estimateTitlePixelWidth(title) <= maxPixels) {
     return title;
   }
