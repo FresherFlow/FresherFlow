@@ -65,4 +65,7 @@ jobs:
           REDIS_URL: redis://localhost:6379
 
 
-      # Vercel auto-deploys via its own GitHub integration once CI is green.
+      # The web app is deployed by `.github/workflows/web-ci.yml`, which POSTs
+      # the Vercel deploy hook after a green build on main. Root `vercel.json`
+      # sets `git.deploymentEnabled: false`, so Vercel's own GitHub integration
+      # never builds on push - this workflow alone does not publish the web app.

@@ -7,7 +7,9 @@ services:
   #   - apps/api/src/routes/admin/targets.ts        (INGESTION_URL, /run, /run/all)
   #   - apps/web/src/app/api/search/route.ts       (INGESTION_SERVICE_URL)
   #   - apps/web/src/app/api/admin/discovery/jobs/process/route.ts
-  #   - .github/workflows/cron.yml                 (Keep-Alive Ping)
+  #   - .github/workflows/cron.yml                 (Keep-Alive Ping — this workflow
+#                                                 no longer exists; nothing pings
+#                                                 ingestion today, or the API)
   #
   # It is absent from this blueprint, so it is deployed by some route this
   # repository cannot see. Its address is supplied only through deployment
@@ -24,25 +26,26 @@ services:
   # below or delete this block. Until then treat `INGESTION_URL` as required
   # configuration for fresherflow-api and fresherflow-web.
   #
-  # Also note: the build commands below still use `npm ci` and
-  # `package-lock.json`, but the repo has no package-lock.json and pins
-  # `packageManager: pnpm@10.34.7`. Left as-is (out of scope) — these services
-  # cannot build until that is reconciled.
 
   # ── API ─────────────────────────────────────────────────────────────────────
   - type: web
     name: fresherflow-api
     runtime: node
     region: singapore
+    # `free` spins the service down when idle: the first request pays a cold
+    # start and every cron/health check wakes it. It must be a paid instance —
+    # see D-6 in DECISIONS.md. This line is a cost decision, not a code change.
     plan: free
-    buildCommand: npm ci && npm run deploy:api   # generates prisma, migrates, builds
-    startCommand: npm run start:api
+    # Same commands the dashboard already runs: pnpm, because the repo has no
+    # package-lock.json and pins `packageManager: pnpm@10.34.7`.
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm deploy:api
+    startCommand: pnpm start:api
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
       - key: NODE_VERSION
-        value: 20
+        value: 22
       - key: DATABASE_URL
         sync: false          # set in Render dashboard → Neon connection string
       - key: REDIS_URL
@@ -85,13 +88,16 @@ services:
         - apps/api/**
         - packages/**
         - package.json
-        - package-lock.json
+        - pnpm-lock.yaml
 
   # ── WORKER (runs as web service on free tier — binds health port) ────────────
   - type: web
     name: fresherflow-worker
     runtime: node
     region: singapore
+    # A BullMQ consumer cannot sleep: while a free instance is down, jobs queue
+    # instead of failing, so OG cards, feed rebuilds, alerts and expiry silently
+    # stop. Paid instance required — D-6 in DECISIONS.md.
     plan: free
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm turbo run build --filter=fresherflow-worker
     startCommand: pnpm --filter fresherflow-worker start
@@ -100,7 +106,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: NODE_VERSION
-        value: 20
+        value: 22
       - key: DATABASE_URL
         sync: false          # same Neon connection string
       - key: REDIS_URL
@@ -109,8 +115,20 @@ services:
           name: fresherflow-redis
           property: connectionString
       # The worker now owns every public artifact: OG cards, feed JSON, shards
-      # and the metadata append. Without these it silently skips the image work
-      # and refuses to build sitemaps (empty site URL is a hard stop).
+      # and the metadata append. Six values, no aliases:
+      #   R2_*                     — upload the artifacts (without them the
+      #                              image work is skipped and a rebuild fails)
+      #   PUBLIC_WEB_URL           — one origin used for all three readers:
+      #                              getPublicSiteUrl (sitemap <loc>),
+      #                              resolveWebOrigins (tag bust), and the OG
+      #                              card host. PUBLIC_FRONTEND_URL /
+      #                              PUBLIC_SITE_URL / CDN_URL are not needed
+      #                              here; the worker reads PUBLIC_WEB_URL.
+      #   REVALIDATE_SECRET_TOKEN  — must equal the web app's value, or every
+      #                              publish leaves the site on the old feed.
+      #
+      # configCheck.ts aborts boot in production when any of the six above is
+      # absent, so a broken worker never reports healthy.
       - key: R2_ENDPOINT
         sync: false
       - key: R2_ACCESS_KEY_ID
@@ -119,22 +137,39 @@ services:
         sync: false
       - key: R2_BUCKET_NAME
         sync: false
-      - key: R2_CDN_BASE_URL
-        sync: false
-      - key: CDN_URL
-        sync: false
-      - key: PUBLIC_SITE_URL
-        sync: false
       - key: PUBLIC_WEB_URL
         sync: false
-      - key: PUBLIC_FRONTEND_URL
-        sync: false
       - key: REVALIDATE_SECRET_TOKEN
+        sync: false
+      # ── Notification delivery ──────────────────────────────────────────
+      # The worker consumes the same `notifications` queue the API produces
+      # into. Unset keys do not crash the worker; they are logged once at boot
+      # as a disabled capability and the job is dropped, so a deploy that
+      # forgets them looks healthy while no alert is sent. Copy the values from
+      # the API service so both send from the same identities.
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: WEB_PUSH_VAPID_PUBLIC_KEY
+        sync: false
+      - key: WEB_PUSH_VAPID_PRIVATE_KEY
+        sync: false
+      - key: WEB_PUSH_SUBJECT
+        sync: false
+      # ── Cron dispatch ──────────────────────────────────────────────────
+      # The worker POSTs to the API's /cron/* endpoints with CRON_SECRET. The
+      # URL is the API's public origin: the free plan has no private network.
+      - key: INTERNAL_API_URL
+        value: https://api.fresherflow.in
+      - key: CRON_SECRET
         sync: false
 
   # ── REDIS ────────────────────────────────────────────────────────────────────
   - type: redis
     name: fresherflow-redis
+    # Free instances carry no persistence guarantee: queued work can be lost on
+    # restart. Paid instance required — D-6 in DECISIONS.md.
     plan: free
     region: singapore
     ipAllowList: []

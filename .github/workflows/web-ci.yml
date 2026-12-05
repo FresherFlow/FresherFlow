@@ -46,9 +46,39 @@ jobs:
       - name: Check web structure
         run: pnpm --filter fresherflow-web check:structure:gate
 
-      - name: Build web
-        run: pnpm --filter fresherflow-web build
+      - name: Build web (Cloudflare)
+        run: pnpm --filter fresherflow-web cf:build
+        env:
+          NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+          NEXT_PUBLIC_CDN_URL: ${{ vars.NEXT_PUBLIC_CDN_URL }}
+          NEXT_PUBLIC_FIREBASE_API_KEY: ${{ vars.NEXT_PUBLIC_FIREBASE_API_KEY }}
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ vars.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+          NEXT_PUBLIC_FIREBASE_DATABASE_URL: ${{ vars.NEXT_PUBLIC_FIREBASE_DATABASE_URL }}
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_PROJECT_ID }}
+          NEXT_PUBLIC_FIREBASE_APP_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_APP_ID }}
 
-      - name: Trigger Vercel Deploy Hook
+      # Only the specs that need no backend. `public-feed.spec.ts` calls the
+      # API-backed feed proxy and is excluded by playwright.ci.config.ts.
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Smoke tests (routing and auth redirects)
+        run: pnpm --filter fresherflow-web test:smoke:ci
+        env:
+          SMOKE_PORT: '3100'
+          NEXT_TELEMETRY_DISABLED: '1'
+
+      # Wrangler deploy is the ONLY path to production for web. Fail loudly
+      # when the Cloudflare secrets are missing instead of shipping nothing.
+      - name: Deploy web to Cloudflare Workers
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        run: curl -X POST ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets are not set. main will not deploy to production."
+            exit 1
+          fi
+          pnpm --filter fresherflow-web cf:deploy

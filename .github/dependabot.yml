@@ -1,0 +1,49 @@
+version: 2
+# Dependency updates open as PRs; a human merges them.
+#
+# The 7-day cooldown is deliberate. Supply-chain compromises are usually live
+# for minutes-to-hours before the registry pulls the version, so a cooldown
+# keeps a poisoned release out of the lockfile even if it is published while we
+# are asleep. Security updates bypass the cooldown and still flow immediately.
+#
+# Auto-merge is intentionally NOT enabled: a green CI run proves the tests pass,
+# not that a dependency's new behavior is wanted.
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      production:
+        dependency-type: production
+        update-types: [minor, patch]
+      development:
+        dependency-type: development
+        update-types: [minor, patch]
+    # React and React Native move together through Expo SDK upgrades; bumping
+    # them independently produces a tree that typechecks but does not run.
+    ignore:
+      - dependency-name: react
+        update-types: [version-update:semver-major]
+      - dependency-name: react-dom
+        update-types: [version-update:semver-major]
+      - dependency-name: react-native
+        update-types: [version-update:semver-major]
+      - dependency-name: expo
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns: ['*']

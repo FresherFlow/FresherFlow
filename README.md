@@ -44,6 +44,15 @@
 
 ---
 
+## Source visibility
+
+FresherFlow is open source (MIT) by design. The production client bundle links the
+public GitHub repository deliberately; this is not an accidental source
+disclosure. See `.issues/bugs/production-bundle-links-public-source-repo.md` for the
+recorded decision.
+
+---
+
 ## 🛠️ Tech Stack
 
 | Layer | Technology |
@@ -84,7 +93,6 @@ eas update:republish --from-branch staging --to-branch production
 ├── apps/
 │   ├── web/              # Next.js web portal (port 3000)
 │   ├── mobile/           # User mobile app (React Native / Expo)
-│   ├── admin-mobile/     # Admin moderation app (React Native / Expo)
 │   ├── api/              # Express REST API (port 5000)
 │   └── worker/           # BullMQ background processor (port 5001)
 ├── packages/
@@ -150,6 +158,15 @@ cp apps/web/.env.example apps/web/.env
 pnpm dev:stack
 ```
 
+### See a walk-in locally (no database write)
+
+There is no seeded walk-in data, so a fresh local stack shows an empty walk-ins feed. Two dev-only paths use the checked-in fixture in `fixtures/walkins.demo.ts`:
+
+1. **Web UI:** run `pnpm dev:web`, then open `/break-ui/walkin`. It renders the real walk-in card, date chip, venue copy and directions link against three demo drives — one deliberately has no venue, so you can check the honest empty copy. The route 404s in production and is `noindex`.
+2. **MCP:** in `apps/mcp`, set `FF_DEMO_WALKINS=true` in `.dev.vars` (or wrangler vars), run `pnpm --filter fresherflow-mcp dev`, then call `find_walkins` with `{"city":"Hyderabad"}`. The tool returns the same three drives without calling the API. The deployed Worker keeps the switch at `false`.
+
+To see a real walk-in in the product feed, publish a drive through the admin form or `submit_opportunity`, then let the feed regenerate. Nothing in these demo paths writes to the database or the CDN.
+
 ### Dev Commands
 
 | Command | What it runs |
@@ -158,7 +175,6 @@ pnpm dev:stack
 | `pnpm dev:web` | Web only (port 3000) |
 | `pnpm dev:stack` | API + Web together |
 | `pnpm dev:mobile` | Expo mobile app |
-| `pnpm dev:admin-mobile` | Expo admin app |
 | `pnpm typecheck` | TypeScript check across all packages |
 | `pnpm build` | Production build |
 | `pnpm db:generate` | Regenerate Prisma client after schema changes |

@@ -1,0 +1,79 @@
+name: Guards
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guards-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    name: Env contract and Node version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # No install step: both checks are dependency-free on purpose, so they run
+      # (and fail) before anything expensive.
+      - name: Env contract
+        run: node scripts/check-env-contract.mjs
+
+      # Every read outside the owning env modules must go through the validated
+      # proxy. This fails on a new raw `process.env` read, so the migrated
+      # surface cannot regress one call site at a time.
+      - name: Env reads
+        run: node scripts/check-env-reads.mjs
+
+      - name: Node version consistency
+        run: node scripts/check-node-versions.mjs
+
+  lockfile:
+    name: Lockfile is generated
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Checkout PR HEAD
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Reset pnpm-lock.yaml to base
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch origin "$BASE_REF" --depth=1
+          git show "origin/$BASE_REF:pnpm-lock.yaml" > pnpm-lock.yaml
+
+      - name: Re-resolve from package.json
+        run: pnpm install --ignore-scripts --no-frozen-lockfile
+
+      - name: Compare against the committed lockfile
+        run: |
+          if ! git diff --quiet -- pnpm-lock.yaml; then
+            echo '::error::pnpm-lock.yaml is not what pnpm generates from the base lockfile and this PR package.json.'
+            echo '::error::Do not hand-edit pnpm-lock.yaml; run `pnpm install` locally and commit the result.'
+            git --no-pager diff -- pnpm-lock.yaml
+            exit 1
+          fi
