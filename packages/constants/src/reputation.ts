@@ -29,13 +29,6 @@ export const SCOUT_TIERS: ScoutTier[] = [
     { level: ScoutLevel.ELITE, minPoints: 5000, color: 'primary' },
 ];
 
-export function getScoutLevel(points: number): ScoutTier {
-    return (
-        [...SCOUT_TIERS].reverse().find((tier) => points >= tier.minPoints) ||
-        SCOUT_TIERS[0]
-    );
-}
-
 export function getPointsToNextTier(points: number): number | null {
     const nextTier = SCOUT_TIERS.find((tier) => tier.minPoints > points);
     return nextTier ? nextTier.minPoints - points : null;

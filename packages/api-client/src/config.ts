@@ -10,16 +10,6 @@ export function getInferredBaseUrl(): string {
     return getUrl(['NEXT_PUBLIC_API_URL', 'EXPO_PUBLIC_API_URL', 'API_URL'], 'http://localhost:5000');
 }
 
-export function getInferredAdminBaseUrl(): string {
-    const isSeparate =
-        (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_USE_SEPARATE_ADMIN_API === 'true') ||
-        (typeof process !== 'undefined' && process.env?.USE_SEPARATE_ADMIN_API === 'true');
-
-    if (!isSeparate) return getInferredBaseUrl();
-
-    return getUrl(['NEXT_PUBLIC_ADMIN_API_URL', 'ADMIN_API_URL'], getInferredBaseUrl());
-}
-
 function getUrl(keys: string[], localFallback: string): string {
     if (typeof process !== 'undefined') {
         for (const key of keys) {

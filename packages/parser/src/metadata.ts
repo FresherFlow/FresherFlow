@@ -1,8 +1,11 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
+import { getR2CdnBaseUrl } from '@fresherflow/utils';
 import { setCdnMetadata } from './template-parser.js';
 
-const CDN_BASE_URL = (process.env.NEXT_PUBLIC_CDN_URL || process.env.CDN_URL || 'https://cdn.fresherflow.in').replace(/\/$/, '');
+// One CDN chain for the whole repo. The deployment supplies the host; code does
+// not carry a production fallback that silently wins when the variable is unset.
+const CDN_BASE_URL = getR2CdnBaseUrl();
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 export interface Company {

@@ -164,56 +164,6 @@ export async function enqueueOfflineReport(opportunityId: string, reason: Feedba
     await writeQueue(queue);
 }
 
-export async function enqueueOfflineFollowAdd(type: 'TAG' | 'COMPANY' | 'CONTRIBUTOR', value: string, ownerId?: string) {
-    const queue = await readQueue();
-    const exists = queue.some(item => item.type === 'FOLLOW_ADD' && (item as FollowAddAction).followType === type && (item as FollowAddAction).value === value && item.ownerId === ownerId);
-    if (exists) return;
-
-    const unfollowIdx = queue.findIndex(item => item.type === 'FOLLOW_REMOVE' && (item as FollowRemoveAction).followType === type && (item as FollowRemoveAction).value === value && item.ownerId === ownerId);
-    if (unfollowIdx >= 0) {
-        queue.splice(unfollowIdx, 1);
-        await writeQueue(queue);
-        return;
-    }
-
-    queue.push({
-        id: nextId(),
-        type: 'FOLLOW_ADD',
-        ownerId,
-        opportunityId: 'follow_' + type.toLowerCase() + '_' + value.replace(/\s+/g, '_'),
-        followType: type,
-        value,
-        createdAt: Date.now(),
-        attempts: 0,
-    } as FollowAddAction);
-    await writeQueue(queue);
-}
-
-export async function enqueueOfflineFollowRemove(type: 'TAG' | 'COMPANY' | 'CONTRIBUTOR', value: string, ownerId?: string) {
-    const queue = await readQueue();
-    const exists = queue.some(item => item.type === 'FOLLOW_REMOVE' && (item as FollowRemoveAction).followType === type && (item as FollowRemoveAction).value === value && item.ownerId === ownerId);
-    if (exists) return;
-
-    const followIdx = queue.findIndex(item => item.type === 'FOLLOW_ADD' && (item as FollowAddAction).followType === type && (item as FollowAddAction).value === value && item.ownerId === ownerId);
-    if (followIdx >= 0) {
-        queue.splice(followIdx, 1);
-        await writeQueue(queue);
-        return;
-    }
-
-    queue.push({
-        id: nextId(),
-        type: 'FOLLOW_REMOVE',
-        ownerId,
-        opportunityId: 'unfollow_' + type.toLowerCase() + '_' + value.replace(/\s+/g, '_'),
-        followType: type,
-        value,
-        createdAt: Date.now(),
-        attempts: 0,
-    } as FollowRemoveAction);
-    await writeQueue(queue);
-}
-
 export async function enqueueOfflineClickTrack(opportunityId: string, source = 'opportunity_detail', ownerId?: string) {
     const queue = await readQueue();
     // Prevent duplicate click tracking in the offline queue for the same opportunity
