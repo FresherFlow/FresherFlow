@@ -8,7 +8,9 @@
     ".": {
       "types": "./src/index.tsx",
       "default": "./src/index.tsx"
-    }
+    },
+    "./src/theme": "./src/theme.ts",
+    "./src/CompanyLogo": "./src/CompanyLogo.tsx"
   },
   "peerDependencies": {
     "react": ">=18.0.0",
