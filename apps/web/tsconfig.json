@@ -61,6 +61,9 @@
       ],
       "@fresherflow/ui/*": [
         "../../packages/ui/src/*"
+      ],
+      "@fresherflow/plugins/metadata": [
+        "../../packages/plugins/src/metadata.ts"
       ]
     },
     "target": "ES2017"

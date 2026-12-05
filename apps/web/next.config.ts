@@ -134,7 +134,8 @@ const nextConfig: NextConfig = {
     "@fresherflow/og",
     "@fresherflow/utils",
     "@fresherflow/api-client",
-    "@fresherflow/ui"
+    "@fresherflow/ui",
+    "@fresherflow/plugins"
   ],
 
   // Node.js-only packages — must never land in the browser bundle.
@@ -143,10 +144,6 @@ const nextConfig: NextConfig = {
   serverExternalPackages: [
     "@fresherflow/parser",
     "@fresherflow/pipeline",
-    "@fresherflow/plugins",
-    "playwright",
-    "playwright-core",
-    "chromium-bidi",
     "@aws-sdk/client-s3",
     "@aws-sdk/s3-request-presigner",
     "firebase-admin",

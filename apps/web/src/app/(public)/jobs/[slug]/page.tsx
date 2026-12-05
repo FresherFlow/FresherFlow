@@ -162,8 +162,27 @@ export const dynamicParams = true;
 
 
 export async function generateStaticParams() {
-    // Generate on-demand only - avoid build-time pre-rendering of all job pages
-    return [];
+    // Prerender every live job slug at build time. On Cloudflare Workers an
+    // on-demand first hit pays a full cold render (feed-index parse, taxonomy
+    // registry build, possible bootstrap fallback) inside the 128MB isolate,
+    // which intermittently exceeds Worker resource limits (Error 1102) and
+    // serves x-nextjs-cache: STALE (background re-render) thereafter. Build-time
+    // prerendering runs in Node and populates the R2 incremental cache at
+    // deploy, so first hits are plain cache HITs like /companies/[slug].
+    // dynamicParams stays true: jobs published after deploy still render
+    // on-demand once, then cache. Falls back to on-demand-only when the feed
+    // index is unreachable at build (e.g. CI without CDN vars).
+    try {
+        const feed = await fetchFeedIndex();
+        const slugs = new Set<string>();
+        for (const opp of feed?.opportunities || []) {
+            const slug = opp.slug || opp.id;
+            if (slug && !isInvalidSlug(slug)) slugs.add(slug);
+        }
+        return [...slugs].map((slug) => ({ slug }));
+    } catch {
+        return [];
+    }
 }
 
 // Generate dynamic SEO metadata.

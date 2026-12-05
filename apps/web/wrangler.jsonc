@@ -1,0 +1,48 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "fresherflow-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-04",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public"
+  ],
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "fresherflow-web"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "fresherflow-web-cache"
+    }
+  ],
+  "images": {
+    "binding": "IMAGES"
+  },
+  "routes": [
+    {
+      "pattern": "fresherflow.in",
+      "custom_domain": true
+    },
+    {
+      "pattern": "admin.fresherflow.in",
+      "custom_domain": true
+    }
+  ],
+  "vars": {
+    "API_URL": "https://api.fresherflow.in",
+    "ADMIN_WEB_HOST": "admin.fresherflow.in",
+    "PUBLIC_WEB_HOST": "fresherflow.in",
+    "WORKER_URL": "https://worker.fresherflow.in"
+  }
+}
