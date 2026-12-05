@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 
 import {
   IScraper,
@@ -30,7 +31,7 @@ export class FreshteamService implements IScraper {
     // Check for API key: per-request auth overrides env var
     const authAny = input.auth as Record<string, any> | undefined;
     const apiKey =
-      authAny?.freshteam?.apiKey ?? process.env.FRESHTEAM_API_KEY;
+      authAny?.freshteam?.apiKey ?? env.FRESHTEAM_API_KEY;
     if (!apiKey) {
       console.warn(
         `Freshteam: no API key available for ${companySlug}. ` +

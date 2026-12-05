@@ -1,14 +1,14 @@
 import { Job } from 'bullmq';
-import { logger } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 import type { CacheRevalidateJobData } from '../index';
 
 async function fetchRevalidate(paths: string[]): Promise<void> {
-    const internalUrl = process.env.INTERNAL_API_URL || process.env.API_URL || process.env.PUBLIC_WEB_URL;
-    const revalidateToken = process.env.REVALIDATE_SECRET_TOKEN;
+    const internalUrl = env.INTERNAL_API_URL || env.API_URL || env.PUBLIC_WEB_URL;
+    const revalidateToken = env.REVALIDATE_SECRET_TOKEN;
     
     // We send requests to the Next.js app to trigger revalidatePath.
     // Ensure we send it to the NEXT.js app (PUBLIC_WEB_URL), not the express API URL.
-    const baseUrlRaw = process.env.PUBLIC_WEB_URL || internalUrl;
+    const baseUrlRaw = env.PUBLIC_WEB_URL || internalUrl;
 
     if (!baseUrlRaw) {
         throw new Error('No base URL defined for revalidation ping (missing PUBLIC_WEB_URL)');

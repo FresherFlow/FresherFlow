@@ -1739,20 +1739,6 @@ model RawOpportunity {
   @@unique([sourceId, sourceExternalId])
 }
 
-model DomainReputation {
-  id             String   @id @default(uuid())
-  domain         String   @unique
-  trustScore     Float    @default(0.5) // 0.0 to 1.0
-  isOfficial     Boolean  @default(false)
-  notes          String?
-  lastActivityAt DateTime @default(now())
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  @@index([domain])
-  @@index([trustScore])
-}
-
 model OpportunityComment {
   id              String      @id @default(cuid())
   opportunityId   String
@@ -2199,20 +2185,7 @@ model CandidateInterest {
   @@index([candidateId])
 }
 
-model CompanyTarget {
-  id           String    @id @default(cuid())
-  company      String
-  ats          String    // matches PLUGIN_REGISTRY key
-  slug         String
-  active       Boolean   @default(true)
-  priority     Int       @default(0)
-  lastRunAt    DateTime?
-  lastJobCount Int?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime @updatedAt
 
-  @@unique([ats, slug])
-}
 
 // ============================================================================
 // COMMUNITY POST MODELS

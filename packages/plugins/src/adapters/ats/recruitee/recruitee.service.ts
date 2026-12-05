@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 
 import {
   IScraper,
@@ -30,7 +31,7 @@ export class RecruiteeService implements IScraper {
     }
 
     // Check for API token: per-request auth overrides env var
-    const apiToken = input.auth?.recruitee?.apiToken ?? process.env.RECRUITEE_API_TOKEN;
+    const apiToken = input.auth?.recruitee?.apiToken ?? env.RECRUITEE_API_TOKEN;
     if (apiToken) {
       try {
         const result = await this.scrapeWithApi(apiToken, companySlug, input);

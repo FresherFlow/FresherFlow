@@ -8,7 +8,7 @@ import {
     PLUGIN_REGISTRY
 } from '@fresherflow/plugins';
 
-import { isPotentialFresherJob, isLocationIndiaOrRemote, scoreJobDescription, isSeniorJob } from '@fresherflow/utils';
+import { isPotentialFresherJob, isLocationIndiaOrRemote, scoreJobDescription, isSeniorJob, env } from '@fresherflow/utils';
 import { normalizeUrl } from '../utils/url.js';
 
 export interface AtsRegistry {
@@ -52,10 +52,10 @@ async function runProvider(
     const entries = Object.entries(companies);
     if (entries.length === 0) return [];
 
-    const partitionCount = parseInt(process.env.ATS_PARTITION_COUNT || '4', 10);
+    const partitionCount = parseInt(env.ATS_PARTITION_COUNT || '4', 10);
     let partitionIndex = 0;
-    if (process.env.ATS_PARTITION_INDEX !== undefined) {
-        partitionIndex = parseInt(process.env.ATS_PARTITION_INDEX, 10);
+    if (env.ATS_PARTITION_INDEX !== undefined) {
+        partitionIndex = parseInt(env.ATS_PARTITION_INDEX, 10);
     } else if (partitionCount === 4) {
         // Scheduled crons are at: 04:30, 08:30, 12:30, 16:30 UTC
         const hour = new Date().getUTCHours();
@@ -68,7 +68,7 @@ async function runProvider(
         partitionIndex = Math.floor((hour / 24) * partitionCount) % partitionCount;
     }
 
-    const shouldPartition = process.env.ATS_PARTITION_ENABLED === 'true' || process.env.CI === 'true';
+    const shouldPartition = env.ATS_PARTITION_ENABLED === 'true' || env.CI === 'true';
     const targetEntries = shouldPartition
         ? entries.filter((_, idx) => (idx % partitionCount) === partitionIndex)
         : entries;
@@ -90,8 +90,8 @@ async function runProvider(
     const tasks = targetEntries.map(([companyId, companyName]) => async (): Promise<AtsJob[]> => {
         if (circuitBroken) return [];
         try {
-            const proxies = process.env.PROXY_LIST ? process.env.PROXY_LIST.split(',').map(p => p.trim()).filter(Boolean) : undefined;
-            const requestTimeout = parseInt(process.env.ATS_REQUEST_TIMEOUT_SECONDS || '10', 10);
+            const proxies = env.PROXY_LIST ? env.PROXY_LIST.split(',').map(p => p.trim()).filter(Boolean) : undefined;
+            const requestTimeout = parseInt(env.ATS_REQUEST_TIMEOUT_SECONDS || '10', 10);
             const input = new ScraperInputDto({
                 companySlug: companyId,
                 location: 'India',
@@ -191,9 +191,9 @@ export async function runAtsDiscovery(
 ): Promise<AtsJob[]> {
     console.log(`\n--- Starting ATS Direct Discovery (parallel, 300s max per provider) ---`);
     const visitedSet = new Set(visitedApplyLinks);
-    const providerTimeoutMs = parseInt(process.env.ATS_PROVIDER_TIMEOUT_MS || '300000', 10);
+    const providerTimeoutMs = parseInt(env.ATS_PROVIDER_TIMEOUT_MS || '300000', 10);
 
-    const providerFilter = process.env.ATS_PROVIDER?.toLowerCase().trim();
+    const providerFilter = env.ATS_PROVIDER?.toLowerCase().trim();
     const activeProviders = Object.entries(registry).filter(([key, data]) => {
         if (!data || Object.keys(data).length === 0) return false;
         if (providerFilter && key.toLowerCase() !== providerFilter) return false;

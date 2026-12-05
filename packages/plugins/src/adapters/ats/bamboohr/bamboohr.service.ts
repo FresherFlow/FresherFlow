@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 
 import {
   IScraper,
@@ -43,7 +44,7 @@ export class BambooHRService implements IScraper {
     }
 
     // Check for API key: per-request auth overrides env var
-    const apiKey = input.auth?.bamboohr?.apiKey ?? process.env.BAMBOOHR_API_KEY;
+    const apiKey = input.auth?.bamboohr?.apiKey ?? env.BAMBOOHR_API_KEY;
     if (apiKey) {
       try {
         const result = await this.scrapeWithApi(apiKey, companySlug, input);

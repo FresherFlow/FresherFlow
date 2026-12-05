@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 /**
  * Community board intake — files `new_role` issues on the board repo
  * (default: FresherFlow/India-Jobs-Internships) for jobs our bots already
@@ -129,8 +130,8 @@ export function buildBoardIssueBody(job: BoardJob): string {
  * `const board = createBoardPublisher(); if (board) await board.post(...)`.
  */
 export function createBoardPublisher(): BoardPublisher | null {
-    const token = (process.env.JOBS_REPO_TOKEN || '').trim();
-    const repo = (process.env.JOBS_REPO || 'FresherFlow/India-Jobs-Internships').trim();
+    const token = (env.JOBS_REPO_TOKEN || '').trim();
+    const repo = (env.JOBS_REPO || 'FresherFlow/India-Jobs-Internships').trim();
 
     if (!envBool('BOARD_PUBLISH_ENABLED', false)) return null;
     if (!token) {
@@ -140,9 +141,9 @@ export function createBoardPublisher(): BoardPublisher | null {
 
     const dryRun = envBool('BOARD_PUBLISH_DRY_RUN', true);
     const autoApprove = envBool('BOARD_PUBLISH_AUTO_APPROVE', true);
-    const maxPerRun = parseInt(process.env.BOARD_PUBLISH_MAX_PER_RUN || '5', 10) || 5;
-    const delayMs = parseInt(process.env.BOARD_PUBLISH_DELAY_MS || '4000', 10) || 0;
-    const boardJobsJson = (process.env.BOARD_JOBS_JSON
+    const maxPerRun = parseInt(env.BOARD_PUBLISH_MAX_PER_RUN || '5', 10) || 5;
+    const delayMs = parseInt(env.BOARD_PUBLISH_DELAY_MS || '4000', 10) || 0;
+    const boardJobsJson = (env.BOARD_JOBS_JSON
         || 'https://raw.githubusercontent.com/FresherFlow/India-Jobs-Internships/main/data/jobs.json').trim();
 
     const stats = { eligible: 0, created: 0, skipped: 0, failed: 0 };

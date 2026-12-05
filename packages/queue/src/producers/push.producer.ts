@@ -1,5 +1,5 @@
-import { pushQueue, PushJobData } from '../index';
+import { enqueue, PushJobData, QUEUE_NAMES } from '../index';
 
 export async function enqueuePushNotification(data: PushJobData): Promise<void> {
-    await pushQueue.add('send-push', data);
+    await enqueue(QUEUE_NAMES.notifications, 'send-push', data);
 }

@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 // ─── Shared types ─────────────────────────────────────────────────────────────
 import { createHttpClient } from './http-client.js';
 
@@ -6,7 +7,7 @@ const defaultClient = createHttpClient({
     retryDelay: 1000,
     retryBackoff: 'exponential',
     timeout: 15,
-    proxies: process.env.PROXY_URLS ? process.env.PROXY_URLS.split(',').map(s => s.trim()).filter(Boolean) : []
+    proxies: env.PROXY_URLS ? env.PROXY_URLS.split(',').map(s => s.trim()).filter(Boolean) : []
 });
 
 export interface ParsedLocation {

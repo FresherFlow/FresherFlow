@@ -1,3 +1,4 @@
+import { getR2CdnBaseUrl } from '@fresherflow/utils';
 import { fetchJsonWithRetry } from '../utils/resilient-json.js';
 export const CORE_SEARCH_KEYWORDS = [
   // 1. Core Engineering & Graduate Trainee
@@ -51,7 +52,7 @@ export const CORE_SEARCH_KEYWORDS = [
 ];
 
 export async function loadRolesFromCdn(): Promise<string[]> {
-  const CDN_URL = (process.env.NEXT_PUBLIC_CDN_URL || process.env.CDN_URL || 'https://cdn.fresherflow.in').trim().replace(/\/$/, '');
+  const CDN_URL = getR2CdnBaseUrl();
   // Keyword list is an optimisation — the hardcoded CORE_SEARCH_KEYWORDS below is
   // a complete fallback, so an unavailable roles.json must never abort the sweep.
   const res = await fetchJsonWithRetry<string[]>(`${CDN_URL}/api/meta/roles.json`, {

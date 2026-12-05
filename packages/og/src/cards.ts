@@ -436,12 +436,13 @@ export function jobCard(props: JobCardProps): OgElement {
 /**
  * A company careers page: the employer, its mark and where it hires.
  *
- * No live numbers. An earlier draft showed "14 open roles", but this PNG is
- * written once and served `immutable` for a year, so the count is wrong the
- * moment the next job is published for that company — and social platforms keep
- * their own copy of the image for days, which no rebuild can reach. The count
- * lives on the company page, which re-renders per request and is tag-busted on
- * publish. Locations stay: a stale city list never reads as a false countdown.
+ * No live numbers. An earlier draft showed "14 open roles", but the image is
+ * rendered on a schedule, not on every page view, and social platforms keep
+ * their own copy for days — no rebuild can reach the copy a crawler already
+ * took. A count is therefore wrong the moment the next job is published. The
+ * count lives on the company page, which re-renders per request and is
+ * tag-busted on publish. Locations stay: a stale city list never reads as a
+ * false countdown.
  */
 export function companyCard(props: CompanyCardProps): OgElement {
     const company = props.company || 'Company';
@@ -452,7 +453,10 @@ export function companyCard(props: CompanyCardProps): OgElement {
     const subline = locations
         ? `Fresher jobs, internships and walk-ins  \u00b7  ${truncate(locations, 44)}`
         : 'Fresher jobs, internships and walk-ins';
-    const footerPath = props.slug ? `${props.host}/companies/${props.slug}` : props.host;
+    // No leading slash when the origin is unset: the footer is a path, not a URL.
+    const footerPath = props.slug
+        ? [props.host, `companies/${props.slug}`].filter(Boolean).join('/')
+        : props.host;
 
     return root([
         topBar(props.logo, 'INDIA + REMOTE'),

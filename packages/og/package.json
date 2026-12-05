@@ -13,18 +13,16 @@
       "default": "./dist/index.js"
     },
     "./render": {
-      "types": "./render.d.ts",
-      "require": "./render.js",
-      "import": "./render.js",
-      "default": "./render.js"
+      "types": "./dist/render.d.ts",
+      "require": "./dist/render.js",
+      "import": "./dist/render.js",
+      "default": "./dist/render.js"
     },
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
-    "assets",
-    "render.js",
-    "render.d.ts"
+    "assets"
   ],
   "scripts": {
     "build": "tsc",
@@ -38,5 +36,12 @@
   "devDependencies": {
     "@types/node": "^22.10.2",
     "typescript": "5.7.3"
+  },
+  "typesVersions": {
+    "*": {
+      "render": [
+        "./dist/render.d.ts"
+      ]
+    }
   }
 }

@@ -1,6 +1,6 @@
 import { Job } from 'bullmq';
 import { prisma } from '@fresherflow/database';
-import { logger, buildLinkedInCard, type LinkedInCard } from '@fresherflow/utils';
+import { logger, buildLinkedInCard, type LinkedInCard, env } from '@fresherflow/utils';
 import { SocialPlatform, SocialPostStatus } from '@prisma/client';
 import axios from 'axios';
 
@@ -27,7 +27,7 @@ export async function processSocialJob(job: Job<SocialJobData>): Promise<void> {
   }
 
   // Handle DRY_RUN from env
-  if (process.env.SOCIAL_DRY_RUN === 'true') {
+  if (env.SOCIAL_DRY_RUN === 'true') {
      logger.info('[worker:social] dry run executed', { socialPostId: post.id });
      await prisma.socialPost.update({
        where: { id: post.id as string },
@@ -111,7 +111,7 @@ export async function processSocialJob(job: Job<SocialJobData>): Promise<void> {
 }
 
 export async function postToBuffer(channelId: string | undefined, text: string, attachLinkedInLink = false, card?: LinkedInCard): Promise<string> {
-  const apiKey = process.env.BUFFER_API_KEY;
+  const apiKey = env.BUFFER_API_KEY;
   if (!apiKey) {
     throw new Error('Buffer API key is not configured. Set BUFFER_API_KEY in environment.');
   }
@@ -135,7 +135,7 @@ export async function postToBuffer(channelId: string | undefined, text: string, 
     mode: 'shareNow',
   };
 
-  if (extractedUrl && (attachLinkedInLink || channelId === process.env.BUFFER_LINKEDIN_CHANNEL_ID)) {
+  if (extractedUrl && (attachLinkedInLink || channelId === env.BUFFER_LINKEDIN_CHANNEL_ID)) {
     const linkAttachment: Record<string, unknown> = { url: extractedUrl };
     if (card?.title) linkAttachment.title = card.title;
     if (card?.description) linkAttachment.description = card.description;
@@ -191,18 +191,18 @@ export async function postToBuffer(channelId: string | undefined, text: string, 
 }
 
 export async function postToX(text: string): Promise<string> {
-  return postToBuffer(process.env.BUFFER_X_CHANNEL_ID, text);
+  return postToBuffer(env.BUFFER_X_CHANNEL_ID, text);
 }
 
 export async function postToLinkedIn(text: string, attachLink = false, card?: LinkedInCard): Promise<string> {
-  const channelId = process.env.BUFFER_LINKEDIN_CHANNEL_ID;
+  const channelId = env.BUFFER_LINKEDIN_CHANNEL_ID;
   if (!channelId) throw new Error('BUFFER_LINKEDIN_CHANNEL_ID not configured');
   return postToBuffer(channelId, text, attachLink, card);
 }
 
 async function postToFacebook(text: string): Promise<string> {
-  const pageId = process.env.FACEBOOK_PAGE_ID;
-  const token = process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
+  const pageId = env.FACEBOOK_PAGE_ID;
+  const token = env.FACEBOOK_PAGE_ACCESS_TOKEN;
 
   const res = await axios.post(`https://graph.facebook.com/v19.0/${pageId}/feed`, {
     message: text,

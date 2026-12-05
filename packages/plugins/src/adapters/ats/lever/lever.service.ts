@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 
 import {
   IScraper,
@@ -34,7 +35,7 @@ export class LeverService implements IScraper {
 
     // --- Try authenticated API first if credentials are available ----
     const apiKey =
-      input.auth?.lever?.apiKey ?? process.env.LEVER_API_KEY ?? null;
+      input.auth?.lever?.apiKey ?? env.LEVER_API_KEY ?? null;
 
     if (apiKey) {
       try {

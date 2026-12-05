@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 
 import {
   IScraper,
@@ -34,7 +35,7 @@ export class SmartRecruitersService implements IScraper {
 
     // Check for API key: per-request auth overrides env var
     const apiKey =
-      input.auth?.smartrecruiters?.apiKey ?? process.env.SMARTRECRUITERS_API_KEY;
+      input.auth?.smartrecruiters?.apiKey ?? env.SMARTRECRUITERS_API_KEY;
     if (apiKey) {
       try {
         const result = await this.scrapeWithApi(apiKey, companySlug, input);

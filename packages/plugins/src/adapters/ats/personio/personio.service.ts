@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 
 import * as cheerio from 'cheerio';
 import {
@@ -43,9 +44,9 @@ export class PersonioService implements IScraper {
 
     // Check for API credentials: per-request auth overrides env vars
     const clientId =
-      input.auth?.personio?.clientId ?? process.env.PERSONIO_CLIENT_ID;
+      input.auth?.personio?.clientId ?? env.PERSONIO_CLIENT_ID;
     const clientSecret =
-      input.auth?.personio?.clientSecret ?? process.env.PERSONIO_CLIENT_SECRET;
+      input.auth?.personio?.clientSecret ?? env.PERSONIO_CLIENT_SECRET;
 
     if (clientId && clientSecret) {
       try {

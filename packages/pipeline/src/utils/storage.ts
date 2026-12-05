@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { listR2Objects, downloadJsonFromR2, uploadJsonToR2 } from '@fresherflow/utils/r2';
@@ -7,7 +8,7 @@ import { readJsonFileSafe, safeJsonStringify } from './resilient-json.js';
 // State storage backend. Discovery bots are intentionally isolated:
 // - 'r2' (default): shared R2 state used by the ATS discovery bot
 // - 'local': local JSON files under .state/ restored/saved by GitHub Actions cache (aggregator bot)
-const STATE_STORAGE = process.env.DISCOVERY_STATE_STORAGE === 'local' ? 'local' : 'r2';
+const STATE_STORAGE = env.DISCOVERY_STATE_STORAGE === 'local' ? 'local' : 'r2';
 
 function localStatePaths() {
     const dir = path.join(process.cwd(), '.state');
@@ -35,7 +36,7 @@ function getBucket(): string {
     // Callers already guard on R2_BUCKET_NAME, so reaching here means a caller
     // regressed. Return empty rather than throw: a missing bucket degrades state
     // persistence to a warning instead of failing the whole discovery run.
-    const bucket = (process.env.R2_BUCKET_NAME || '').trim();
+    const bucket = (env.R2_BUCKET_NAME || '').trim();
     if (!bucket) {
         console.warn('R2_BUCKET_NAME is not set — state persistence to R2 is disabled for this run.');
         return '';
@@ -59,7 +60,7 @@ export async function loadVisited(): Promise<Record<string, string[]>> {
         }
         return {};
     }
-    if (!process.env.R2_BUCKET_NAME) {
+    if (!env.R2_BUCKET_NAME) {
         console.warn('R2_BUCKET_NAME not set, using empty local visited cache.');
         return {};
     }
@@ -91,7 +92,7 @@ export async function saveVisited(visited: Record<string, string[]>) {
         console.log(`Saved visited state to GitHub-cache file: ${file}`);
         return;
     }
-    if (!process.env.R2_BUCKET_NAME) {
+    if (!env.R2_BUCKET_NAME) {
         console.warn('R2_BUCKET_NAME not set, skipping saveVisited to R2.');
         return;
     }
@@ -129,7 +130,7 @@ export async function loadRejectedReasons(): Promise<Record<string, string>> {
         }
         return {};
     }
-    if (!process.env.R2_BUCKET_NAME) {
+    if (!env.R2_BUCKET_NAME) {
         console.warn('R2_BUCKET_NAME not set, using empty local visited cache.');
         return {};
     }
@@ -155,7 +156,7 @@ export async function saveRejectedReasons(reasons: Record<string, string>) {
         console.log(`Saved rejected reasons to GitHub-cache file: ${file}`);
         return;
     }
-    if (!process.env.R2_BUCKET_NAME) {
+    if (!env.R2_BUCKET_NAME) {
         console.warn('R2_BUCKET_NAME not set, skipping saveRejectedReasons to R2.');
         return;
     }

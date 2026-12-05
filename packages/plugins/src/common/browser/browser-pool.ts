@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import type { Browser, Page, LaunchOptions, BrowserContextOptions } from 'playwright';
 import { STEALTH_INIT_SCRIPT, USER_AGENT_POOL, VIEWPORT_POOL } from './stealth-scripts.js';
 
@@ -35,7 +36,7 @@ export class BrowserPool {
 
   /** Default Chromium launch options. */
   private static readonly DEFAULT_OPTS: LaunchOptions = {
-    headless: process.env.PLAYWRIGHT_HEADLESS !== 'false',
+    headless: env.PLAYWRIGHT_HEADLESS !== 'false',
     args: [
       '--disable-blink-features=AutomationControlled',
       '--no-sandbox',

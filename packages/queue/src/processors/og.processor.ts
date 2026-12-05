@@ -2,7 +2,7 @@ import { Job, UnrecoverableError } from 'bullmq';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { prisma } from '@fresherflow/database';
 import { env, formatLocationText, getR2CdnBaseUrl, logger, slugify } from '@fresherflow/utils';
-import { companyCard, jobCard } from '@fresherflow/og';
+import { companyCard, jobCard, ogCardKey } from '@fresherflow/og';
 import { getOgBrandAssets, renderOgPng } from '@fresherflow/og/render';
 import type { OgRenderJobData } from '../index';
 
@@ -33,21 +33,19 @@ type OpportunityCardRow = {
     recruitmentMethod: string | null;
     sector: string;
     allowedPassoutYears: number[];
-    updatedAt: Date;
 };
 
-function versionSuffix(updatedAt?: Date | string | null): string {
-    if (!updatedAt) return '';
-    const stamp = new Date(updatedAt).getTime();
-    return Number.isFinite(stamp) ? `-${stamp}` : '';
-}
-
+/**
+ * The host shown in the card footer, taken from the configured public origin.
+ * No hardcoded domain: an unset origin yields no footer host rather than
+ * printing a URL that may not be the one this deployment serves.
+ */
 function siteHost(): string {
-    const raw = env.PUBLIC_SITE_URL || env.PUBLIC_WEB_URL || env.FRONTEND_URL || 'https://fresherflow.in';
+    const raw = env.PUBLIC_SITE_URL || env.PUBLIC_WEB_URL || env.FRONTEND_URL || '';
     try {
         return new URL(raw).hostname;
     } catch {
-        return 'fresherflow.in';
+        return '';
     }
 }
 
@@ -62,7 +60,11 @@ async function uploadPng(key: string, png: Buffer): Promise<void> {
         Key: key,
         Body: png,
         ContentType: 'image/png',
-        CacheControl: 'public, max-age=31536000, immutable',
+        // Short, not immutable: the key is stable and overwritten on edit, so a
+        // year-long cache would only pin a stale card. Social crawlers keep their
+        // own copy for days anyway, so 5 minutes costs nothing and removes the
+        // need to version the URL.
+        CacheControl: 'public, max-age=300, stale-while-revalidate=3600',
     }));
 }
 
@@ -134,7 +136,6 @@ async function renderJobCard(id: string): Promise<string | null> {
             recruitmentMethod: true,
             sector: true,
             allowedPassoutYears: true,
-            updatedAt: true,
         },
     });
     if (!opportunity) throw new UnrecoverableError(`Opportunity ${id} not found`);
@@ -155,7 +156,7 @@ async function renderJobCard(id: string): Promise<string | null> {
         companyLogo,
     }));
 
-    const key = `og/${opportunity.id}${versionSuffix(opportunity.updatedAt)}.png`;
+    const key = ogCardKey({ kind: 'job', id: opportunity.id });
     await uploadPng(key, png);
     return key;
 }
@@ -165,7 +166,7 @@ async function renderCompanyCard(company: string): Promise<string | null> {
 
     const rows = await prisma.opportunity.findMany({
         where: { company, status: 'PUBLISHED' },
-        select: { locations: true, companyLogoUrl: true, updatedAt: true },
+        select: { locations: true, companyLogoUrl: true },
         orderBy: { updatedAt: 'desc' },
         take: 100,
     });
@@ -201,7 +202,7 @@ async function renderCompanyCard(company: string): Promise<string | null> {
         companyLogo,
     }));
 
-    const key = `og/companies/${slug}${versionSuffix(rows[0].updatedAt)}.png`;
+    const key = ogCardKey({ kind: 'company', slug });
     await uploadPng(key, png);
     return key;
 }

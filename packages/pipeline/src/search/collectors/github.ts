@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import { AtsJob } from '@fresherflow/plugins';
 
 /**
@@ -21,8 +22,8 @@ export async function collectGitHubHiring(options: {
     'User-Agent': 'FresherFlow-Search-Bot',
   };
 
-  if (process.env.GITHUB_TOKEN) {
-    headers['Authorization'] = `token ${process.env.GITHUB_TOKEN}`;
+  if (env.GITHUB_TOKEN) {
+    headers['Authorization'] = `token ${env.GITHUB_TOKEN}`;
   }
 
   for (const query of queries) {

@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import { normalizeUrl } from './url.js';
 import { isSpecificJobUrl, parseJobUrl } from '@fresherflow/parser';
 import { buildSocialCaption } from '@fresherflow/utils/social';
@@ -20,8 +21,8 @@ export interface SocialPostJob {
     source?: string;
 }
 
-const WORKER_URL = (process.env.WORKER_URL || '').trim().replace(/\/$/, '');
-const WORKER_SECRET = process.env.WORKER_SECRET || '';
+const WORKER_URL = (env.WORKER_URL || '').trim().replace(/\/$/, '');
+const WORKER_SECRET = env.WORKER_SECRET || '';
 export const SOCIAL_PLATFORMS = ['x', 'linkedin', 'telegram'] as const;
 
 // ─────────────────────────────────────────────────────────────────────────────

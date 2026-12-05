@@ -1,9 +1,9 @@
-import { socialQueue, SocialJobData } from '../index';
+import { enqueue, SocialJobData, QUEUE_NAMES } from '../index';
 import { logger } from '@fresherflow/utils';
 
 export async function enqueueSocialPost(data: SocialJobData) {
     try {
-        await socialQueue.add('process-social-post', data, {
+        await enqueue(QUEUE_NAMES.broadcast, 'process-social-post', data, {
             attempts: 3,
             backoff: {
                 type: 'exponential',

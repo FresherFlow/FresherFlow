@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 
 import {
   IScraper,
@@ -42,10 +43,10 @@ export class WorkableService implements IScraper {
 
     // Check for API token: per-request auth overrides env var
     const accessToken =
-      input.auth?.workable?.accessToken ?? process.env.WORKABLE_API_TOKEN;
+      input.auth?.workable?.accessToken ?? env.WORKABLE_API_TOKEN;
     const subdomain =
       input.auth?.workable?.subdomain ??
-      process.env.WORKABLE_SUBDOMAIN ??
+      env.WORKABLE_SUBDOMAIN ??
       companySlug;
 
     if (accessToken) {

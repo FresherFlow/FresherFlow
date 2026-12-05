@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 
 import {
   IScraper,
@@ -43,7 +44,7 @@ export class GreenhouseService implements IScraper {
     }
 
     // -- Authenticated Harvest API path ------------------------------
-    const apiKey = input.auth?.greenhouse?.apiKey ?? process.env.GREENHOUSE_API_KEY;
+    const apiKey = input.auth?.greenhouse?.apiKey ?? env.GREENHOUSE_API_KEY;
     if (apiKey) {
       try {
         return await this.scrapeWithApi(apiKey, input, companySlug);

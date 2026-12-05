@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 
 import {
   IScraper,
@@ -53,7 +54,7 @@ export class BullhornService implements IScraper {
 
     // Optionally override corpToken from per-request auth or env var
     const envCorpToken =
-      input.auth?.bullhorn?.corpToken ?? process.env.BULLHORN_CORP_TOKEN;
+      input.auth?.bullhorn?.corpToken ?? env.BULLHORN_CORP_TOKEN;
     const effectiveCorpToken = envCorpToken ?? corpToken;
 
     const client = createHttpClient({

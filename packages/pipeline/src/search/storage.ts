@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { AtsJob } from '@fresherflow/plugins';
@@ -86,7 +87,7 @@ export async function writeGitHubStepSummary(data: {
   durationSec: number;
   hoursOld: number;
 }) {
-  const summaryFile = process.env.GITHUB_STEP_SUMMARY;
+  const summaryFile = env.GITHUB_STEP_SUMMARY;
   if (!summaryFile) return;
 
   const lines: string[] = [

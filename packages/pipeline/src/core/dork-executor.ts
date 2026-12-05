@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import * as cheerio from 'cheerio';
 import { BrowserContext } from 'playwright';
 
@@ -25,7 +26,7 @@ export interface DorkExecutorOptions {
 const DEFAULT_ENGINES: SearchEngine[] = ['bing', 'duckduckgo'];
 
 function resolveEngines(opt?: DorkExecutorOptions): SearchEngine[] {
-    const fromEnv = (process.env.DORK_ENGINE || '')
+    const fromEnv = (env.DORK_ENGINE || '')
         .split(',')
         .map((e) => e.trim().toLowerCase() as SearchEngine)
         .filter((e): e is SearchEngine => e === 'bing' || e === 'duckduckgo');

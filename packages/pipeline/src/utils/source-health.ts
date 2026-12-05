@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import { downloadJsonFromR2, uploadJsonToR2 } from '@fresherflow/utils/r2';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -132,7 +133,7 @@ export function markConfigured(ids: string[]): void {
 }
 
 function getBucket(): string {
-    return (process.env.R2_BUCKET_NAME || '').trim();
+    return (env.R2_BUCKET_NAME || '').trim();
 }
 
 function emptyLedger(): HealthLedger {

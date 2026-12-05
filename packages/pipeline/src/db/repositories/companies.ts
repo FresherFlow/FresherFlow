@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import { pool } from '../pool.js';
 import { parseJobUrl } from '@fresherflow/parser';
 import { isPlausibleCompanyName } from '@fresherflow/parser';
@@ -64,8 +65,8 @@ export async function resolveAndAttachCompanies(
     stats: RunStats
 ): Promise<DiscoveredJobEntry[]> {
     const hasDb = Boolean(
-        process.env.DATABASE_URL ||
-        process.env.INGESTION_DATABASE_URL
+        env.DATABASE_URL ||
+        env.INGESTION_DATABASE_URL
     );
 
     if (!hasDb || jobs.length === 0) {

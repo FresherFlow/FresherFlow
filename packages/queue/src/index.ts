@@ -1,7 +1,7 @@
-import { Queue, ConnectionOptions, Job, UnrecoverableError } from 'bullmq';
+import { Queue, ConnectionOptions, JobsOptions, Job, UnrecoverableError } from 'bullmq';
 import type { RedisOptions } from 'ioredis';
 import { prisma, redis } from '@fresherflow/database';
-import { env } from '@fresherflow/utils';
+import { env, getR2CdnBaseUrl } from '@fresherflow/utils';
 import { logger } from '@fresherflow/utils';
 import { buildLinkedInCard } from '@fresherflow/utils';
 import { processEmailJob } from './processors/email.processor';
@@ -108,29 +108,24 @@ export function getQueue(queueName: QueueName): Queue {
 }
 
 /**
- * COMPATIBILITY PROXIES
- * These allow producers to keep using emailQueue.add() while the underlying
- * data is routed to consolidated queues.
+ * The only way a producer enqueues work.
+ *
+ * There used to be eight `*Queue` proxy objects here (emailQueue, pushQueue,
+ * telegramQueue, socialQueue, cronQueue, ingestionQueue, cacheRevalidateQueue,
+ * scraperQueue). Each re-routed a legacy queue name onto a consolidated one,
+ * so reading a producer told you nothing about which queue a job actually landed
+ * on. One helper, one job name, same six queues.
+ *
+ * The job name must match a branch in WORKER_DEFINITIONS below; an unknown name
+ * throws "Unknown job name" on the worker after the job is already in Redis.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const emailQueue = { add: (n: string, d: any, o?: any) => getQueue(QUEUE_NAMES.notifications).add(n || 'send-email', d, o) };
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const pushQueue = { add: (n: string, d: any, o?: any) => getQueue(QUEUE_NAMES.notifications).add(n || 'send-push', d, o) };
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const telegramQueue = { add: (n: string, d: any, o?: any) => getQueue(QUEUE_NAMES.broadcast).add(n || 'send-telegram', d, o) };
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const socialQueue = { add: (n: string, d: any, o?: any) => getQueue(QUEUE_NAMES.broadcast).add(n || 'process-social-post', d, o) };
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const cronQueue = { add: (n: string, d: any, o?: any) => getQueue(QUEUE_NAMES.internal).add(n || 'cron-task', d, o) };
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const ingestionQueue = { add: (n: string, d: any, o?: any) => getQueue(QUEUE_NAMES.internal).add(n || 'ingestion-payload', d, o) };
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const cacheRevalidateQueue = { add: (n: string, d: any, o?: any) => getQueue(QUEUE_NAMES.internal).add(n || 'cache-revalidate', d, o) };
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const scraperQueue = { add: (n: string, d: any, o?: any) => getQueue(QUEUE_NAMES.scraper).add(n || 'run-target', d, o) };
-
-export async function enqueueIngestionPayload(payload: Record<string, unknown>) {
-    await ingestionQueue.add('ingestion-payload', payload);
+export async function enqueue(
+    queueName: QueueName,
+    jobName: string,
+    data: unknown,
+    opts?: JobsOptions,
+) {
+    return getQueue(queueName).add(jobName, data, opts);
 }
 
 /**
@@ -140,7 +135,7 @@ export async function enqueueIngestionPayload(payload: Record<string, unknown>) 
  * service. The worker owns that work.
  */
 export async function enqueueFeedRefresh(reason: string, target: string = 'bootstrap') {
-    await getQueue(QUEUE_NAMES.feed).add('refresh', { reason, target });
+    await enqueue(QUEUE_NAMES.feed, 'refresh', { reason, target });
 }
 
 /**
@@ -150,7 +145,7 @@ export async function enqueueFeedRefresh(reason: string, target: string = 'boots
  * listing rather than a payload captured before a concurrent edit.
  */
 export async function enqueueListingJson(id: string, appendMetadata = false) {
-    await getQueue(QUEUE_NAMES.feed).add('listing', { id, appendMetadata });
+    await enqueue(QUEUE_NAMES.feed, 'listing', { id, appendMetadata });
 }
 
 // Export Processors
@@ -397,8 +392,8 @@ async function fetchOgMetadata(url: string): Promise<{ title?: string; descripti
 // ─── Scheduled social post processor ─────────────────────────────────────────
 async function processScheduledSocialJob(platform: string, text: string): Promise<void> {
     if (platform === 'telegram') {
-        const botToken = process.env.TELEGRAM_BOT_TOKEN;
-        const channel = process.env.TELEGRAM_PUBLIC_CHANNEL;
+        const botToken = env.TELEGRAM_BOT_TOKEN;
+        const channel = env.TELEGRAM_PUBLIC_CHANNEL;
         if (!botToken || !channel) throw new Error('Telegram not configured');
         const axios = (await import('axios')).default;
         await axios.post(`https://api.telegram.org/bot${botToken}/sendMessage`, {
@@ -428,7 +423,7 @@ async function processScheduledSocialJob(platform: string, text: string): Promis
                     select: { id: true, title: true, company: true, locations: true },
                 });
                 if (opp) {
-                    card = buildLinkedInCard(opp, process.env.R2_CDN_BASE_URL || process.env.CDN_URL || process.env.NEXT_PUBLIC_CDN_URL);
+                    card = buildLinkedInCard(opp, getR2CdnBaseUrl());
                 } else {
                     const meta = await fetchOgMetadata(extractedUrl);
                     if (meta.title || meta.description || meta.image) {

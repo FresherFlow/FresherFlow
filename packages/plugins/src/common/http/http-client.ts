@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
 import { HttpsProxyAgent } from 'https-proxy-agent';
 // socks-proxy-agent removed
@@ -43,7 +44,7 @@ export class HttpClient {
     this.rateDelayMin = (options.rateDelayMin ?? 0) * 1000; // convert to ms
     this.rateDelayMax = (options.rateDelayMax ?? 0) * 1000;
 
-    if (process.env.NODE_ENV === 'production' && process.env.DISABLE_TLS_VERIFY === 'true') {
+    if (env.NODE_ENV === 'production' && env.DISABLE_TLS_VERIFY === 'true') {
       throw new Error('TLS verification must not be disabled in production');
     }
 
@@ -56,7 +57,7 @@ export class HttpClient {
       },
       // Accept self-signed certs if caCert is configured
       ...(options.caCert
-        ? { httpsAgent: new (require('https').Agent)({ ca: options.caCert, rejectUnauthorized: process.env.DISABLE_TLS_VERIFY === 'true' ? false : true }) }
+        ? { httpsAgent: new (require('https').Agent)({ ca: options.caCert, rejectUnauthorized: env.DISABLE_TLS_VERIFY === 'true' ? false : true }) }
         : {}),
     });
   }

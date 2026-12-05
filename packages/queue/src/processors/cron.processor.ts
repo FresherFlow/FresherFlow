@@ -1,5 +1,5 @@
 import { Job } from 'bullmq';
-import { logger } from '@fresherflow/utils';
+import { logger, env } from '@fresherflow/utils';
 import type { CronJobData } from '../index';
 
 const TASK_ENDPOINTS: Record<CronJobData['task'], string> = {
@@ -10,8 +10,8 @@ const TASK_ENDPOINTS: Record<CronJobData['task'], string> = {
 };
 
 async function callCronEndpoint(endpoint: string): Promise<void> {
-    const apiUrl = process.env.INTERNAL_API_URL || process.env.API_URL;
-    const cronSecret = process.env.CRON_SECRET;
+    const apiUrl = env.INTERNAL_API_URL || env.API_URL;
+    const cronSecret = env.CRON_SECRET;
 
     if (!apiUrl) {
         throw new Error('INTERNAL_API_URL (or API_URL) env var is not set — cannot dispatch cron task');
@@ -45,7 +45,7 @@ export async function processCronJob(job: Job<CronJobData>): Promise<void> {
         return;
     }
 
-    if (task === 'LINK_VERIFICATION' && process.env.ENABLE_LINK_VERIFICATION === 'false') {
+    if (task === 'LINK_VERIFICATION' && env.ENABLE_LINK_VERIFICATION === 'false') {
         logger.info('[cron] Link verification disabled. Skipping...');
         return;
     }

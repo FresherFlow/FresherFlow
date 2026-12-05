@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 import Redis from 'ioredis';
 
 type MinimalRedisLike = {
@@ -119,13 +120,13 @@ const createTestRedisClient = (): MinimalRedisLike => {
 };
 
 const redisClientSingleton = () => {
-    const isTest = process.env.NODE_ENV === 'test';
-    const isRedisDisabled = process.env.REDIS_ENABLED === 'false';
+    const isTest = env.NODE_ENV === 'test';
+    const isRedisDisabled = env.REDIS_ENABLED === false;
     if (isTest || isRedisDisabled) {
         return createTestRedisClient();
     }
 
-    const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
+    const redisUrl = env.REDIS_URL || 'redis://localhost:6379';
     const client = new Redis(redisUrl, {
         lazyConnect: true,
         enableOfflineQueue: false,
@@ -134,7 +135,7 @@ const redisClientSingleton = () => {
 
     client.on('error', (err: unknown) => {
         const message = err instanceof Error ? err.message : String(err);
-        if (process.env.NODE_ENV === 'production') {
+        if (env.NODE_ENV === 'production') {
             console.error('[redis] error:', message);
         } else {
             console.warn('[redis] Connection error (dev):', message);
@@ -156,6 +157,6 @@ const redis = globalForRedis.redis ?? redisClientSingleton();
 
 export { redis };
 
-if (process.env.NODE_ENV !== 'production') globalForRedis.redis = redis;
+if (env.NODE_ENV !== 'production') globalForRedis.redis = redis;
 
 export default redis;

@@ -1,3 +1,4 @@
+import { env } from '@fresherflow/utils';
 
 import {
   IScraper,
@@ -29,9 +30,9 @@ export class JobviteService implements IScraper {
 
     // Check for API credentials: per-request auth overrides env vars
     const apiKey =
-      input.auth?.jobvite?.apiKey ?? process.env.JOBVITE_API_KEY;
+      input.auth?.jobvite?.apiKey ?? env.JOBVITE_API_KEY;
     const apiSecret =
-      input.auth?.jobvite?.apiSecret ?? process.env.JOBVITE_API_SECRET;
+      input.auth?.jobvite?.apiSecret ?? env.JOBVITE_API_SECRET;
 
     if (apiKey && apiSecret) {
       try {

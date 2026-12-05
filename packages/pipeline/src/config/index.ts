@@ -1,4 +1,5 @@
 import path from "node:path";
+import { env, getR2CdnBaseUrl } from "@fresherflow/utils";
 import { registerAggregatorDomains } from "../core/extractor.js";
 import { loadEnvSync, loadEnv } from "./loadEnv.js";
 import { fetchJsonWithRetry } from "../utils/resilient-json.js";
@@ -10,23 +11,20 @@ export { loadEnvSync, loadEnv };
 loadEnvSync();
 
 // --- CONFIGURATION ---
-export const CDN_SECRET = (process.env.CDN_SIGNATURE_SECRET || "")
-  .trim()
-  .replace(/^["']|["']$/g, "");
-export const TELEGRAM_BOT_TOKEN = (process.env.TELEGRAM_BOT_TOKEN || "")
-  .trim()
+// `env` trims and treats an empty value as unset; quote stripping stays here
+// because some deployment dashboards store values with the quotes attached.
+export const CDN_SECRET = (env.CDN_SIGNATURE_SECRET || "").replace(
+  /^["']|["']$/g,
+  ""
+);
+export const TELEGRAM_BOT_TOKEN = (env.TELEGRAM_BOT_TOKEN || "")
   .replace(/^["']|["']$/g, "")
   .replace(/^bot/i, "");
-export const TELEGRAM_CHAT_ID = (process.env.TELEGRAM_CHAT_ID || "")
-  .trim()
-  .replace(/^["']|["']$/g, "");
-export const CDN_URL = (
-  process.env.NEXT_PUBLIC_CDN_URL ||
-  process.env.CDN_URL ||
-  "https://cdn.fresherflow.in"
-)
-  .trim()
-  .replace(/\/$/, "");
+export const TELEGRAM_CHAT_ID = (env.TELEGRAM_CHAT_ID || "").replace(
+  /^["']|["']$/g,
+  ""
+);
+export const CDN_URL = getR2CdnBaseUrl();
 export const ATS_CDN_BASE = CDN_URL ? `${CDN_URL}/api/ats/india` : "";
 export const ATS_PROVIDERS = [
   // Phase 1
@@ -377,8 +375,8 @@ export function titleHasValidRoleWord(
   return titleWords.some((w) => roleWords.has(w));
 }
 
-export const DORKER_ENABLED = process.env.DORKER_ENABLED !== "false";
+export const DORKER_ENABLED = env.DORKER_ENABLED !== "false";
 export const DORKER_PAGES_PER_QUERY = parseInt(
-  process.env.DORKER_PAGES_PER_QUERY || "2",
+  env.DORKER_PAGES_PER_QUERY || "2",
   10,
 );

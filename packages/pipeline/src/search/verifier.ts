@@ -1,5 +1,5 @@
 import { AtsJob } from '@fresherflow/plugins';
-import { isLocationIndiaOrRemote, scoreJobDescription, isSeniorJob, hasFresherKeyword } from '@fresherflow/utils';
+import { isLocationIndiaOrRemote, scoreJobDescription, isSeniorJob, hasFresherKeyword, env } from '@fresherflow/utils';
 
 export interface FresherScore {
   score: number;
@@ -138,7 +138,7 @@ export async function filterAndVerifyJobs(
     cachedSeenUrls?: Set<string>;
   } = {}
 ): Promise<VerificationResult> {
-  const envHours = process.env.HOURS_OLD ? parseInt(process.env.HOURS_OLD, 10) : undefined;
+  const envHours = env.HOURS_OLD ? parseInt(env.HOURS_OLD, 10) : undefined;
   const hoursOld: number = options.hoursOld ?? (!isNaN(envHours!) ? envHours! : 72);
   const cutoff = Date.now() - hoursOld * 60 * 60 * 1000;
 

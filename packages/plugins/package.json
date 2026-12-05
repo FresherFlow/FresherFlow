@@ -13,6 +13,7 @@
     "@fresherflow/constants": "workspace:^",
     "@fresherflow/parser": "workspace:*",
     "@fresherflow/types": "workspace:*",
+    "@fresherflow/utils": "workspace:*",
     "axios": "^1.7.9",
     "cheerio": "^1.2.0",
     "country-state-city": "^3.2.1",
