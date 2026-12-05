@@ -7,7 +7,7 @@ import { logger } from './logger.js';
 import { insufficientScopeChallenge } from './oauthMetadata.js';
 import { supportsMcpApps } from './ui-capabilities.js';
 // Local demo data only; bundled but never used unless FF_DEMO_WALKINS=true.
-import { DEMO_WALKINS } from '../../../fixtures/walkins.demo.js';
+import { DEMO_WALKINS } from './demo-walkins.js';
 
 /**
  * Cloudflare Workers entry point for the FresherFlow MCP server.
