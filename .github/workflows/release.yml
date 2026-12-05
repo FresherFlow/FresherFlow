@@ -1,29 +1,75 @@
-name: Generate Standalone Release APK
+name: Android Release (GitHub Actions)
+
+# Builds signed arm64/armeabi split APKs with Gradle and, on tag push,
+# publishes a GitHub release with the APKs attached (same asset names as
+# the manually-uploaded v1.2.0 release: FresherFlow.apk = arm64,
+# FresherFlow-universal.apk, app-armeabi-v7a-release.apk).
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   GOOGLE_SERVICES_JSON_B64   base64 of apps/mobile/google-services.json
+#   ANDROID_KEYSTORE_B64       base64 of the EAS managed .jks keystore
+#                              (expo.dev project > Credentials > Android >
+#                              download keystore - MUST be the same key EAS
+#                              uses, otherwise phones cannot update in-place)
+#   ANDROID_KEYSTORE_PASSWORD  keystore password (shown with the download)
+#   ANDROID_KEY_ALIAS          key alias (shown with the download)
+#   ANDROID_KEY_PASSWORD       key password (shown with the download)
+#
+# workflow_dispatch builds the same APKs and uploads them as workflow
+# artifacts only - no GitHub release is created from a manual run.
+# Tag pushes (v*) additionally publish the release. The tag must match
+# expo.version AND expo.runtimeVersion in apps/mobile/app.json.
 
 on:
   push:
     tags:
-      - 'v*' # Triggers on any tag starting with v (e.g., v1.0.0)
+      - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  build-apk:
-    name: Build & Release Standalone APK
+  build:
+    name: Build signed APK splits
     runs-on: ubuntu-latest
-
-    services:
-      redis:
-        image: redis:alpine
-        ports:
-          - 6379:6379
-
+    timeout-minutes: 75
     steps:
-      - name: Checkout Code
+      - name: Checkout
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+
+      - name: Check required secrets
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for v in GOOGLE_SERVICES_JSON_B64 ANDROID_KEYSTORE_B64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Missing repository secret: $v (see header comments in this workflow)"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: Verify tag matches app version and runtime
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          APP="$(node -p "require('./apps/mobile/app.json').expo.version")"
+          RT="$(node -p "require('./apps/mobile/app.json').expo.runtimeVersion")"
+          echo "tag=$TAG app=$APP runtime=$RT"
+          if [ "$TAG" != "$APP" ] || [ "$TAG" != "$RT" ]; then
+            echo "::error::Tag v$TAG must equal app.json version and runtimeVersion ($APP / $RT). Bump both in the tagged commit."
+            exit 1
+          fi
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -31,63 +77,10 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         env:
-          FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+          FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
         with:
           node-version: '22'
           cache: 'pnpm'
-
-      - name: Install Dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Generate Prisma Client
-        run: pnpm db:generate
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL || 'postgresql://dummy:dummy@localhost:5432/dummy' }}
-
-      - name: Build Monorepo Dependencies
-        run: pnpm turbo build --filter=mobile
-
-      - name: Extract Tag Version
-        id: get_version
-        run: |
-          # Extract version from tag (e.g. refs/tags/v1.2.3 -> 1.2.3)
-          VERSION=${GITHUB_REF#refs/tags/v}
-          echo "VERSION=$VERSION" >> $GITHUB_ENV
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "Extracted Version: $VERSION"
-
-      - name: Inject Version into Configuration Files
-        run: |
-          # 1. Update version in apps/mobile/app.json
-          node -e "
-            const fs = require('fs');
-            const appJson = JSON.parse(fs.readFileSync('apps/mobile/app.json', 'utf8'));
-            appJson.expo.version = '${{ env.VERSION }}';
-            // Also increment versionCode based on GITHUB_RUN_NUMBER to avoid Google Play conflicts
-            if (appJson.expo.android) {
-              appJson.expo.android.versionCode = parseInt('${{ github.run_number }}') + 100;
-            }
-            fs.writeFileSync('apps/mobile/app.json', JSON.stringify(appJson, null, 2));
-            console.log('Successfully injected version ${{ env.VERSION }} into apps/mobile/app.json');
-          "
-
-          # 2. Update version in apps/mobile/package.json
-          node -e "
-            const fs = require('fs');
-            const pkg = JSON.parse(fs.readFileSync('apps/mobile/package.json', 'utf8'));
-            pkg.version = '${{ env.VERSION }}';
-            fs.writeFileSync('apps/mobile/package.json', JSON.stringify(pkg, null, 2));
-            console.log('Successfully injected version ${{ env.VERSION }} into apps/mobile/package.json');
-          "
-
-          # 3. Update version in apps/web/package.json
-          node -e "
-            const fs = require('fs');
-            const pkg = JSON.parse(fs.readFileSync('apps/web/package.json', 'utf8'));
-            pkg.version = '${{ env.VERSION }}';
-            fs.writeFileSync('apps/web/package.json', JSON.stringify(pkg, null, 2));
-            console.log('Successfully injected version ${{ env.VERSION }} into apps/web/package.json');
-          "
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -98,7 +91,34 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Cache Gradle Packages
+      - name: Install SDK components (API 36)
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Decode google-services.json
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          printf %s "$GOOGLE_SERVICES_JSON_B64" | base64 -d > apps/mobile/google-services.json
+          test -s apps/mobile/google-services.json
+
+      - name: Decode signing keystore
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: printf %s "$ANDROID_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/fresherflow.keystore"
+
+      - name: Prebuild Android project
+        working-directory: apps/mobile
+        env:
+          APP_ENV: production
+          EXPO_NO_TELEMETRY: '1'
+        run: node ../../node_modules/expo/bin/cli prebuild --platform android --no-install
+
+      - name: Cache Gradle packages
         uses: actions/cache@v4
         with:
           path: |
@@ -108,43 +128,93 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-gradle-
 
-      - name: Make Gradle Wrapper Executable
-        run: chmod +x gradlew
-        cwd: apps/mobile/android
-
-      - name: Build Android Release APK
-        run: ./gradlew assembleRelease --no-daemon
-        cwd: apps/mobile/android
-        env:
-          ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a,armeabi-v7a,x86_64
-
-      - name: Rename APK for Release
+      - name: Patch release signing config
         run: |
-          mkdir -p build-artifacts
-          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk build-artifacts/FresherFlow-v${{ env.VERSION }}.apk
-          echo "Artifact prepared at build-artifacts/FresherFlow-v${{ env.VERSION }}.apk"
+          python3 - <<'PYEOF'
+          import pathlib, sys
+          p = pathlib.Path("apps/mobile/android/app/build.gradle")
+          lines = p.read_text().splitlines()
+          def find(pred, start=0):
+              for i in range(start, len(lines)):
+                  if pred(lines[i]):
+                      return i
+              return -1
+          ki = find(lambda l: "keyPassword 'android'" in l)
+          if ki < 0:
+              sys.exit("debug keyPassword line not found - template changed, update the patch")
+          block = [
+              "        release {",
+              '            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))',
+              '            storePassword System.getenv("KEYSTORE_PASSWORD")',
+              '            keyAlias System.getenv("KEY_ALIAS")',
+              '            keyPassword System.getenv("KEY_PASSWORD")',
+              "        }",
+          ]
+          lines[ki + 2:ki + 2] = block
+          bi = find(lambda l: "buildTypes {" in l)
+          ri = find(lambda l: l.strip() == "release {", bi)
+          if ri < 0:
+              sys.exit("release buildType not found")
+          si = find(lambda l: "signingConfig signingConfigs.debug" in l, ri)
+          if si < 0:
+              sys.exit("release signingConfig line not found")
+          lines[si] = lines[si].replace("signingConfig signingConfigs.debug", "signingConfig signingConfigs.release")
+          p.write_text(chr(10).join(lines) + chr(10))
+          print("release signing patched")
+          PYEOF
 
-      - name: Create GitHub Release
-        id: create_release
+      - name: Build release APK splits
+        working-directory: apps/mobile/android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/fresherflow.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Collect release assets
+        run: |
+          mkdir -p release-assets
+          src="apps/mobile/android/app/build/outputs/apk/release"
+          ls -la "$src"
+          test -f "$src/app-arm64-v8a-release.apk"
+          test -f "$src/app-universal-release.apk"
+          test -f "$src/app-armeabi-v7a-release.apk"
+          cp "$src/app-arm64-v8a-release.apk" release-assets/FresherFlow.apk
+          cp "$src/app-universal-release.apk" release-assets/FresherFlow-universal.apk
+          cp "$src/app-armeabi-v7a-release.apk" release-assets/app-armeabi-v7a-release.apk
+          ls -la release-assets
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: fresherflow-${{ github.ref_name }}-apks
+          path: release-assets/
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: FresherFlow ${{ github.ref_name }}
-          draft: false
-          prerelease: false
+          name: ${{ github.ref_name }}
           body: |
-            ### 📱 Standalone Android App v${{ env.VERSION }}
-            This is an automatically compiled production release of the FresherFlow Android Application!
-            
-            #### 🛠️ What's New in this Version:
-            * Dynamic offline search & MMKV Cache-First enhancements.
-            * Zero-Spinner instantaneous application tracking loaded directly from Native C++ MMKV.
-            * Butter-smooth, physical 1:1 marquee interaction & brand-accurate community SVGs.
-            * Complete cryptographic signature protection for static edge CDN feeds.
-            
-            #### 📥 Installation:
-            Download and install the **`FresherFlow-v${{ env.VERSION }}.apk`** file below directly on your Android device!
+            ## FresherFlow ${{ github.ref_name }}
+
+            Android release APKs built by GitHub Actions (Expo SDK 57 / React Native 0.86).
+
+            ### Downloads
+            - **FresherFlow.apk** — arm64 (most modern phones, recommended)
+            - **FresherFlow-universal.apk** — arm64 + armeabi-v7a (any ARM Android phone)
+            - **app-armeabi-v7a-release.apk** — old 32-bit phones only
+
+            Install the APK over your current version; your data stays intact.
+            JS-only updates after this version ship over-the-air via Expo Updates.
+
+            Build: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           files: |
-            build-artifacts/FresherFlow-v${{ env.VERSION }}.apk
+            release-assets/FresherFlow.apk
+            release-assets/FresherFlow-universal.apk
+            release-assets/app-armeabi-v7a-release.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
