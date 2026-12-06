@@ -1,6 +1,7 @@
 name: Web CI
 
 on:
+  workflow_dispatch:
   push:
     paths:
       - "apps/web/**"
@@ -74,7 +75,7 @@ jobs:
       # Wrangler deploy is the ONLY path to production for web. Fail loudly
       # when the Cloudflare secrets are missing instead of shipping nothing.
       - name: Deploy web to Cloudflare Workers
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
