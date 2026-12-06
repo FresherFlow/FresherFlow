@@ -43,6 +43,15 @@ export async function signUrlWithVersion(url: string, version: string): Promise<
     // the browser bundle. Keep it out of NEXT_PUBLIC_* so it is never exposed.
     const secret = process.env.CDN_SIGNATURE_SECRET;
     if (!secret) {
+        // Build-time prerenders (CI) have no runtime secrets. The public
+        // feeds are not signature-gated at the CDN, so fall back to the
+        // unsigned versioned URL there instead of failing the prerender;
+        // a runtime isolate without the secret still fails loudly.
+        if (process.env.NEXT_PHASE === 'phase-production-build') {
+            const parsedUrl = new URL(url, CDN_URL);
+            parsedUrl.searchParams.set('v', version);
+            return parsedUrl.toString();
+        }
         throw new Error('CDN_SIGNATURE_SECRET is required when FEED_SOURCE=cdn');
     }
     try {
