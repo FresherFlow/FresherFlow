@@ -34,6 +34,7 @@ export interface SocialOpportunity {
   applyLink?: string | null;
   sourceLink?: string | null;
   salaryRange?: string | null;
+  applicationDeadline?: string | Date | null;
   slug: string;
 }
 
@@ -58,6 +59,7 @@ async function postOnePlatform(
   opportunity: SocialOpportunity,
   platform: SocialPlatform,
   socialAutoPostingEnabled: boolean,
+  delayMs = 0,
 ): Promise<void> {
   const dedupeKey = `${platform}:${opportunity.id}`;
 
@@ -80,6 +82,9 @@ async function postOnePlatform(
       locations: opportunity.locations,
       applyLink: socialLink,
       salaryRange: opportunity.salaryRange,
+      deadlineLabel: opportunity.applicationDeadline
+        ? `Apply by ${new Date(opportunity.applicationDeadline).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`
+        : null,
     },
     platform,
   );
@@ -134,13 +139,13 @@ async function postOnePlatform(
   }
 
   // Enqueue for background processing (The "Hurdle-proof" Worker Thing)
-  await enqueueSocialPost({ socialPostId: record.id as string });
+  await enqueueSocialPost({ socialPostId: record.id as string }, delayMs);
 }
 
-export async function enqueueSocialPosts(opportunity: SocialOpportunity): Promise<void> {
+export async function enqueueSocialPosts(opportunity: SocialOpportunity, delayMs = 0): Promise<void> {
   const deliveryControls = await getAdminDeliveryControls();
   const platforms: SocialPlatform[] = ['X', 'LINKEDIN', 'FACEBOOK'];
-  await Promise.allSettled(platforms.map((p) => postOnePlatform(opportunity, p, deliveryControls.socialAutoPostingEnabled)));
+  await Promise.allSettled(platforms.map((p) => postOnePlatform(opportunity, p, deliveryControls.socialAutoPostingEnabled, delayMs)));
 }
 
 export async function retrySocialPost(socialPostId: string): Promise<void> {

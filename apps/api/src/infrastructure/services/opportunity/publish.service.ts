@@ -5,6 +5,9 @@ import { logger } from '@fresherflow/utils';
 import { enqueueListingJson } from '@fresherflow/queue';
 import { refreshOpportunityOgImages } from './ogImage.service';
 import { refreshFeedsAndAnnounce } from './feedRefresh';
+import TelegramService from '../alerts/telegram.service';
+import { enqueueSocialPosts } from '../alerts/social/socialPost.service';
+import { nextSocialSlotDelayMs } from '../alerts/social/caption.service';
 import { slugify } from '@fresherflow/utils';
 
 export function getGranularTagsForOpportunity(opportunity: Partial<Opportunity>): string[] {
@@ -54,8 +57,9 @@ export async function handleOpportunityPublished(
     slug: opportunity.slug 
   });
 
+  const announceDelayMs = nextSocialSlotDelayMs(opportunity.id);
+
   // 1. Telegram Notifications (to admin/internal monitoring channels)
-  /*
   TelegramService.notifyNewJob(
     opportunity.title, 
     opportunity.company, 
@@ -73,9 +77,11 @@ export async function handleOpportunityPublished(
       opportunity.id, 
       opportunity.title, 
       opportunity.company, 
-      opportunity.type, 
+      opportunity.category, 
       opportunity.locations, 
-      opportunity.slug
+      opportunity.slug,
+      undefined,
+      announceDelayMs,
     ).catch((err) => {
       logger.error('[publish] Telegram broadcast failed', { 
         opportunityId: opportunity.id, 
@@ -83,7 +89,6 @@ export async function handleOpportunityPublished(
       });
     });
   }
-  */
 
   // 3. User alerts (Instant Email/Push/App)
   sendNewJobAlerts(opportunity.id).catch((err) => {
@@ -163,4 +168,29 @@ export async function handleOpportunityPublished(
       error: err instanceof Error ? err.message : String(err),
     });
   });
+
+  // 9. Social announcement (X/LinkedIn/Facebook via Buffer). Existing
+  // dedupeKey + env/admin switches inside enqueueSocialPosts decide
+  // whether it posts or records DISABLED; the worker gates the actual
+  // post on OG image + listing shard readiness.
+  if (isNew) {
+    void enqueueSocialPosts({
+      id: opportunity.id,
+      title: opportunity.title,
+      company: opportunity.company,
+      sector: opportunity.sector,
+      category: opportunity.category,
+      locations: opportunity.locations,
+      applyLink: opportunity.applyLink ?? null,
+      sourceLink: opportunity.sourceLink ?? null,
+      salaryRange: opportunity.salaryRange ?? null,
+      applicationDeadline: opportunity.applicationDeadline ?? null,
+      slug: opportunity.slug,
+    }, announceDelayMs).catch((err) => {
+      logger.error('[publish] Social announce enqueue failed', {
+        opportunityId: opportunity.id,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+  }
 }

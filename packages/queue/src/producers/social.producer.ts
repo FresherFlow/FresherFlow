@@ -1,7 +1,7 @@
 import { enqueue, SocialJobData, QUEUE_NAMES } from '../index';
 import { logger } from '@fresherflow/utils';
 
-export async function enqueueSocialPost(data: SocialJobData) {
+export async function enqueueSocialPost(data: SocialJobData, delayMs = 0) {
     try {
         await enqueue(QUEUE_NAMES.broadcast, 'process-social-post', data, {
             attempts: 3,
@@ -9,6 +9,7 @@ export async function enqueueSocialPost(data: SocialJobData) {
                 type: 'exponential',
                 delay: 5000, // 5s, 10s, 20s...
             },
+            ...(delayMs > 0 ? { delay: delayMs } : {}),
             removeOnComplete: true,
             removeOnFail: false,
         });

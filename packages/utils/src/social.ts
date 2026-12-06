@@ -56,6 +56,8 @@ export interface SocialCaptionJob {
     applyLink: string;
     company?: string;
     locations?: string[];
+    salaryRange?: string | null;
+    deadlineLabel?: string | null;
 }
 
 export type SocialCaptionPlatform = 'x' | 'linkedin' | 'telegram' | 'facebook';
@@ -95,7 +97,8 @@ export function buildSocialCaption(
     const apply = applyDestination ? `Apply on ${applyDestination}:` : 'Apply:';
 
     if (platform === 'x') {
-        const full = `${captionHeadline(job)}\n\n${apply}\n${link}`;
+        const valueLine = [job.salaryRange ? `Salary: ${job.salaryRange}` : null, job.deadlineLabel].filter(Boolean).join(' \u00B7 ');
+        const full = `${captionHeadline(job)}${valueLine ? `\n${valueLine}` : ''}\n\n${apply}\n${link}`;
         if (captionXLength(full) <= 280) return full;
         const company = (job.company || '').trim();
         const title = job.title.trim();
@@ -109,10 +112,13 @@ export function buildSocialCaption(
     const loc = captionLocationText(job);
     const where = loc ? `${loc} · ` : '';
 
+    const valueLine = [job.salaryRange ? `Salary: ${job.salaryRange}` : null, job.deadlineLabel].filter(Boolean).join(' \u00B7 ');
+    const valuePrefix = valueLine ? `${valueLine}\n` : '';
+
     if (platform === 'linkedin') {
-        return `${hook}.\n\n${where}${apply}\n${link}\n\nKnow someone looking? Tag them below.`;
+        return `${hook}.\n\n${where}${valuePrefix}${apply}\n${link}\n\nKnow someone looking? Tag them below.`;
     }
 
     // telegram / facebook / default (broadcast channel: no tag CTA, same clean body)
-    return `${hook}.\n\n${where}${apply}\n${link}`;
+    return `${hook}.\n\n${where}${valuePrefix}${apply}\n${link}`;
 }

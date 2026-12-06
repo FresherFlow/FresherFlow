@@ -261,8 +261,7 @@ class TelegramService {
         type: string,
         locations: string[],
         slug: string,
-        options?: { force?: boolean }
-    ): Promise<void> {
+        options?: { force?: boolean }, delayMs = 0): Promise<void> {
         const publicChannel = env.TELEGRAM_PUBLIC_CHANNEL;
         const dedupeKey = `${opportunityId}:${publicChannel || 'unknown'}`;
 
@@ -388,7 +387,7 @@ class TelegramService {
             dedupeKey,
             publicChannel,
 
-        });
+        }, delayMs);
     }
 }
 
