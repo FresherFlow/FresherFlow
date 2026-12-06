@@ -179,6 +179,19 @@ export async function generateStaticParams() {
             const slug = opp.slug || opp.id;
             if (slug && !isInvalidSlug(slug)) slugs.add(slug);
         }
+        // Board slugs too (role/city/skill `-jobs` + year `-batch`): a board's
+        // first hit otherwise pays a full cold render (registry build + feed
+        // parse + list HTML) inside the Worker memory limit and intermittently
+        // 503s with Error 1102 — e.g. /jobs/software-engineering-jobs. Board
+        // membership re-derives from the feed on expiry/tag bust like any
+        // other prerendered page.
+        const registry = await loadTaxonomyRegistry();
+        if (registry) {
+            for (const slug of registry.roles.keys()) slugs.add(`${slug}-jobs`);
+            for (const slug of registry.cities.keys()) slugs.add(`${slug}-jobs`);
+            for (const slug of registry.skills.keys()) slugs.add(`${slug}-jobs`);
+            for (const year of registry.years.keys()) slugs.add(`${year}-batch`);
+        }
         return [...slugs].map((slug) => ({ slug }));
     } catch {
         return [];

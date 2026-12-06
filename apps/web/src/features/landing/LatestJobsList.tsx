@@ -52,7 +52,7 @@ function LatestJobRow({ job }: { job: OpportunityCardDTO }) {
                     className="h-10 w-10 object-contain"
                 />
                 <span className="min-w-0">
-                    <Link href={detailHref} className="block truncate text-[14.5px] font-semibold hover:underline">
+                    <Link prefetch={false} href={detailHref} className="block truncate text-[14.5px] font-semibold hover:underline">
                         {job.title}
                     </Link>
                     <span className="mt-0.5 block truncate font-record text-[11px] tracking-[0.02em] text-muted-foreground">
@@ -86,7 +86,7 @@ function LatestJobRow({ job }: { job: OpportunityCardDTO }) {
                         Apply
                     </a>
                 ) : (
-                    <Link
+                    <Link prefetch={false}
                         href={detailHref}
                         className="font-semibold text-foreground underline decoration-border underline-offset-2 transition-colors hover:decoration-foreground"
                     >

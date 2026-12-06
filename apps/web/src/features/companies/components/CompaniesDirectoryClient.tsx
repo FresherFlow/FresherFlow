@@ -267,7 +267,7 @@ export default function CompaniesDirectoryClient({ companies, totalJobs }: Compa
                     <>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                             {visibleCompanies.map((co) => (
-                                <Link
+                                <Link prefetch={false}
                                     key={co.slug}
                                     href={`/companies/${co.slug}`}
                                     className="group flex items-center gap-3 px-3.5 py-2.5 bg-card hover:bg-muted/50 border border-border/60 rounded-lg transition-colors"

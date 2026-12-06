@@ -364,7 +364,7 @@ function TrackerPageContent() {
 
                                         {/* Role */}
                                         <TableCell >
-                                            <Link
+                                            <Link prefetch={false}
                                                 href={jobHref}
                                                 className="text-sm text-foreground hover:text-primary transition-colors line-clamp-1"
                                             >

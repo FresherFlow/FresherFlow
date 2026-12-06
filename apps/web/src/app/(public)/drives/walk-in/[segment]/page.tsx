@@ -242,7 +242,7 @@ export default async function WalkInSegmentPage({ params }: { params: Promise<{ 
                             {nextThree.map((opp) => {
                                 const next = getNextWalkinDate(opp);
                                 return (
-                                    <Link
+                                    <Link prefetch={false}
                                         key={opp.id}
                                         href={driveHref(opp)}
                                         className="rounded-xl border border-border bg-card p-3 space-y-1.5 hover:border-primary/40 hover:shadow-sm transition-all group"
@@ -279,7 +279,7 @@ export default async function WalkInSegmentPage({ params }: { params: Promise<{ 
                                 const dates = getWalkinDates(opp);
                                 const d = getDriveDetails(opp);
                                 return (
-                                    <Link
+                                    <Link prefetch={false}
                                         key={opp.id}
                                         href={driveHref(opp)}
                                         className="flex items-center gap-3 p-3.5 hover:bg-muted/40 transition-colors group"

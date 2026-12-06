@@ -1,0 +1,33 @@
+User-agent: Twitterbot
+Allow: /api/og/
+
+User-agent: facebookexternalhit
+Allow: /api/og/
+
+User-agent: LinkedInBot
+Allow: /api/og/
+
+User-agent: *
+Disallow: /api
+Disallow: /admin
+Disallow: /moderator
+Disallow: /admin-manifest.json
+Disallow: /deadlines
+Disallow: /account
+Disallow: /onboarding
+Disallow: /login
+Disallow: /signup
+Disallow: /join
+Disallow: /choose-username
+Disallow: /logout
+Disallow: /dev
+Disallow: /sentry-example-page
+
+User-agent: GPTBot
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+Host: https://fresherflow.in
+Sitemap: https://fresherflow.in/sitemap.xml

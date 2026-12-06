@@ -23,7 +23,6 @@ We use a type-safe TypeScript **Turborepo** monorepo running on **pnpm workspace
 
 - `apps/web`: Next.js web application.
 - `apps/mobile`: Main React Native Expo user app.
-- `apps/admin-mobile`: Moderation Expo mobile app.
 - `apps/api`: Express/TypeScript API Gateway.
 - `apps/worker`: BullMQ queue worker.
 - `apps/ingestion`: Scrapers and link processors.

@@ -70,7 +70,7 @@ function RelatedJobCard({ job }: { job: Opportunity }) {
                     className="size-10 shrink-0 rounded-md"
                 />
                 <div className="min-w-0 flex-1">
-                    <Link
+                    <Link prefetch={false}
                         href={jobPath}
                         className="line-clamp-2 text-sm font-semibold leading-snug text-foreground transition-colors duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-primary"
                         title={job.title}
@@ -107,7 +107,7 @@ function RelatedJobCard({ job }: { job: Opportunity }) {
                         <ArrowUpRight className="size-3.5" aria-hidden="true" />
                     </a>
                 ) : (
-                    <Link href={applyHref} className={actionClass}>
+                    <Link prefetch={false} href={applyHref} className={actionClass}>
                         View
                         <ArrowUpRight className="size-3.5" aria-hidden="true" />
                     </Link>

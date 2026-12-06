@@ -66,7 +66,7 @@ export default function CompanyRoleCard({ opp, applyHref }: Props) {
                     className="size-10 shrink-0 rounded-md"
                 />
                 <div className="min-w-0 flex-1">
-                    <Link
+                    <Link prefetch={false}
                         href={jobPath}
                         className="line-clamp-2 text-sm font-semibold leading-snug text-foreground transition-colors duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-primary"
                         title={opp.title}
@@ -92,7 +92,7 @@ export default function CompanyRoleCard({ opp, applyHref }: Props) {
                 </div>
 
                 <div className="flex shrink-0 items-center gap-3">
-                    <Link
+                    <Link prefetch={false}
                         href={jobPath}
                         className="inline-flex h-8 items-center gap-1 text-xs font-semibold text-foreground transition-colors duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
@@ -112,7 +112,7 @@ export default function CompanyRoleCard({ opp, applyHref }: Props) {
                             <ArrowUpRight className="size-3.5" aria-hidden="true" />
                         </a>
                     ) : (
-                        <Link href={actionHref} className={actionClass}>
+                        <Link prefetch={false} href={actionHref} className={actionClass}>
                             View
                             <ArrowUpRight className="size-3.5" aria-hidden="true" />
                         </Link>

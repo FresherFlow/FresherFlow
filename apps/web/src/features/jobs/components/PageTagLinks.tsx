@@ -66,7 +66,7 @@ export function PageTagLinks({ skills = [], locations = [], companies = [], vali
                         <span className="text-xs font-semibold text-muted-foreground shrink-0 w-24">Companies:</span>
                         <div className="flex flex-wrap gap-1.5 flex-1">
                             {companies.slice(0, maxItems).map((company) => (
-                                <Link key={company.slug} href={`/companies/${company.slug}`}>
+                                <Link prefetch={false} key={company.slug} href={`/companies/${company.slug}`}>
                                     <Badge variant="outline" className="gap-1.5 hover:border-primary/40 hover:text-primary transition-colors cursor-pointer">
                                         {company.logoUrl && (
                                             /* eslint-disable-next-line @next/next/no-img-element */
@@ -92,7 +92,7 @@ export function PageTagLinks({ skills = [], locations = [], companies = [], vali
                             {filteredSkills.slice(0, maxItems).map((item) => {
                                 const { label, url } = resolveTagLink(item, 'skills');
                                 return (
-                                    <Link key={url} href={url}>
+                                    <Link prefetch={false} key={url} href={url}>
                                         <Badge variant="secondary" className="hover:bg-muted hover:text-foreground transition-colors cursor-pointer capitalize">
                                             {label}
                                         </Badge>
@@ -110,7 +110,7 @@ export function PageTagLinks({ skills = [], locations = [], companies = [], vali
                             {filteredLocations.slice(0, maxItems).map((item) => {
                                 const { label, url } = resolveTagLink(item, 'locations');
                                 return (
-                                    <Link key={url} href={url}>
+                                    <Link prefetch={false} key={url} href={url}>
                                         <Badge variant="outline" className="hover:border-primary/40 hover:text-primary transition-colors cursor-pointer capitalize">
                                             {label}
                                         </Badge>

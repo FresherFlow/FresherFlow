@@ -557,7 +557,7 @@ export default async function CompanyProfilePage({ params }: { params: Promise<{
                                     </h2>
                                     <div className="mt-2 flex flex-wrap gap-1.5">
                                         {typicalRoles.map(({ title, job }) => (
-                                            <Link
+                                            <Link prefetch={false}
                                                 key={title}
                                                 href={getOpportunityPathFromItem(job)}
                                                 className="inline-flex h-7 items-center rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground ff-press motion-reduce:transform-none [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/50 [@media(hover:hover)_and_(pointer:fine)]:hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-transparent dark:bg-surface-sunken"

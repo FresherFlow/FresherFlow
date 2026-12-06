@@ -111,7 +111,6 @@ pnpm dev:stack
 | `pnpm dev:stack` | API + Web together |
 | `pnpm dev:worker` | Background job worker |
 | `pnpm dev:mobile` | Expo mobile app |
-| `pnpm dev:admin-mobile` | Expo admin app |
 | `pnpm dev` | Everything (all apps) |
 
 ---

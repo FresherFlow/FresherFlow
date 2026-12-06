@@ -96,7 +96,7 @@ export default function SavedJobCard({
                     {/* Wrap to two lines rather than truncate. "React Native &
                         Flutter Developer Intern" is the entire reason the row
                         exists; an ellipsis hid the role. */}
-                    <Link
+                    <Link prefetch={false}
                         href={jobHref}
                         className="line-clamp-2 text-sm font-semibold leading-snug text-foreground hover:text-primary"
                     >

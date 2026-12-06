@@ -77,7 +77,7 @@ export function RelatedSearches({
             </h3>
             <div className="mt-2.5 flex flex-wrap gap-2">
                 {links.map((link) => (
-                    <Link
+                    <Link prefetch={false}
                         key={link.href}
                         href={link.href}
                         className="inline-flex rounded-md border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors dark:border-transparent dark:bg-muted [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/40 [@media(hover:hover)_and_(pointer:fine)]:hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

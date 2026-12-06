@@ -424,18 +424,39 @@ async function processScheduledSocialJob(platform: string, text: string): Promis
                 });
                 if (opp) {
                     card = buildLinkedInCard(opp, getR2CdnBaseUrl());
-                } else {
-                    const meta = await fetchOgMetadata(extractedUrl);
-                    if (meta.title || meta.description || meta.image) {
-                        card = {
-                            title: meta.title?.slice(0, 200),
-                            description: meta.description?.slice(0, 300),
-                            thumbnailUrl: meta.image,
-                        };
-                    }
                 }
             } catch (e) {
-                logger.warn('[social] Failed to build LinkedIn card for scheduled post', { err: (e as Error).message });
+                // Prisma puts the actionable reason (unknown argument, P2022
+                // missing column, ...) after the "Invalid invocation" header
+                // and blank lines, and the raw multi-line message is truncated
+                // to that header in the log store. Log the error code/name plus
+                // the meaningful lines compacted to one line instead, so the
+                // next occurrence is diagnosable from the log line alone.
+                const err = e as Error & { code?: string };
+                const reason = err.message
+                    .split('\n')
+                    .map((line) => line.trim())
+                    .filter((line) => line.length > 0 && !line.startsWith('Invalid `prisma.'))
+                    .join(' ')
+                    .slice(0, 300);
+                logger.warn('[social] Failed to build LinkedIn card for scheduled post', {
+                    err: reason || err.name,
+                    errorName: err.name,
+                    errorCode: typeof err.code === 'string' ? err.code : undefined,
+                });
+            }
+            if (!card) {
+                // No matching opportunity row, or the lookup above failed:
+                // fall back to the page's own OG tags so the post still
+                // carries a card instead of a bare link attachment.
+                const meta = await fetchOgMetadata(extractedUrl);
+                if (meta.title || meta.description || meta.image) {
+                    card = {
+                        title: meta.title?.slice(0, 200),
+                        description: meta.description?.slice(0, 300),
+                        thumbnailUrl: meta.image,
+                    };
+                }
             }
         }
         await postToLinkedIn(text, true, card);

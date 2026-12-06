@@ -332,7 +332,7 @@ function RoomJobCard({
     return (
         <div className="rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/30">
             <div className="flex items-start justify-between gap-2">
-                <Link
+                <Link prefetch={false}
                     href={`/jobs/${job.slug}`}
                     className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground transition-colors hover:text-primary hover:underline"
                 >
