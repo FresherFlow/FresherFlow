@@ -1,4 +1,4 @@
-import { initializeApp, getApps, getApp } from 'firebase/app';
+import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
 import { getDatabase, type Database } from 'firebase/database';
 import { getAuth, type Auth } from 'firebase/auth';
 import { PUBLIC_WEB_HOST } from '@/lib/utils/runtimeConfig';
@@ -20,7 +20,13 @@ const firebaseConfig = {
 };
 
 // Singleton pattern to ensure we initialize only once
-const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+// Lazily created on first use (see the getters below): evaluating this
+// module during Worker startup must not pay initializeApp's cost.
+let _app: FirebaseApp | null = null;
+function getFirebaseApp(): FirebaseApp {
+    if (!_app) _app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+    return _app;
+}
 
 // Lazy singletons — avoid "Service database is not available" when modules
 // are imported during SSR or before Firebase SDK registers its services.
@@ -28,12 +34,12 @@ let _database: Database | null = null;
 let _auth: Auth | null = null;
 
 export function getFirebaseDatabase(): Database {
-    if (!_database) _database = getDatabase(app);
+    if (!_database) _database = getDatabase(getFirebaseApp());
     return _database;
 }
 
 export function getFirebaseAuth(): Auth {
-    if (!_auth) _auth = getAuth(app);
+    if (!_auth) _auth = getAuth(getFirebaseApp());
     return _auth;
 }
 
