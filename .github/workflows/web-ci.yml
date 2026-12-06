@@ -86,10 +86,14 @@ jobs:
           fi
           pnpm --filter fresherflow-web cf:deploy
 
+      - name: Locate startup CPU profile on failure
+        if: failure()
+        run: find . -path ./node_modules -prune -o -name worker.cpuprofile -print
+
       - name: Upload startup CPU profile on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: startup-profile
-          path: .wrangler/tmp/startup-profile-*/worker.cpuprofile
+          path: "**/worker.cpuprofile"
           if-no-files-found: ignore
