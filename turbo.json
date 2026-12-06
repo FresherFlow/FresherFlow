@@ -74,6 +74,9 @@
         },
         "lint": {},
         "typecheck": {
+            "dependsOn": [
+                "^build"
+            ],
             "outputs": []
         },
         "test": {
