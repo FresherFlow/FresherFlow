@@ -20,9 +20,16 @@ let databaseInstance: any;
 function getDb() {
   if (databaseInstance !== undefined) return databaseInstance;
   try {
-    const firebase = require('@react-native-firebase/app').default;
-    require('@react-native-firebase/database');
-    databaseInstance = firebase.app().database(getFirebaseDatabaseUrl());
+    const { getDatabase, ref: databaseRef, get: databaseGet, onValue: databaseOnValue } = require('@react-native-firebase/database');
+    databaseInstance = getDatabase(undefined, getFirebaseDatabaseUrl());
+    databaseInstance.ref = (path: string) => {
+        const r = databaseRef(databaseInstance, path);
+        r.once = () => databaseGet(r);
+        let unsubscribe: (() => void) | null = null;
+        r.on = (_event: string, callback: any) => { unsubscribe = databaseOnValue(r, callback); return callback; };
+        r.off = () => { if (unsubscribe) { unsubscribe(); unsubscribe = null; } };
+        return r;
+    };
   } catch (error) {
     console.warn('[firebaseCommentsDb] Firebase Database unavailable:', error);
     databaseInstance = null;

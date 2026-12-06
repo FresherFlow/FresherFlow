@@ -14,9 +14,16 @@ let databaseInstance: any;
 function getDb() {
   if (databaseInstance !== undefined) return databaseInstance;
   try {
-    const firebase = require('@react-native-firebase/app').default;
-    require('@react-native-firebase/database');
-    databaseInstance = firebase.app().database(getFirebaseDatabaseUrl());
+    const { getDatabase, ref: databaseRef, get: databaseGet, onValue: databaseOnValue } = require('@react-native-firebase/database');
+    databaseInstance = getDatabase(undefined, getFirebaseDatabaseUrl());
+    databaseInstance.ref = (path: string) => {
+        const r = databaseRef(databaseInstance, path);
+        r.once = () => databaseGet(r);
+        let unsubscribe: (() => void) | null = null;
+        r.on = (_event: string, callback: any) => { unsubscribe = databaseOnValue(r, callback); return callback; };
+        r.off = () => { if (unsubscribe) { unsubscribe(); unsubscribe = null; } };
+        return r;
+    };
   } catch (error) {
     console.warn('[firebaseOnboardingDb] Firebase Database unavailable:', error);
     databaseInstance = null;
@@ -73,11 +80,9 @@ export async function writeFirebaseOnboardingRecord(
     // Fire-and-forget global counter increment entirely inside Firebase
     if (isNewUser) {
       try {
-        const firebase = require('@react-native-firebase/app').default;
-        const db = firebase.app().database(getFirebaseDatabaseUrl());
-        const dbModule = require('@react-native-firebase/database');
-        const ServerValue = dbModule.ServerValue || dbModule.default?.ServerValue;
-        void db.ref('/stats/global/downloads').set(ServerValue.increment(1));
+        const { getDatabase, ref: databaseRef, increment } = require('@react-native-firebase/database');
+        const db = getDatabase(undefined, getFirebaseDatabaseUrl());
+        void databaseRef(db, '/stats/global/downloads').set(increment(1));
       } catch (fbErr) {
         console.warn('[firebaseOnboardingDb] Failed to increment global counter:', fbErr);
       }

@@ -29,24 +29,25 @@ export function usePushToken() {
 
         const init = async () => {
             try {
-                const messaging = require('@react-native-firebase/messaging').default;
+                const { getMessaging, requestPermission, getToken, onTokenRefresh, AuthorizationStatus } = require('@react-native-firebase/messaging');
+                const messaging = getMessaging();
 
                 // Request permission (iOS requires explicit permission, Android 13+ too)
-                const authStatus = await messaging().requestPermission();
+                const authStatus = await requestPermission(messaging);
                 const enabled =
-                    authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
-                    authStatus === messaging.AuthorizationStatus.PROVISIONAL;
+                    authStatus === AuthorizationStatus.AUTHORIZED ||
+                    authStatus === AuthorizationStatus.PROVISIONAL;
 
                 if (!enabled) return;
 
                 // Get the current token and register it
-                const token = await messaging().getToken();
+                const token = await getToken(messaging);
                 if (token) {
                     void registerToken(token);
                 }
 
                 // Listen for token refreshes (FCM rotates tokens periodically)
-                unsubscribeRefresh = messaging().onTokenRefresh((newToken: string) => {
+                unsubscribeRefresh = onTokenRefresh(messaging, (newToken: string) => {
                     void registerToken(newToken);
                 });
             } catch {

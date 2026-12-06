@@ -15,6 +15,7 @@ import { EXPO_APP_ENV, EXPO_FIREBASE_RTDB_URL } from './publicEnv';
 
 type NativeFirebaseAuthModule = {
   default?: () => FirebaseAuthTypes.Module;
+  getAuth?: () => FirebaseAuthTypes.Module;
   GoogleAuthProvider?: {
     credential: (idToken: string) => FirebaseAuthTypes.AuthCredential;
   };
@@ -39,7 +40,7 @@ function loadNativeAuthModule(): NativeFirebaseAuthModule | null {
 
 export function isFirebaseAuthAvailable(): boolean {
   const module = loadNativeAuthModule();
-  return Boolean(module && (typeof module === 'function' || typeof module.default === 'function'));
+  return Boolean(module && (typeof module === 'function' || typeof module.default === 'function' || typeof module.getAuth === 'function'));
 }
 
 const getGoogleWebClientId = () => {
@@ -82,7 +83,7 @@ export const initializeAuth = () => {
 
 const auth = (): FirebaseAuthTypes.Module => {
   const module = loadNativeAuthModule();
-  const authFactory = module && (typeof module === 'function' ? module : module.default);
+  const authFactory = module && (typeof module === 'function' ? module : module.default ?? module.getAuth);
   if (!authFactory) {
     throw new Error('Firebase native auth is unavailable. Run a development client or Android build, not Expo Go.');
   }

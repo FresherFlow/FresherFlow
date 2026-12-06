@@ -13,10 +13,17 @@ let serverValue: any;
 function getDb(): DatabaseInstance | null {
   if (databaseInstance !== undefined) return databaseInstance;
   try {
-    const firebase = require('@react-native-firebase/app').default;
-    const dbModule = require('@react-native-firebase/database');
-    serverValue = dbModule.ServerValue || dbModule.default?.ServerValue;
-    databaseInstance = firebase.app().database(getFirebaseDatabaseUrl());
+    const { getDatabase, ref: databaseRef, get: databaseGet, onValue: databaseOnValue, increment } = require('@react-native-firebase/database');
+    serverValue = { increment };
+    databaseInstance = getDatabase(undefined, getFirebaseDatabaseUrl());
+    databaseInstance.ref = (path: string) => {
+        const r = databaseRef(databaseInstance, path);
+        r.once = () => databaseGet(r);
+        let unsubscribe: (() => void) | null = null;
+        r.on = (_event: string, callback: any) => { unsubscribe = databaseOnValue(r, callback); return callback; };
+        r.off = () => { if (unsubscribe) { unsubscribe(); unsubscribe = null; } };
+        return r;
+    };
   } catch (error) {
     console.warn('[firebaseViewsDb] Firebase Database unavailable:', error);
     databaseInstance = null;

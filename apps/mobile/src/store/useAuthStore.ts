@@ -250,8 +250,8 @@ export const useAuthStore = create<AuthState>()(
       try {
         // Unregister FCM token before signing out so this device stops receiving pushes
         try {
-            const messaging = require('@react-native-firebase/messaging').default;
-            const token = await messaging().getToken();
+            const { getMessaging, getToken } = require('@react-native-firebase/messaging');
+            const token = await getToken(getMessaging());
             if (token) {
                 const { deviceTokenApi } = require('@fresherflow/api-client');
                 void deviceTokenApi.unregister(token);

@@ -60,19 +60,20 @@ export const useAlertSettings = () => {
             await saveLocalAlertPrefs(updated);
             
             try {
-                const messaging = require('@react-native-firebase/messaging').default;
+                const { getMessaging, subscribeToTopic, unsubscribeFromTopic } = require('@react-native-firebase/messaging');
+                const messaging = getMessaging();
                 if (data.privateJobs !== undefined) {
                     if (data.privateJobs) {
-                        void messaging().subscribeToTopic('fresherflow_private_jobs').catch(() => {});
+                        void subscribeToTopic(messaging, 'fresherflow_private_jobs').catch(() => {});
                     } else {
-                        void messaging().unsubscribeFromTopic('fresherflow_private_jobs').catch(() => {});
+                        void unsubscribeFromTopic(messaging, 'fresherflow_private_jobs').catch(() => {});
                     }
                 }
                 if (data.governmentJobs !== undefined) {
                     if (data.governmentJobs) {
-                        void messaging().subscribeToTopic('fresherflow_govt_jobs').catch(() => {});
+                        void subscribeToTopic(messaging, 'fresherflow_govt_jobs').catch(() => {});
                     } else {
-                        void messaging().unsubscribeFromTopic('fresherflow_govt_jobs').catch(() => {});
+                        void unsubscribeFromTopic(messaging, 'fresherflow_govt_jobs').catch(() => {});
                     }
                 }
             } catch (err) {
