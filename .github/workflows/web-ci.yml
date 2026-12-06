@@ -40,7 +40,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Typecheck web
-        run: pnpm --filter fresherflow-web typecheck
+        run: pnpm turbo typecheck --filter=fresherflow-web
 
       # Enforces apps/web/AGENTS.md: dead shims 0, no back-edges, no route-private
       # leaks, no ui -> lib leaks. The count can only go down.
