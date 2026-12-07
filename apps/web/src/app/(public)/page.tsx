@@ -19,17 +19,10 @@ const LANDING_TITLE = SITE_TITLE;
 const LANDING_DESCRIPTION =
     'Off campus jobs, internships and walk in drives for freshers in India — shared by the community, linked straight to official pages.';
 
-// The deployed homepage resolves to the www host; a bare-origin canonical
-// points at a different URL and was reported as a mismatch.
-const CANONICAL_ORIGIN = (() => {
-    try {
-        const url = new URL(SITE_ORIGIN || 'https://www.fresherflow.in');
-        if (url.hostname === 'fresherflow.in') url.hostname = 'www.fresherflow.in';
-        return url.origin;
-    } catch {
-        return 'https://www.fresherflow.in';
-    }
-})();
+// Apex is the canonical host (www 301s to apex at the zone level), so
+// the canonical/JSON-LD origin must be the apex as configured, never
+// www \u2014 a canonical pointing at a redirecting URL is ignored.
+const CANONICAL_ORIGIN = (SITE_ORIGIN || 'https://fresherflow.in').replace(/\/$/, '');
 
 const WEBSITE_JSON_LD = {
     '@context': 'https://schema.org',

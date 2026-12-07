@@ -147,7 +147,7 @@ export async function generateStaticParams() {
             if (s) liveCounts.set(s, (liveCounts.get(s) || 0) + 1);
         }
         params.sort((a, b) => (liveCounts.get(b.slug) || 0) - (liveCounts.get(a.slug) || 0));
-        return params.slice(0, 150);
+        return params;
     } catch {
         return [];
     }
