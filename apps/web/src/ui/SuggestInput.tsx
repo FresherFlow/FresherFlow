@@ -141,6 +141,9 @@ export function SuggestInput({
                 aria-expanded={open}
                 aria-controls={listId}
                 autoComplete="off"
+                data-1p-ignore="true"
+                data-lpignore="true"
+                data-bwignore="true"
                 disabled={disabled}
                 value={query}
                 placeholder={placeholder}

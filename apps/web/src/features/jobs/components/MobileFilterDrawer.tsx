@@ -4,7 +4,13 @@ import { useState, useEffect, useMemo } from 'react';
 import { XMarkIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
 import { Button } from '@/ui/Button';
 import { SkillPill } from '@/features/jobs/components/SkillPill';
-import { FRESHER_EXPERIENCE_VALUE } from '@/features/jobs/components/JobFilterBar';
+import {
+    CORP_COURSES,
+    FRESHER_EXPERIENCE_VALUE,
+    GOVT_QUALIFICATIONS,
+    GOVT_SECTORS,
+    ROLE_OPTIONS,
+} from '@/features/jobs/components/filterTypes';
 import { cn } from '@fresherflow/ui/utils/cn';
 import type { WalkinDrivePeriod } from '@/features/jobs/utils/walkinMapUtils';
 import {
@@ -14,7 +20,6 @@ import {
     supportsDimension,
 } from '@/features/jobs/utils/feedKinds';
 import { Drawer, DrawerContent } from '@/ui/drawer';
-import { CURATED_ROLE_KEYWORDS } from '@/features/jobs/domain/taxonomy/constants';
 
 // Removed hardcoded locations
 
@@ -33,22 +38,13 @@ const DRIVE_RADIUS_OPTIONS: Array<{ value: number | null; label: string }> = [
     { value: 50, label: 'Within 50 km' },
 ];
 
-const GOVT_SECTORS = ['Defense', 'Railways', 'Banking', 'Teaching', 'Police', 'SSC / UPSC', 'PSU'];
-const GOVT_QUALIFICATIONS = ['10th Pass', '12th Pass', 'Diploma', 'Graduate', 'Postgraduate'];
-const CORP_COURSES = ['B.Tech/B.E.', 'M.C.A.', 'MBA', 'B.Sc/B.Com/B.A', 'Diploma'];
-
 // Removed hardcoded years and skills
 
 type OpenSection = 'type' | 'experience' | 'location' | 'year' | 'sector' | 'qualification' | 'course' | 'workMode' | 'skills' | 'source' | 'company' | 'driveDate' | 'driveRadius' | 'role' | 'closingSoon' | 'saved' | null;
 
-/**
- * Role options, from the curated taxonomy — the same source `boardFilters` uses
- * to write `?role=` and the same source the desktop `JobFilterBar` reads. The
- * drawer previously had no role section at all while the desktop bar had one,
- * so a phone user could not set or clear a role that a saved search or a role
- * board had put in the URL.
- */
-const ROLE_OPTIONS = Object.values(CURATED_ROLE_KEYWORDS).map((role) => role.label);
+// ROLE_OPTIONS, GOVT_SECTORS, GOVT_QUALIFICATIONS and CORP_COURSES are shared
+// with the desktop filter bar via filterTypes; the taxonomy rationale for
+// ROLE_OPTIONS lives there.
 
 interface MobileFilterDrawerProps {
     isOpen: boolean;
@@ -411,6 +407,11 @@ export function MobileFilterDrawer({
                             )}
                             <input
                                 type="text"
+                                name="job-city-search"
+                                autoComplete="off"
+                                data-1p-ignore="true"
+                                data-lpignore="true"
+                                data-bwignore="true"
                                 value={locSearch}
                                 onChange={e => setLocSearch(e.target.value)}
                                 placeholder="Search city or state..."
@@ -605,6 +606,11 @@ export function MobileFilterDrawer({
                                 <div className="space-y-3">
                                     <input
                                         type="text"
+                                        name="job-company-search"
+                                        autoComplete="off"
+                                        data-1p-ignore="true"
+                                        data-lpignore="true"
+                                        data-bwignore="true"
                                         value={companySearch}
                                         onChange={e => setCompanySearch(e.target.value)}
                                         placeholder="Search companies..."

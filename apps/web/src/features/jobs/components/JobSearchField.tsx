@@ -47,6 +47,11 @@ export function JobSearchField({
             <input
                 ref={inputRef}
                 type="search"
+                name="job-search"
+                autoComplete="off"
+                data-1p-ignore="true"
+                data-lpignore="true"
+                data-bwignore="true"
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
                 onKeyDown={(e) => {

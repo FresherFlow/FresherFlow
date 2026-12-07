@@ -285,12 +285,12 @@ function InterviewForm({ opportunityIdOrSlug, onSubmitted }: { opportunityIdOrSl
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label className="text-xs font-semibold text-foreground mb-1 block">Role *</label>
-                    <input value={role} onChange={(e) => setRole(e.target.value)} placeholder="e.g. Software Engineer"
+                    <input autoComplete="off" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" value={role} onChange={(e) => setRole(e.target.value)} placeholder="e.g. Software Engineer"
                         className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-base sm:text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/30" />
                 </div>
                 <div>
                     <label className="text-xs font-semibold text-foreground mb-1 block">Batch</label>
-                    <input value={batch} onChange={(e) => setBatch(e.target.value)} placeholder="e.g. 2026" type="number"
+                    <input autoComplete="off" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" value={batch} onChange={(e) => setBatch(e.target.value)} placeholder="e.g. 2026" type="number"
                         className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-base sm:text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/30" />
                 </div>
                 <div>
@@ -326,7 +326,7 @@ function InterviewForm({ opportunityIdOrSlug, onSubmitted }: { opportunityIdOrSl
                 {rounds.map((round, idx) => (
                     <div key={idx} className="rounded-lg bg-muted/20 p-2.5 space-y-1.5">
                         <div className="flex items-center gap-2">
-                            <input value={round.name} onChange={(e) => updateRound(idx, 'name', e.target.value)}
+                            <input autoComplete="off" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" value={round.name} onChange={(e) => updateRound(idx, 'name', e.target.value)}
                                 placeholder={`Round ${idx + 1} name`}
                                 className="flex-1 rounded-lg border border-border bg-background px-2.5 py-1 text-base sm:text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/30" />
                             {rounds.length > 1 && (
