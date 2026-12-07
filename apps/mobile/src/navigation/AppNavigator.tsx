@@ -1,13 +1,12 @@
 import React from 'react';
 import { View, ActivityIndicator } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+// AsyncStorage onboarding read removed: app opens straight to Home.
 
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useSectorStore } from '@/store/useSectorStore';
 import { useAppPreferencesStore } from '@/store/useAppPreferencesStore';
-import { getString, setString } from '@/utils/storage';
 
 import { RootStackParamList } from './types';
 export type { RootStackParamList };
@@ -58,40 +57,23 @@ const AppLoading = () => {
 
 export const AppNavigator = () => {
   const { isSkipLoaded } = useAuthStore();
-  const { sector, hasHydrated: sectorHydrated, hydrate: hydrateSector } = useSectorStore();
+  const { hasHydrated: sectorHydrated, hydrate: hydrateSector } = useSectorStore();
   const { hasHydrated: prefsHydrated, hydrate: hydratePrefs } = useAppPreferencesStore();
   
-  // Default to null so we block rendering until we know for sure
-  const [isOnboardingCompleted, setIsOnboardingCompleted] = React.useState<boolean | null>(null);
-
+  // Open straight to Home (Main tabs). Onboarding, sector selection, and
+  // sign-in stay reachable contextually from inside the app instead of
+  // blocking the first screen.
   React.useEffect(() => {
     hydrateSector();
     hydratePrefs();
-    // Read onboarding flag synchronously from MMKV (migrated from AsyncStorage)
-    const val = getString('ff_onboarding_completed');
-    if (val !== null && val !== undefined) {
-      setIsOnboardingCompleted(val === 'true');
-    } else {
-      // Async fallback for users who set the flag before the MMKV migration
-      AsyncStorage.getItem('ff_onboarding_completed').then((asyncVal) => {
-        setIsOnboardingCompleted(asyncVal === 'true');
-        // Migrate to MMKV for future reads
-        if (asyncVal !== null) setString('ff_onboarding_completed', asyncVal);
-      }).catch(() => setIsOnboardingCompleted(false));
-    }
   }, [hydrateSector, hydratePrefs]);
 
-  // Block rendering until auth store, sector, prefs, and onboarding state are resolved
-  if (!isSkipLoaded || !sectorHydrated || !prefsHydrated || isOnboardingCompleted === null) {
+  // Block rendering until auth store, sector, and prefs are resolved
+  if (!isSkipLoaded || !sectorHydrated || !prefsHydrated) {
     return <AppLoading />;
   }
 
-  let initialRouteName: keyof RootStackParamList = 'Main';
-  if (!isOnboardingCompleted) {
-    initialRouteName = 'Onboarding';
-  } else if (!sector) {
-    initialRouteName = 'SectorSelection';
-  }
+  const initialRouteName: keyof RootStackParamList = 'Main';
 
   return <AppStack initialRouteName={initialRouteName} />;
 };

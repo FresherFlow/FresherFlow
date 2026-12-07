@@ -295,7 +295,7 @@ const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
 
     const sectorAlertsCount = useMemo(() => {
         return alerts
-            .filter(a => a.opportunity.matchReason !== 'Complete profile to see eligibility')
+            .filter(a => !!a.opportunity && a.opportunity.matchReason !== 'Complete profile to see eligibility')
             .filter(a => {
                 const isGov = isGovernmentOpportunity(a.opportunity);
                 if (sector === 'GOVERNMENT') return isGov;
@@ -306,6 +306,7 @@ const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
     const isSetup = useMemo(() => isProfileSetupComplete(profile), [profile]);
 
     const handleAlertPress = useCallback((alert: LocalAlert) => {
+        if (!alert.opportunity) return;
         if (!alert.readAt) markRead(alert.id);
         void saveDetailCache(alert.opportunity);
         navigation.navigate('JobDetail', { opportunity: alert.opportunity, opportunityId: alert.opportunity.id });
@@ -321,7 +322,7 @@ const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
         const startOfYesterday = startOfToday - 86400000;
 
         alerts
-            .filter(a => a.opportunity.matchReason !== 'Complete profile to see eligibility')
+            .filter(a => !!a.opportunity && a.opportunity.matchReason !== 'Complete profile to see eligibility')
             .filter(a => {
                 const isGov = isGovernmentOpportunity(a.opportunity);
                 if (sector === 'GOVERNMENT') return isGov;

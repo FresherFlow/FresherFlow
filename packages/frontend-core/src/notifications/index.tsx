@@ -43,10 +43,10 @@ function getDb(databaseUrl?: string): FirebaseDatabase | null {
 
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const firebase = require('@react-native-firebase/app').default;
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    require('@react-native-firebase/database');
-    databaseInstance = firebase.app().database(databaseUrl) as FirebaseDatabase;
+    const { getDatabase, ref: databaseRef } = require('@react-native-firebase/database');
+    const db = getDatabase(undefined, databaseUrl);
+    // Wrapper, not db.ref attachment: modular ref() delegates to db.ref().
+    databaseInstance = { ref: (path: string) => databaseRef(db, path) } as FirebaseDatabase;
   } catch (error) {
     console.warn('[NotificationProvider] Firebase Database unavailable:', error);
     databaseInstance = null;

@@ -5,16 +5,8 @@ let databaseInstance: any;
 function getDb() {
   if (databaseInstance !== undefined) return databaseInstance;
   try {
-    const { getDatabase, ref: databaseRef, get: databaseGet, onValue: databaseOnValue } = require('@react-native-firebase/database');
-    databaseInstance = getDatabase(undefined, getFirebaseDatabaseUrl());
-    databaseInstance.ref = (path: string) => {
-        const r = databaseRef(databaseInstance, path);
-        r.once = () => databaseGet(r);
-        let unsubscribe: (() => void) | null = null;
-        r.on = (_event: string, callback: any) => { unsubscribe = databaseOnValue(r, callback); return callback; };
-        r.off = () => { if (unsubscribe) { unsubscribe(); unsubscribe = null; } };
-        return r;
-    };
+    const { createFirebaseDb } = require('./firebaseDbCompat');
+    databaseInstance = createFirebaseDb(getFirebaseDatabaseUrl());
   } catch (error) {
     console.warn('[firebaseFeedbackDb] Firebase Database unavailable:', error);
     databaseInstance = null;

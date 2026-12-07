@@ -8,11 +8,6 @@
     "userInterfaceStyle": "automatic",
     "scheme": "fresherflow",
     "backgroundColor": "#0D0D0D",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0D0D0D"
-    },
     "ios": {
       "supportsTablet": true
     },
@@ -97,7 +92,15 @@
           "project": "fresherflow-app"
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#0D0D0D"
+        }
+      ]
     ],
     "updates": {
       "url": "https://u.expo.dev/f44bb950-d1e0-4575-b499-b1a019e1e049",

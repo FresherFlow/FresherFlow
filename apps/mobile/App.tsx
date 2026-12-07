@@ -128,7 +128,8 @@ const AppContent = () => {
   useAuthHandshake(); // Background handshake logic
   usePushToken();     // Register FCM device token after login
   useEmailLinkSignIn(); // Listen and complete email magic link logins
-  const [isLoaded, setIsLoaded] = useState(false);
+  // Home-first: never gate the first render on auth/feed hydration.
+  const [isLoaded, setIsLoaded] = useState(true);
   const pendingNavigationRef = React.useRef<{ screen: string; params: any } | null>(null);
 
   React.useEffect(() => {
@@ -229,13 +230,7 @@ const AppContent = () => {
       <StatusBar 
         style={isDark ? "light" : "dark"} 
       />
-      <FirstRunGate onDismiss={() => {
-        const { isAuthenticated } = useAuthStore.getState();
-        if (!isAuthenticated && navigationRef.isReady()) {
-          if (__DEV__) { console.log('[FirstRunGate] Onboarding complete. Triggering authentication modal.') }
-          navigationRef.navigate('Auth', { isOnboarding: true });
-        }
-      }}>
+      <>
         <NavigationContainer 
           ref={navigationRef} 
           linking={linking} 
@@ -253,7 +248,7 @@ const AppContent = () => {
         </NavigationContainer>
         <OfflineBanner />
         <GlobalActionSheet />
-      </FirstRunGate>
+      </>
 
       {!isLoaded && (
         <View style={[StyleSheet.absoluteFill, { zIndex: 99999 }]}>

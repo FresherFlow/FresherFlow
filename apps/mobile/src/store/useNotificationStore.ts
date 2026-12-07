@@ -39,14 +39,16 @@ const sortAlerts = (alerts: LocalAlert[]) => {
         const timeB = new Date(b.sentAt).getTime();
         if (timeA !== timeB) return timeB - timeA;
         
-        const postedA = new Date(a.opportunity.postedAt || 0).getTime();
-        const postedB = new Date(b.opportunity.postedAt || 0).getTime();
+        const postedA = new Date(a.opportunity?.postedAt || 0).getTime();
+        const postedB = new Date(b.opportunity?.postedAt || 0).getTime();
         return postedB - postedA;
     });
 };
 
+const validAlerts = (alerts: LocalAlert[]) => alerts.filter(a => !!a?.opportunity);
+
 const getCounts = (alerts: LocalAlert[]) => {
-    const unread = alerts.filter(a => !a.readAt);
+    const unread = alerts.filter(a => !!a?.opportunity && !a.readAt);
     return {
         privateUnreadCount: unread.filter(a => !isGovernmentOpportunity(a.opportunity)).length,
         govtUnreadCount: unread.filter(a => isGovernmentOpportunity(a.opportunity)).length,
@@ -68,7 +70,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
         else if (currentAlerts.length === 0) set({ loading: true });
 
         try {
-            const alerts = await getLocalAlerts();
+            const alerts = validAlerts(await getLocalAlerts());
             const counts = getCounts(alerts);
 
             set({
@@ -88,7 +90,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
         try {
             await processNextDripAlertIfNeeded();
 
-            const alerts = await getLocalAlerts();
+            const alerts = validAlerts(await getLocalAlerts());
             const unseenFeed = await getUnseenCount();
             
             set({
@@ -168,7 +170,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
         if (currentAlerts.length === 0) set({ loading: true });
 
         try {
-            const alerts = await getLocalAlerts();
+            const alerts = validAlerts(await getLocalAlerts());
             const unseenCount = await getUnseenCount();
             
             set({ 

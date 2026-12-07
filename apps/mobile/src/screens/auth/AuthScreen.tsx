@@ -277,7 +277,7 @@ const AuthScreen: React.FC<Props & { isOnboarding?: boolean }> = memo(({ route, 
         try {
             await auth().signInAnonymously();
             if (isOnboarding) {
-                navigation.replace('TaskSetupList');
+                navigation.replace('Main');
             } else {
                 if (navigation.canGoBack()) {
                     navigation.goBack();
@@ -298,7 +298,7 @@ const AuthScreen: React.FC<Props & { isOnboarding?: boolean }> = memo(({ route, 
 
         if (isAuthenticated && user && !user.isAnonymous) {
             if (isOnboarding) {
-                navigation.replace('TaskSetupList');
+                navigation.replace('Main');
                 return;
             }
 
