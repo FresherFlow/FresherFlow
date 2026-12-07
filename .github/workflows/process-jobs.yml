@@ -19,7 +19,7 @@ jobs:
 
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js + pnpm
         uses: ./.github/actions/setup-node
@@ -36,7 +36,7 @@ jobs:
 
       - name: Download Discovered Jobs Artifact
         if: github.event_name == 'workflow_run'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         # A successful discovery run that found zero jobs uploads no artifact
         # (upload-artifact only warns on an empty path). download-artifact fails
         # hard on a missing name, which would kill this job before the graceful
