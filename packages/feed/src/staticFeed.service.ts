@@ -802,7 +802,7 @@ export class StaticFeedService {
                 // Same reasoning as `freehire/web/src/lib/sitemap.ts:89-92`, which
                 // leaves lastmod undefined when there is no honest date to state.
                 staticRoutes.forEach(r => jobsXml += `  <url><loc>${xmlLoc(baseUrl + r)}</loc></url>\n`);
-                sitemapOpps.forEach(opp => {
+                activeMapped.forEach(opp => {
                     const slugOrId = (opp.slug || opp.id) as string;
                     const rawDate = (opp.updatedAt || opp.postedAt) as string | Date | undefined;
                     const dateStr = rawDate ? new Date(rawDate).toISOString().split('T')[0] : staticDate;
@@ -816,7 +816,7 @@ export class StaticFeedService {
                 // 2. sitemap-companies.xml
                 let companiesXml = '<?xml version="1.0" encoding="UTF-8"?>\n';
                 companiesXml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
-                validCompanies.forEach(c => companiesXml += `  <url><loc>${xmlLoc(baseUrl)}/companies/${xmlLoc(c.slug)}</loc><changefreq>daily</changefreq></url>\n`);
+                validCompanies.filter(c => activeMapped.some((o) => o.company === c.name)).forEach(c => companiesXml += `  <url><loc>${xmlLoc(baseUrl)}/companies/${xmlLoc(c.slug)}</loc><changefreq>daily</changefreq></url>\n`);
                 companiesXml += '</urlset>';
 
                 // 3. sitemap-skills.xml
@@ -857,7 +857,7 @@ validBatches.forEach(b => batchesXml += `  <url><loc>${xmlLoc(baseUrl)}/jobs/${b
                 // a duplicate `<loc>` across two child sitemaps is harmless but
                 // pointless, so only the per-city pages live here.
                 walkinsXml += `  <url><loc>${xmlLoc(baseUrl)}/drives/walk-in</loc><changefreq>daily</changefreq></url>\n`;
-                const walkinOpps = activeMapped.filter(isWalkinRow);
+                const walkinOpps = activeMapped.filter((o) => isWalkinRow(o) && hasLiveDrive(o));
                 walkinOpps.forEach(opp => {
                     const slugOrId = (opp.slug || opp.id) as string;
                     const rawDate = (opp.updatedAt || opp.postedAt) as string | Date | undefined;
