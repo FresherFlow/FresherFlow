@@ -15,8 +15,9 @@ type CdnFeed = { opportunities?: Array<{ applyLink?: string; sourceLink?: string
  * killing the run before discovery has even started.
  */
 async function loadBootstrapFeed(): Promise<{ opportunities: CdnFeed['opportunities']; loadedFromCdn: boolean }> {
-    const res = await fetchSignedJson<CdnFeed>('/bootstrap-feed.min.json', {
-        label: 'bootstrap-feed.min.json',
+    // R2 key is 'feeds/bootstrap-feed.min.json'; the root spelling 404s at origin.
+    const res = await fetchSignedJson<CdnFeed>('/feeds/bootstrap-feed.min.json', {
+        label: 'feeds/bootstrap-feed.min.json',
         attempts: 3,
         validate: (data) => typeof data === 'object' && data !== null,
     });

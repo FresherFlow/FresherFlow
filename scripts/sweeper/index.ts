@@ -188,8 +188,11 @@ async function run() {
     // The CDN feed is one of three sources (CDN + ingestion API + external board).
     // Losing it degrades coverage; it does not invalidate the run. Only exit when
     // every source is gone, otherwise there is genuinely nothing to sweep.
-    const cdnFeed = await fetchSignedJson<FeedJson>('/bootstrap-feed.min.json', {
-        label: 'bootstrap-feed.min.json',
+    // R2 key is 'feeds/bootstrap-feed.min.json'; the root spelling 404s at
+    // origin (the edge Worker verifies but never rewrites), which silently
+    // dropped every production job from the sweep.
+    const cdnFeed = await fetchSignedJson<FeedJson>('/feeds/bootstrap-feed.min.json', {
+        label: 'feeds/bootstrap-feed.min.json',
         attempts: 3,
         validate: (data) => typeof data === 'object' && data !== null,
     });
