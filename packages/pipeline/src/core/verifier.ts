@@ -54,6 +54,14 @@ export function isListingDowngrade(candidateUrl: string, finalUrl: string): bool
 }
 export async function isJobLive(page: Page, url: string): Promise<JobCheckResult> {
     try {
+        // Generic careers/jobs landing page (e.g. company.com/careers) — not a
+        // specific posting, however much listing text it renders.
+        try {
+            if (isListingUrl(new URL(url))) {
+                console.log(`  🏢 Generic landing page, not a job: ${url} — marking REVIEW.`);
+                return { live: false, status: 'review', atsText: '', rejectReason: `Generic landing page URL: ${url}` };
+            }
+        } catch {}
         let response = null;
         let loadFailed = false;
         try {

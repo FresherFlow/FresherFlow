@@ -1,13 +1,12 @@
 import { chromium, Page } from 'playwright';
 
 // Shared utilities — canonical source lives in job-discovery/src
-import { normalizeUrl, loadEnv, EXPIRED_REGEXES, withTimeout, AGGREGATOR_RULES, fetchSignedJson } from '@fresherflow/pipeline';
+import { normalizeUrl, loadEnv, EXPIRED_REGEXES, withTimeout, AGGREGATOR_RULES, fetchSignedJson, isListingUrl } from '@fresherflow/pipeline';
 import { sendTelegramMessage, env } from '@fresherflow/utils';
 
 await loadEnv();
 
 const API_URL = (env.API_URL || '').trim().replace(/\/$/, '');
-const INGESTION_URL = (env.INGESTION_URL || 'http://localhost:3005').trim().replace(/\/$/, '');
 if (!env.INTERNAL_API_SECRET) {
     console.error('FATAL: INTERNAL_API_SECRET environment variable is required but not set.');
     process.exit(1);
@@ -167,7 +166,7 @@ interface FeedOpportunity {
     applyLink?: string;
     sourceLink?: string;
     publishedAt?: string;
-    type?: 'production' | 'discovered' | 'processed' | 'external';
+    type?: 'production' | 'external';
 }
 
 interface FeedJson {
@@ -185,7 +184,10 @@ async function run() {
     }
     
     let feed: FeedJson | undefined;
-    // The CDN feed is one of three sources (CDN + ingestion API + external board).
+    // The CDN feed is one of two sources (CDN production feed + external board).
+    // Ingestion discovered/processed jobs are intentionally NOT swept: jobs now
+    // arrive via MCP submissions, and re-checking the ingestion DB every day
+    // only burned CI time on rows nobody promotes.
     // Losing it degrades coverage; it does not invalidate the run. Only exit when
     // every source is gone, otherwise there is genuinely nothing to sweep.
     // R2 key is 'feeds/bootstrap-feed.min.json'; the root spelling 404s at
@@ -199,53 +201,16 @@ async function run() {
     if (cdnFeed.ok) {
         feed = cdnFeed.data;
     } else {
-        console.warn(`⚠️  CDN feed unavailable (${cdnFeed.reason}). Continuing with ingestion + external sources only.`);
+        console.warn(`⚠️  CDN feed unavailable (${cdnFeed.reason}). Continuing with external board source only.`);
     }
 
     let opportunities = feed?.opportunities || [];
     let cdnOpportunityCount = opportunities.length;
 
-    let ingestionSuccess = false;
-    for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-            console.log(`Fetching jobs from Ingestion API (Attempt ${attempt}/3)...`);
-            const res = await fetch(`${INGESTION_URL}/data/jobs/sweep-feed`, {
-                headers: {
-                    'Authorization': `Bearer ${INTERNAL_API_SECRET}`
-                }
-            });
-            if (res.ok) {
-                const ingestionFeed = await res.json() as { opportunities?: FeedOpportunity[] };
-                if (ingestionFeed.opportunities && Array.isArray(ingestionFeed.opportunities)) {
-                    opportunities = opportunities.concat(ingestionFeed.opportunities);
-                    console.log(`Added ${ingestionFeed.opportunities.length} jobs from Ingestion API.`);
-                }
-                ingestionSuccess = true;
-                break;
-            } else {
-                console.warn(`Ingestion feed fetch returned status: ${res.status}`);
-                // Retry only on Gateway/Timeout errors which indicate cold start
-                if (res.status !== 502 && res.status !== 503 && res.status !== 504) {
-                    break; 
-                }
-            }
-        } catch (err) {
-            console.error(`Failed to fetch ingestion sweep feed on attempt ${attempt}:`, err instanceof Error ? err.message : String(err));
-        }
-        
-        if (attempt < 3) {
-            console.log("Waiting 20 seconds for Ingestion API to wake up...");
-            await new Promise(r => setTimeout(r, 20000));
-        }
-    }
-
-    if (!ingestionSuccess) {
-        console.warn("Could not fetch from Ingestion API after all attempts. Proceeding with production jobs only.");
-    }
 
     // Community board feed (India-Jobs-Internships data/jobs.json, via
     // EXTERNAL_JOBS_JSON): unknown links join the same normalized-URL dedupe
-    // below, so overlaps with production/processed/discovered cost zero extra
+    // below, so overlaps with production cost zero extra
     // checks. Already-EXPIRED entries are never re-fetched. Unset = skipped.
     const externalJobsUrl = (env.EXTERNAL_JOBS_JSON || '').trim();
     let externalSourceStatus = externalJobsUrl ? 'configured' : 'not configured';
@@ -276,7 +241,6 @@ async function run() {
     if (totalAvailable === 0) {
         const sources = [
             `CDN feed: ${cdnFeed.ok ? 'ok' : cdnFeed.reason}`,
-            `Ingestion API: ${ingestionSuccess ? 'ok' : 'unavailable'}`,
             `External board feed: ${externalSourceStatus}`,
         ].join(' | ');
         console.error(`FATAL: no sweep sources available — nothing to check. Sources: ${sources}`);
@@ -328,13 +292,16 @@ async function run() {
             if (!url) continue;
             
             const normalizedUrl = normalizeUrl(url);
-            // Bare homepages (http://host/ with no path) are never job links:
-            // checking them burns 15s+45s+30s and flips LIVE/review at random.
-            // Park in review with the reason instead of a browser slot.
+            // Bare homepages and generic careers/jobs landing pages
+            // (company.com/careers, evidence.dev/jobs) are never a specific
+            // job link: they render plenty of listing text and flip LIVE on
+            // body length alone. Park in review instead of a browser slot
+            // (shared isListingUrl predicate — same rule the pipeline
+            // verifier and API verification bot now apply).
             try {
-                if (new URL(url).pathname.replace(/\/+$/, '') === '') {
+                if (isListingUrl(new URL(url))) {
                     reviewJobs.push(opp);
-                    reviewReasons.set(normalizedUrl, 'bare homepage URL, not a job link');
+                    reviewReasons.set(normalizedUrl, 'generic landing page, not a specific job posting');
                     continue;
                 }
             } catch {}
@@ -449,9 +416,10 @@ async function run() {
                 const url = j.sourceLink || j.applyLink;
                 if (!url) continue;
                 const normalized = normalizeUrl(url);
-                // First-pass 403s re-check 403 minutes later — skip the repeat,
-                // retry tomorrow. The reason stays for reporting.
-                if (reviewReasons.get(normalized) === 'blocked-403') {
+                // First-pass 403s and generic landing pages must not be
+                // browser re-checked minutes later (a generic page would flip LIVE).
+                const reviewReason = reviewReasons.get(normalized);
+                if (reviewReason === 'blocked-403' || reviewReason?.startsWith('generic ')) {
                     skipped403++;
                     skipped403Jobs.push(j);
                     continue;
@@ -462,7 +430,7 @@ async function run() {
                 }
             }
             if (skipped403 > 0) {
-                console.log(`Skipping second pass for ${skipped403} already-403'd URL(s) — retry next run.`);
+                console.log(`Skipping second pass for ${skipped403} already-403'd/generic-landing URL(s) — retry next run.`);
             }
             reviewJobs.length = 0; // clear, we will re-push if still failed
             reviewJobs.push(...skipped403Jobs); // ...but keep the 403-skipped ones reported
@@ -552,20 +520,12 @@ async function run() {
 
     // Auto-expire confirmed dead jobs via API
     const productionIds: string[] = [];
-    const discoveredIds: string[] = [];
-    const processedIds: string[] = [];
 
     for (const job of expiredJobs) {
         const id = job.slug || job.id;
         if (!id) continue;
         
-        if (job.type === 'discovered') {
-            discoveredIds.push(id);
-        } else if (job.type === 'processed') {
-            processedIds.push(id);
-        } else {
-            productionIds.push(id);
-        }
+        if (job.type !== 'external') productionIds.push(id);
     }
 
     if (productionIds.length > 0 && API_URL && INTERNAL_API_SECRET) {
@@ -610,27 +570,6 @@ async function run() {
         console.warn('API_URL or INTERNAL_API_SECRET not set — skipping auto-expire API call for production jobs.');
     }
 
-    if ((discoveredIds.length > 0 || processedIds.length > 0) && INGESTION_URL) {
-        console.log(`\nCalling ingestion expire API for ${discoveredIds.length} discovered and ${processedIds.length} processed jobs...`);
-        try {
-            const res = await fetch(`${INGESTION_URL}/data/jobs/expire`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${INTERNAL_API_SECRET}`
-                },
-                body: JSON.stringify({ discoveredIds, processedIds }),
-            });
-            const responseText = await res.text();
-            if (res.ok) {
-                console.log(`Ingestion expire API result: ${responseText}`);
-            } else {
-                console.error(`Ingestion expire API error: Status ${res.status} — ${responseText}`);
-            }
-        } catch (err) {
-            console.error('Failed to call ingestion expire API:', err instanceof Error ? err.message : String(err));
-        }
-    }
 
     // Community board handoff: expired external links go to the board's own
     // bulk_mark_inactive issue flow (exact applyLink strings — its matcher is
@@ -698,13 +637,11 @@ async function run() {
         }
 
         if (expiredJobs.length > 0) {
-            const expiredProduction = expiredJobs.filter(j => j.type !== 'discovered' && j.type !== 'processed');
-            const expiredProcessed = expiredJobs.filter(j => j.type === 'processed');
-            const expiredDiscovered = expiredJobs.filter(j => j.type === 'discovered');
+            const expiredProduction = expiredJobs.filter(j => j.type !== 'external');
+            const expiredExternal = expiredJobs.filter(j => j.type === 'external');
             msg += `\n\n🚨 <b>${expiredJobs.length} expired — auto-removed</b>`;
             if (expiredProduction.length > 0) msg += `\n• Production: ${expiredProduction.length}`;
-            if (expiredProcessed.length > 0) msg += `\n• Processed (pending): ${expiredProcessed.length}`;
-            if (expiredDiscovered.length > 0) msg += `\n• Discovered (new): ${expiredDiscovered.length}`;
+            if (expiredExternal.length > 0) msg += `\n• External board: ${expiredExternal.length}`;
         }
 
         if (reviewJobs.length > 0) {
@@ -720,7 +657,7 @@ async function run() {
         const boardBit = externalSourceStatus.startsWith('ok')
             ? externalSourceStatus
             : externalSourceStatus === 'not configured' ? 'skipped' : 'error';
-        msg += `\n\nSources: CDN ${cdnFeed.ok ? `ok (${cdnOpportunityCount})` : 'down'} · Ingestion ${ingestionSuccess ? 'ok' : 'down'} · Board ${boardBit}`;
+        msg += `\n\nSources: CDN ${cdnFeed.ok ? `ok (${cdnOpportunityCount})` : 'down'} · Board ${boardBit}`;
 
         console.log("Sending Telegram message:", msg);
         await sendTelegramMessage(msg);
