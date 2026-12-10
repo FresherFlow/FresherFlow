@@ -50,7 +50,7 @@ const COURSE_MAP: Array<{ pattern: RegExp; course: string; isPg?: boolean }> = [
  * Uses @fresherflow/parser for experience, passout years, and work mode extraction.
  */
 export function enrichJobRuleBased(
-    job: AtsJob | { title: string; company: string; description?: string; applyLink: string; location?: string }
+    job: AtsJob | { title: string; company: string; description?: string; applyLink: string; location?: string; jobFunction?: string }
 ): EnrichedJobPayload {
     const title = job.title || 'Software Engineer';
     const rawDesc = job.description || '';
@@ -108,7 +108,7 @@ export function enrichJobRuleBased(
     }
 
     // ── Job function ─────────────────────────────────────────────────────────
-    let jobFunction = (job as any).jobFunction || '';
+    let jobFunction = job.jobFunction || '';
     if (!jobFunction) {
         const roleMatch = textToScan.match(/Job Role\s*\n?\s*(.+)/i) || textToScan.match(/Job Function\s*\n?\s*(.+)/i);
         if (roleMatch) jobFunction = roleMatch[1].trim();
@@ -143,7 +143,7 @@ export function enrichJobRuleBased(
  * Can be extended to call an LLM when an API key is available.
  */
 export async function enrichJobPayload(
-    job: AtsJob | { title: string; company: string; description?: string; applyLink: string; location?: string }
+    job: AtsJob | { title: string; company: string; description?: string; applyLink: string; location?: string; jobFunction?: string }
 ): Promise<EnrichedJobPayload> {
     return enrichJobRuleBased(job);
 }

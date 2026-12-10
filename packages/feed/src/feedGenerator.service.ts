@@ -1,11 +1,75 @@
 import { prisma } from '@fresherflow/database';
-import { Prisma } from '@prisma/client';
+import { Prisma, type Opportunity } from '@prisma/client';
 import { OpportunityStatus, RecruitmentMethod, Sector, EmploymentType } from '@fresherflow/types';
 import { logger, getCompanySlug as deriveCompanySlug, normalizeCompanyName } from '@fresherflow/utils';
 import { StorageService } from './storage.service';
 import { getPublicSiteUrl } from './runtimeConfig';
 import { assertSitemapBaseUrl } from './sitemapBase';
 import { CompanyDirectoryService, type CompanyDirectoryEntry } from './companyDirectory.service';
+
+/**
+ * Row shape produced by `getFeedSelectFields()` — keep this list in sync
+ * with that select. Every DB-backed feed generator queries with that select,
+ * so its rows are assignable to this type without a cast.
+ */
+export type FeedOpportunityRow = Pick<
+    Opportunity,
+    | 'id' | 'slug' | 'category' | 'recruitmentMethod' | 'sector' | 'status'
+    | 'title' | 'company' | 'companyWebsite' | 'companyLogoUrl' | 'description'
+    | 'jobFunction' | 'employmentTypes' | 'tags'
+    | 'allowedDegrees' | 'allowedCourses' | 'allowedSpecializations'
+    | 'allowedPassoutYears' | 'requiredSkills' | 'experienceMin' | 'experienceMax'
+    | 'locations' | 'workMode'
+    | 'salaryMin' | 'salaryMax' | 'salaryRange' | 'salaryPeriod' | 'stipend' | 'incentives'
+    | 'applyLink' | 'sourceLink' | 'applicationDetails'
+    | 'postedAt' | 'publishedAt' | 'expiresAt' | 'expiredAt'
+    | 'registrationDeadline' | 'applicationDeadline' | 'updatedAt' | 'nextDriveAt' | 'endsAt'
+>;
+
+/**
+ * Input accepted by `mapFeedOpportunities`. Its callers supply three shapes:
+ *  - full `FeedOpportunityRow` payloads from the generators below,
+ *  - full scalar `Opportunity` rows (the worker's `uploadSingleJob` path),
+ *  - partial literals (tests, single-job uploads).
+ * So the selected fields are optional here, and the enum-typed fields are
+ * widened to `string`: Prisma enum members are assignable to `string`, and
+ * legacy callers pass plain strings (e.g. `category: 'WALKIN'`) which the
+ * mapper forwards opaquely. The trailing extras are fields the mapper reads
+ * when present even though the feed select does not fetch them, so they are
+ * `undefined` on DB-generated rows.
+ */
+export type FeedOpportunityInput = Omit<
+    Partial<FeedOpportunityRow>,
+    'category' | 'recruitmentMethod' | 'sector' | 'status' | 'workMode' | 'salaryPeriod' | 'employmentTypes' | 'allowedDegrees'
+> & {
+    category?: string;
+    recruitmentMethod?: string | null;
+    sector?: string;
+    status?: string;
+    workMode?: string | null;
+    salaryPeriod?: string;
+    employmentTypes?: readonly string[];
+    allowedDegrees?: readonly string[];
+    driveDetails?: unknown;
+    governmentJobDetails?: unknown;
+    events?: unknown;
+    user?: { role?: string } | null;
+    rawIngestions?: Array<{ reasonFlags?: string[]; createdBy?: unknown } & Record<string, unknown>>;
+    trendingScore?: number;
+    sharesCount?: number;
+    savesCount?: number;
+    clicksCount?: number;
+    commentsCount?: number;
+    notesHighlights?: string | null;
+    selectionProcess?: string | null;
+    companyStage?: string | null;
+    companySize?: string | null;
+    companyIndustry?: readonly string[] | null;
+    companyTopics?: readonly string[] | null;
+    userUsername?: string;
+    passoutYearMin?: number | null;
+    passoutYearMax?: number | null;
+};
 
 export class FeedGeneratorService {
     private static readonly companySlugMap = new Map<string, string>();
@@ -215,11 +279,11 @@ export class FeedGeneratorService {
         };
     }
 
-    public static mapFeedOpportunities(opportunities: Record<string, unknown>[]) {
-        return opportunities.map((opp: Record<string, unknown>) => {
+    public static mapFeedOpportunities(opportunities: FeedOpportunityInput[]) {
+        return opportunities.map((opp: FeedOpportunityInput) => {
             let isReferral = false;
             let referredByUsername: string | undefined = undefined;
-            const { rawIngestions, user, trendingScore, sharesCount, savesCount, clicksCount, commentsCount, driveDetails, governmentJobDetails, events, tags, notesHighlights, selectionProcess, companyStage, companySize, companyIndustry, companyTopics, salaryMin, salaryMax, salaryRange, stipend, incentives, sourceLink, expiredAt, registrationDeadline, applicationDeadline, nextDriveAt, endsAt, userUsername, rawIngestions: ri, ...rest } = opp as any;
+            const { rawIngestions, user, driveDetails, governmentJobDetails, tags, salaryMin, salaryMax, salaryRange, stipend, incentives, sourceLink, registrationDeadline, applicationDeadline, ...rest } = opp;
             // Keep only essential fields - remove null/empty placeholder data            // Build clean object, explicitly checking for null/undefined values            const cleanObject: Record<string, unknown> = {
                 id: rest.id,
                 slug: rest.slug,
@@ -301,7 +365,7 @@ export class FeedGeneratorService {
                 select: this.getFeedSelectFields(),
             });
 
-            const mappedOpportunities = this.mapFeedOpportunities(opportunities as unknown as Record<string, unknown>[]);
+            const mappedOpportunities = this.mapFeedOpportunities(opportunities);
             return { opportunities: mappedOpportunities, timestamp: Date.now(), generatedAt: new Date().toISOString(), count: opportunities.length };
         });
     }
@@ -324,7 +388,7 @@ export class FeedGeneratorService {
                 select: this.getFeedSelectFields(),
             });
 
-            const mappedOpportunities = this.mapFeedOpportunities(opportunities as unknown as Record<string, unknown>[]);
+            const mappedOpportunities = this.mapFeedOpportunities(opportunities);
             return { opportunities: mappedOpportunities, timestamp: Date.now(), generatedAt: new Date().toISOString(), count: opportunities.length };
         });
     }
@@ -354,7 +418,7 @@ export class FeedGeneratorService {
                 select: this.getFeedSelectFields(),
             });
 
-            const mappedOpportunities = this.mapFeedOpportunities(opportunities as unknown as Record<string, unknown>[]);
+            const mappedOpportunities = this.mapFeedOpportunities(opportunities);
             return { opportunities: mappedOpportunities, timestamp: Date.now(), generatedAt: new Date().toISOString(), count: opportunities.length };
         });
     }
@@ -374,7 +438,7 @@ export class FeedGeneratorService {
                 select: this.getFeedSelectFields(),
             });
 
-            const mappedOpportunities = this.mapFeedOpportunities(opportunities as unknown as Record<string, unknown>[]);
+            const mappedOpportunities = this.mapFeedOpportunities(opportunities);
             return { opportunities: mappedOpportunities, timestamp: Date.now(), generatedAt: new Date().toISOString(), count: opportunities.length };
         });
     }
@@ -436,7 +500,7 @@ export class FeedGeneratorService {
                 select: this.getFeedSelectFields(),
             });
 
-            const mapped = this.mapFeedOpportunities(opportunities as unknown as Record<string, unknown>[]);
+            const mapped = this.mapFeedOpportunities(opportunities);
             const indexOpps = this.projectFeedIndex(mapped);
             return { opportunities: indexOpps, timestamp: Date.now(), generatedAt: new Date().toISOString(), count: indexOpps.length };
         });
@@ -460,7 +524,7 @@ export class FeedGeneratorService {
             });
 
             if (!opportunity) return null;
-            return this.mapFeedOpportunities([opportunity as unknown as Record<string, unknown>])[0] ?? null;
+            return this.mapFeedOpportunities([opportunity])[0] ?? null;
         });
     }
 
@@ -518,7 +582,7 @@ export class FeedGeneratorService {
                 select: this.getFeedSelectFields(),
             });
 
-            const mappedOpportunities = this.mapFeedOpportunities(opportunities as unknown as Record<string, unknown>[]);
+            const mappedOpportunities = this.mapFeedOpportunities(opportunities);
 
             interface MappedFeedOpportunity {
                 [key: string]: unknown;

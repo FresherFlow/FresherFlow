@@ -66,8 +66,8 @@ export async function collectDorkSearches(options: {
         }
       }
     }
-  } catch (err: any) {
-    console.warn(`[Dorker] Execution error: ${err.message}`);
+  } catch (err) {
+    console.warn(`[Dorker] Execution error: ${(err as Error).message}`);
   } finally {
     if (browser) await browser.close().catch(() => {});
   }

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 // Shared Types - Single Source of Truth
 // Apps can import from here. This package NEVER imports from apps.
 
@@ -54,6 +53,23 @@ import {
 
 export * from './enums.js';
 
+/**
+ * A JSON-serializable value.
+ *
+ * The loose government detail blocks on `GovernmentJobDetails` below are
+ * `z.any()` in the API's `opportunitySchema` and stored in Prisma `Json`
+ * columns, so the real contract is "whatever JSON the payload carried".
+ * `JsonValue` states that contract without `any` (mirrors the API's
+ * `AdminJsonValue`): consumers must narrow before reading sub-fields.
+ */
+export type JsonValue =
+    | string
+    | number
+    | boolean
+    | null
+    | JsonValue[]
+    | { [key: string]: JsonValue };
+
 // ========================================
 // CORE ENTITY TYPES
 // ========================================
@@ -62,6 +78,8 @@ export interface User {
     id: string;
     email?: string;
     fullName: string | null;
+    firstName?: string | null;
+    lastName?: string | null;
     role: Role;
     trustLevel?: UserTrustLevel;
     createdAt: Date | string;
@@ -119,7 +137,7 @@ export interface Profile {
     linkedinUrl?: string | null;
     portfolioUrl?: string | null;
     avatarUrl?: string | null;
-    githubPinnedRepos?: any | null;
+    githubPinnedRepos?: JsonValue | null;
     openToRecruiters?: boolean | null;
     expectedCtc?: number | null;
     resumeUrl?: string | null;
@@ -301,6 +319,7 @@ export interface GovernmentVacancy {
 }
 
 export interface GovernmentExamDates {
+    [key: string]: string | undefined;
     prelims?: string;
     mains?: string;
     skillTest?: string;
@@ -333,6 +352,130 @@ export interface GovernmentEligibilityDetails {
     additional?: string[];
 }
 
+export interface GovernmentAgeRelaxationRule {
+    category?: string;
+    years?: number | string;
+    relaxation?: string | number;
+    relaxationYears?: string | number;
+    rule?: string;
+    notes?: string;
+    [key: string]: unknown;
+}
+
+export interface GovernmentFeeRow {
+    category: string;
+    amount: string | number;
+}
+
+export interface GovernmentFeeBreakdown {
+    rows?: GovernmentFeeRow[];
+    paymentModes?: string[];
+    notes?: string;
+    [key: string]: unknown;
+}
+
+export interface GovernmentPhysicalStandardRow {
+    category?: string;
+    value?: string | number;
+}
+
+export interface GovernmentPhysicalRunningRow {
+    category?: string;
+    distance?: string | number;
+    time?: string | number;
+    duration?: string | number;
+}
+
+export interface GovernmentPhysicalVisionRow {
+    standard?: string;
+    category?: string;
+    value?: string | number;
+    distant?: string | number;
+    near?: string | number;
+}
+
+export interface GovernmentPhysicalStandards {
+    height?: GovernmentPhysicalStandardRow[];
+    chest?: GovernmentPhysicalStandardRow[];
+    weight?: GovernmentPhysicalStandardRow[];
+    running?: GovernmentPhysicalRunningRow[];
+    vision?: GovernmentPhysicalVisionRow[];
+    medical?: string;
+    notes?: string;
+    [key: string]: unknown;
+}
+
+export interface GovernmentImportantDates {
+    applicationStartDate?: string;
+    applicationEndDate?: string;
+    examDate?: string;
+    admitCardDate?: string;
+    resultDate?: string;
+    notificationDate?: string;
+    feePaymentDeadline?: string;
+    [key: string]: unknown;
+}
+
+export interface GovernmentExamSubject {
+    name?: string;
+    questions?: number | string;
+    marks?: number | string;
+    sectionTimeMinutes?: number;
+    syllabus?: string[];
+}
+
+export interface GovernmentExamTier {
+    name?: string;
+    mode?: string;
+    durationMinutes?: number | string;
+    totalQuestions?: number | string;
+    totalMarks?: number | string;
+    negativeMarking?: number | string | null;
+    notes?: string;
+    subjects?: GovernmentExamSubject[];
+}
+
+export interface GovernmentExamPattern {
+    tiers?: GovernmentExamTier[];
+    [key: string]: unknown;
+}
+
+export interface GovernmentSelectionStage {
+    name?: string;
+    qualifying?: boolean;
+    description?: string;
+    notes?: string;
+}
+
+export interface GovernmentExamCenterRegion {
+    region: string;
+    states?: string | string[];
+    website: string;
+}
+
+export interface GovernmentFaq {
+    question: string;
+    answer: string;
+}
+
+export interface GovernmentExtraMetadata {
+    salaryTable?: unknown;
+    syllabusTable?: unknown;
+    promotionPath?: string | string[];
+    regions?: GovernmentExamCenterRegion[] | string;
+    examCenterRegions?: GovernmentExamCenterRegion[];
+    preparationTips?: string | string[];
+    faqs?: GovernmentFaq[];
+    postWiseSalary?: Array<{
+        post?: string;
+        payLevel?: string | number;
+        payScale?: string | number;
+        grossSalary?: string | number;
+    }>;
+    helpline?: string;
+    [key: string]: unknown;
+}
+
 export interface GovernmentJobDetails {
     id?: string;
     opportunityId?: string;
@@ -353,9 +496,9 @@ export interface GovernmentJobDetails {
     
     vacancyCount?: number;
     vacancyNature?: VacancyNature;
-    vacancyBreakdown?: any; // Replace with specific type if needed
-    categoryVacancies?: any;
-    cutOffMarks?: any;       // [{ year, category, marks }]
+    vacancyBreakdown?: JsonValue;
+    categoryVacancies?: JsonValue;
+    cutOffMarks?: JsonValue; // e.g. [{ year, category, marks }] or cutoff tiers; shape varies by posting
     
     payLevel?: string;
     payScale?: string;
@@ -363,44 +506,44 @@ export interface GovernmentJobDetails {
     allowances?: string[];
     
     applicationFee?: string;
-    applicationFeeDetails?: any;
-    feeBreakdown?: any;
+    applicationFeeDetails?: GovernmentApplicationFee;
+    feeBreakdown?: GovernmentFeeBreakdown;
     
     ageMin?: number;
     ageMax?: number;
     ageRelaxation?: string;
-    ageRelaxationRules?: any;
+    ageRelaxationRules?: GovernmentAgeRelaxationRule[];
     
-    eligibilityDetails?: any;
-    qualificationDetails?: any;
-    physicalStandards?: any;
+    eligibilityDetails?: GovernmentEligibilityDetails;
+    qualificationDetails?: JsonValue;
+    physicalStandards?: GovernmentPhysicalStandards;
     
-    cadreDetails?: any;
-    postPreferences?: any;
-    serviceBond?: any;
+    cadreDetails?: JsonValue;
+    postPreferences?: JsonValue;
+    serviceBond?: JsonValue;
     
     reservationNotes?: string;
-    reservationDetails?: any;
+    reservationDetails?: JsonValue;
     importantInstructions?: string;
     
     applicationStartDate?: string;
     applicationEndDate?: string;
     examDate?: string;
-    examDates?: any;
-    examStages?: any;
-    importantDates?: any;
+    examDates?: GovernmentExamDates;
+    examStages?: GovernmentExamStage[];
+    importantDates?: GovernmentImportantDates;
     admitCardDate?: string;
     resultDate?: string;
     
     examCenters?: string[];
-    examPattern?: any;
-    selectionStages?: any;
-    skillTests?: any;
+    examPattern?: GovernmentExamPattern;
+    selectionStages?: Array<string | GovernmentSelectionStage>;
+    skillTests?: JsonValue;
     
     requiredDocuments?: string[];
-    requiredDocumentDetails?: any;
+    requiredDocumentDetails?: GovernmentRequiredDocument[];
     
-    referenceLinks?: any;
+    referenceLinks?: JsonValue;
     officialSourceVerified?: boolean;
     sourceLastCheckedAt?: string | Date;
     notificationPdfUrl?: string;
@@ -410,7 +553,7 @@ export interface GovernmentJobDetails {
     syllabusUrl?: string;
     previousPapersUrl?: string;
     
-    extraMetadata?: any;
+    extraMetadata?: GovernmentExtraMetadata;
     seoTags?: string[];
     
     extractionConfidence?: number;
@@ -1093,6 +1236,39 @@ export interface OpportunityCardDTO {
     };
 }
 
+/**
+ * Structural row read by the public feed list (filters, search, cards, walk-in
+ * map/board). OpportunityCardDTO plus the fields those list-side readers
+ * actually read but the card DTO omits. A full Opportunity is assignable to
+ * this row; detail-only fields (e.g. applicationDetails, selectionProcess)
+ * are deliberately absent - the detail pane upgrades a row seed to the full
+ * record via its shard fetch. vacancyCount (full-row key) and
+ * totalVacancies (DTO rename) both appear on government rows.
+ */
+export interface FeedOpportunityRow extends Omit<OpportunityCardDTO, 'walkInDetails' | 'governmentJobDetails'> {
+    walkInDetails?: Omit<GroupedWalkInDetails, 'expiryDate'> & {
+        expiryDate?: string | Date | null;
+        techCluster?: string | null;
+    };
+    driveDetails?: DriveDetails;
+    governmentJobDetails?: OpportunityCardDTO['governmentJobDetails'] & Partial<GovernmentJobDetails>;
+    description?: string | null;
+    sourceLink?: string | null;
+    experienceMin?: number | null;
+    experienceMax?: number | null;
+    experienceRange?: { min?: number | null; max?: number | null } | null;
+    allowedSpecializations?: string[] | null;
+    jobFunction?: string | null;
+    salary?: { min?: number | null; max?: number | null } | null;
+    events?: OpportunityEvent[];
+    isSaved?: boolean;
+    actions?: UserAction[];
+    distanceKm?: number | null;
+    matchScore?: number;
+    matchReason?: string;
+    isEligible?: boolean;
+}
+
 // A user applying to a job, registering for a hackathon and enrolling in a
 // scholarship are the same act, so one record covers every category.
 export interface OpportunityApplication {
@@ -1345,8 +1521,8 @@ export interface GroupedGovernmentDetails {
     examName?: string;
     postName?: string;
     vacancyCount?: number;
-    vacancyBreakdown?: any;
-    vacancies?: any;
+    vacancyBreakdown?: JsonValue;
+    vacancies?: JsonValue;
     payLevel?: string;
     payScale?: string;
     basicPay?: number;

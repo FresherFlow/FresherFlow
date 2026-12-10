@@ -327,8 +327,8 @@ export async function collectWalkinDrives(options: {
           }
         }
       }
-    } catch (e: any) {
-      console.warn(`  └─ Feed error: ${feed.name}: ${e.message}`);
+    } catch (e) {
+      console.warn(`  └─ Feed error: ${feed.name}: ${(e as Error).message}`);
     }
   }
 
@@ -535,8 +535,8 @@ export async function collectWalkinDrives(options: {
             }
           }
         }
-      } catch (err: any) {
-        console.warn(`  └─ [LinkedIn] Error for "${query}": ${err.message}`);
+      } catch (err) {
+        console.warn(`  └─ [LinkedIn] Error for "${query}": ${(err as Error).message}`);
       }
     }
   }

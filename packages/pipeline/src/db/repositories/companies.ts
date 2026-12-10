@@ -201,7 +201,7 @@ export async function resolveAndAttachCompanies(
                          last_hiring_date = NOW(),
                          freshers_score = COALESCE(EXCLUDED.freshers_score, company_statistics.freshers_score),
                          updated_at = NOW()`,
-                         [companyId, (job as any).fresherScore || (job as any).fresher_score || 80]
+                         [companyId, job.fresherScore || job.fresher_score || 80]
                     );
                 } catch {
                     // Ignore statistics upsert non-critical errors
@@ -214,7 +214,7 @@ export async function resolveAndAttachCompanies(
 
                 // Attach company_id to job
                 job.companyId = companyId;
-                (job as any).company_id = companyId;
+                job.company_id = companyId;
 
                 // Bookkeeping stats
                 stats.company_resolved++;

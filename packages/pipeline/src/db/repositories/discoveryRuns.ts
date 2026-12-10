@@ -24,7 +24,7 @@ export async function finishRun(
     failed: number;
     duration_ms: number;
     status: 'COMPLETED' | 'FAILED';
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
   }
 ) {
   if (!runId || !hasDb) return;

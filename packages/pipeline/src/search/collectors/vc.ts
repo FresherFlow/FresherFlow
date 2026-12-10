@@ -32,8 +32,8 @@ export async function collectVcStartupPortals(): Promise<AtsJob[]> {
               source: `GetroVC (${c.name})`,
               sourceType: 'AGGREGATOR' as const,
             }));
-          } catch (err: any) {
-            console.warn(`  └─ [GetroVC] Failed fetching ${c.name}: ${err.message}`);
+          } catch (err) {
+            console.warn(`  └─ [GetroVC] Failed fetching ${c.name}: ${(err as Error).message}`);
             return [];
           }
         })
@@ -41,8 +41,8 @@ export async function collectVcStartupPortals(): Promise<AtsJob[]> {
       const flatGetro = getroResults.flat();
       console.log(`  └─ [GetroVC] Fetched ${flatGetro.length} roles (Blume, Accel, GC)`);
       allVcJobs.push(...flatGetro);
-    } catch (e: any) {
-      console.error(`  └─ [GetroVC] Error: ${e.message}`);
+    } catch (e) {
+      console.error(`  └─ [GetroVC] Error: ${(e as Error).message}`);
     }
   }
 
@@ -58,8 +58,8 @@ export async function collectVcStartupPortals(): Promise<AtsJob[]> {
               source: `ConsiderVC (${p.name})`,
               sourceType: 'AGGREGATOR' as const,
             }));
-          } catch (err: any) {
-            console.warn(`  └─ [ConsiderVC] Failed fetching ${p.name}: ${err.message}`);
+          } catch (err) {
+            console.warn(`  └─ [ConsiderVC] Failed fetching ${p.name}: ${(err as Error).message}`);
             return [];
           }
         })
@@ -67,8 +67,8 @@ export async function collectVcStartupPortals(): Promise<AtsJob[]> {
       const flatConsider = considerResults.flat();
       console.log(`  └─ [ConsiderVC] Fetched ${flatConsider.length} roles (Lightspeed, Nexus, Bessemer)`);
       allVcJobs.push(...flatConsider);
-    } catch (e: any) {
-      console.error(`  └─ [ConsiderVC] Error: ${e.message}`);
+    } catch (e) {
+      console.error(`  └─ [ConsiderVC] Error: ${(e as Error).message}`);
     }
   }
 

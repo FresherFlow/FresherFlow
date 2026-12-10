@@ -27,6 +27,7 @@
     "build": "tsc -p tsconfig.build.json ",
     "dev": "tsc -w",
     "lint": "eslint .",
+    "typecheck": "tsc --noEmit -p tsconfig.build.json",
     "test": "vitest run"
   },
   "dependencies": {

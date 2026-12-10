@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { OpportunityCategory, EmploymentType, ResourceItemStatus, ResourceSector, type Opportunity, type SharedResource } from '@fresherflow/types';
+import { opportunitiesApi } from '@fresherflow/api-client';
 import { 
   readSavedJobs, 
   saveSavedJobs, 
@@ -101,15 +102,16 @@ export const SavedProvider: React.FC<{
             if (existing && existing.title && existing.title !== 'Saved Job') {
               updatedJobs.push(existing);
             } else {
-              updatedJobs.push({
-                id,
-                title: 'Saved Job',
-                company: 'Details loading...',
-                category: OpportunityCategory.EMPLOYMENT,
-                employmentTypes: [EmploymentType.FULL_TIME],
-                locations: ['Remote'],
-                expiresAt: '',
-              } as unknown as Opportunity);
+              try {
+                const detail = await opportunitiesApi.get(id);
+                const fetched = ((detail as any)?.data ?? detail) as Opportunity | undefined;
+                if (fetched && typeof fetched === "object" && fetched.id) {
+                  updatedJobs.push(fetched);
+                  void saveDetailCache(fetched);
+                }
+              } catch {
+                // Skip unresolved id instead of inserting dummy placeholder data
+              }
             }
           }
         }
@@ -147,19 +149,7 @@ export const SavedProvider: React.FC<{
         if (existing && existing.title && existing.title !== 'Saved Resource') {
           updatedResources.push(existing);
         } else {
-          updatedResources.push({
-            id,
-            title: 'Saved Resource',
-            description: '',
-            company: null,
-            skills: [],
-            tags: [],
-            status: ResourceItemStatus.APPROVED,
-            sector: ResourceSector.PRIVATE,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-            items: []
-          });
+          /* skip unresolved resource id instead of dummy placeholder */
         }
       }
 

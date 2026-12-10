@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseJobText } from '../index.js';
-import { OpportunityType, WorkMode } from '@fresherflow/types';
+import { OpportunityCategory, WorkMode } from '@fresherflow/types';
 
 describe('Job Parser Logic', () => {
   it('should extract title and company accurately', () => {
@@ -22,7 +22,11 @@ describe('Job Parser Logic', () => {
       Stipend: 25k per month
     `;
     const result = parseJobText(text);
-    expect(result.type).toBe(OpportunityType.INTERNSHIP);
+    // Taxonomy v2: the old single type enum is gone. Internship is no
+    // longer a type — extractClassification maps internship/stipend text to
+    // the EMPLOYMENT category (INTERNSHIP survives only as a downstream
+    // EmploymentType, which ParsedJob does not emit).
+    expect(result.category).toBe(OpportunityCategory.EMPLOYMENT);
   });
 
   it('should detect Remote work mode', () => {

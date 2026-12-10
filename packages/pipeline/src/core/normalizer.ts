@@ -586,7 +586,8 @@ export function postProcessNormalize(job: ExtractedJob, _fullText: string): Extr
         for (const rawLoc of job.locations) {
             let s: string;
             if (typeof rawLoc === 'object' && rawLoc !== null) {
-                s = (rawLoc as any).city || (rawLoc as any).name || (rawLoc as any).region || '';
+                const locObj = rawLoc as unknown as { city?: string; name?: string; region?: string };
+                s = locObj.city || locObj.name || locObj.region || '';
             } else if (typeof rawLoc === 'string') {
                 s = rawLoc;
             } else {
@@ -623,9 +624,9 @@ export function postProcessNormalize(job: ExtractedJob, _fullText: string): Extr
     if (!job.workMode) {
         const hasRemoteLocation = job.locations?.some(loc => loc.toLowerCase() === 'remote');
         if (hasRemoteLocation) {
-            job.workMode = 'REMOTE' as any;
+            job.workMode = WorkMode.REMOTE;
         } else {
-            job.workMode = (extractWorkMode(_fullText || '') || 'ONSITE') as any;
+            job.workMode = extractWorkMode(_fullText || '') || WorkMode.ONSITE;
         }
     }
 

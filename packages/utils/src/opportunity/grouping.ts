@@ -13,6 +13,7 @@ import type {
     SalaryPeriod,
     RecruitmentMethod,
     OpportunityCategory,
+    EmploymentType,
 } from '@fresherflow/types';
 import { LinkHealth } from '@fresherflow/types';
 import { slugify } from '../slugify.js';
@@ -37,7 +38,7 @@ interface GroupingOpportunityInput {
     companyTopics?: string[] | null;
 
     jobFunction?: string | null;
-    employmentType?: string | null;
+    employmentType?: EmploymentType | null;
     workMode?: GroupedOpportunity['workMode'];
 
     locations?: string[] | null;
@@ -135,7 +136,7 @@ export function toGroupedOpportunity(raw: GroupingOpportunityInput): GroupedOppo
         },
 
         jobFunction: cleanMaybe(raw.jobFunction),
-        employmentTypes: raw.employmentType ? [raw.employmentType as any] : undefined,
+        employmentTypes: raw.employmentType ? [raw.employmentType] : undefined,
         workMode: cleanMaybe(raw.workMode),
         locations: cleanArray(raw.locations),
 

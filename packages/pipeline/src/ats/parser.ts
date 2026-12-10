@@ -10,6 +10,7 @@ import {
 
 import { isPotentialFresherJob, isLocationIndiaOrRemote, scoreJobDescription, isSeniorJob, env } from '@fresherflow/utils';
 import { normalizeUrl } from '../utils/url.js';
+import type { RunStats } from '../core/state.js';
 
 export interface AtsRegistry {
     [key: string]: Record<string, string> | undefined;
@@ -27,8 +28,8 @@ export async function withConcurrency<T>(
             const task = queue.shift()!;
             try {
                 results.push(await task());
-            } catch (err: any) {
-                console.warn(`Worker task crashed: ${err.message}`);
+            } catch (err) {
+                console.warn(`Worker task crashed: ${(err as Error).message}`);
             }
         }
     }
@@ -45,7 +46,7 @@ async function runProvider(
     name: string,
     slug: string,
     companies: Record<string, string>,
-    stats: any,
+    stats: RunStats,
     knownLinks: Set<string>,
     visitedSet: Set<string>
 ): Promise<AtsJob[]> {
@@ -97,7 +98,7 @@ async function runProvider(
                 location: 'India',
                 resultsWanted: 50,
                 requestTimeout, // seconds; env-configurable, 10s default
-                descriptionFormat: 'PLAIN' as any,
+                descriptionFormat: 'PLAIN' as NonNullable<ScraperInputDto['descriptionFormat']>,
                 proxies,
             });
 
@@ -145,8 +146,9 @@ async function runProvider(
                 console.log(`  -> ${companyName}: ${jobs.length} total, ${fresherJobs.length} fresher, ${finalJobs.length} passed scorer`);
             }
             return finalJobs;
-        } catch (err: any) {
-            const isRateLimit = err.message?.includes('429') || err.message?.includes('rate-limit') || err.message?.includes('Too Many Requests');
+        } catch (err) {
+            const errMessage = (err as { message?: string }).message;
+            const isRateLimit = errMessage?.includes('429') || errMessage?.includes('rate-limit') || errMessage?.includes('Too Many Requests');
             if (isRateLimit) {
                 consecutive429++;
                 if (consecutive429 >= 3) {
@@ -184,7 +186,7 @@ export interface AtsDiscoveryHooks {
 
 export async function runAtsDiscovery(
     registry: AtsRegistry,
-    stats: any,
+    stats: RunStats,
     knownLinks: Set<string>,
     visitedApplyLinks: string[],
     hooks?: AtsDiscoveryHooks,
@@ -270,8 +272,8 @@ export async function runDirectCompanyDiscovery(
 
             console.log(`     ✅ ${key}: Scraped ${jobs.length} jobs, ${finalJobs.length} eligible fresher jobs`);
             return finalJobs;
-        } catch (e: any) {
-            console.warn(`     ⚠️ ${key} scrape notice: ${e.message}`);
+        } catch (e) {
+            console.warn(`     ⚠️ ${key} scrape notice: ${(e as Error).message}`);
             return [];
         }
     });

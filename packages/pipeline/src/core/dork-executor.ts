@@ -149,8 +149,8 @@ async function ddgFetchPage(query: string, pageIndex: number): Promise<string[]>
             headers: { 'User-Agent': SETTINGS.duckduckgo.userAgent },
             signal: AbortSignal.timeout(25000),
         });
-    } catch (err: any) {
-        console.warn(`[Dorker] DuckDuckGo fetch failed: ${err.message}`);
+    } catch (err) {
+        console.warn(`[Dorker] DuckDuckGo fetch failed: ${(err as Error).message}`);
         return [];
     }
 
@@ -185,8 +185,8 @@ async function bingFetchPage(query: string, pageIndex: number): Promise<string[]
             },
             signal: AbortSignal.timeout(25000),
         });
-    } catch (err: any) {
-        console.warn(`[Dorker] Bing fetch failed: ${err.message}`);
+    } catch (err) {
+        console.warn(`[Dorker] Bing fetch failed: ${(err as Error).message}`);
         return [];
     }
 
@@ -291,8 +291,7 @@ function safeB64Decode(b64: string): string | null {
         if (typeof Buffer !== 'undefined') {
             return Buffer.from(padded, 'base64').toString('utf8');
         }
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return (globalThis as any).atob(padded);
+        return (globalThis as { atob: (data: string) => string }).atob(padded);
     } catch {
         return null;
     }

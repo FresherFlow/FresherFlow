@@ -1,7 +1,83 @@
 import { pool, hasDb } from '../pool.js';
 import { parseJobUrl } from '@fresherflow/parser';
+import type { MatchedClusterResult, ParsedWalkInDetails } from '@fresherflow/utils';
 
-export async function upsertJobs(jobs: any[], runId: string | null) {
+/**
+ * Input row for upsertJobs: the union of fields the mapper below actually
+ * reads. Callers pass AtsJob rows (search/storage), DiscoveredJobEntry rows
+ * (job-discovery), or ad-hoc walk-in literals (ingestion) — every field is
+ * optional except applyLink, which the conflict targets require.
+ */
+export interface DiscoveredJobInput {
+  applyLink: string;
+  source?: string;
+  sourceType?: string;
+  site?: string | null;
+  atsId?: string | null;
+  externalId?: string | null;
+  company?: string | null;
+  title?: string;
+  location?: string | null;
+  employmentType?: string | null;
+  fresherScore?: number | null;
+  reviewRequired?: boolean;
+  department?: string | null;
+  batchYear?: string | null;
+  degree?: string | null;
+  skills?: string[] | null;
+  tags?: string[];
+  companyStage?: string | null;
+  companyIndustry?: string | null;
+  companyLogo?: string | null;
+  companyUrl?: string | null;
+  companyUrlDirect?: string | null;
+  companyNumEmployees?: string | null;
+  jobFunction?: string | null;
+  parsedLocation?: { city?: string; country?: string; region?: string } | null;
+  locationCity?: string | null;
+  locationCountry?: string | null;
+  locationRegion?: string | null;
+  atsText?: string | null;
+  description?: string | null;
+  rawHtml?: string | null;
+  descriptionSource?: string | null;
+  experienceLevel?: string | null;
+  experienceRange?: string | null;
+  experienceYears?: number | null;
+  isRemote?: boolean;
+  workFromHomeType?: string | null;
+  jobType?: string | string[] | null;
+  listingType?: string | null;
+  jobLevel?: string | null;
+  boardToken?: string | null;
+  sourceUrl?: string | null;
+  jobUrlDirect?: string | null;
+  applyUrl?: string | null;
+  salaryMin?: number | null;
+  salaryMax?: number | null;
+  compensation?: { minAmount?: number; maxAmount?: number; currency?: string; interval?: string } | null;
+  salaryCurrency?: string | null;
+  salaryInterval?: string | null;
+  salarySource?: string | null;
+  emails?: string[] | string | null;
+  vacancyCount?: number | null;
+  team?: string | null;
+  postedAt?: string | null;
+  venueAddress?: string | null;
+  walkInDetails?: ParsedWalkInDetails | null;
+  clusterName?: string | null;
+  cluster?: MatchedClusterResult | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  walkinDate?: string | null;
+  walkinTime?: string | null;
+  reportingTime?: string | null;
+  contactPerson?: string | null;
+  contactPhone?: string | null;
+  requiredDocs?: string | string[] | null;
+}
+
+export async function upsertJobs(jobs: DiscoveredJobInput[], runId: string | null) {
   if (!hasDb || jobs.length === 0) return;
 
 
@@ -159,10 +235,10 @@ export async function upsertJobs(jobs: any[], runId: string | null) {
                  updated_at = EXCLUDED.updated_at,
                  last_seen_at = EXCLUDED.last_seen_at` +
               UPSERT_GROUPS.map(c => `,\n                ${c} = COALESCE(EXCLUDED.${c}, discovered_jobs.${c})`).join(''),
-              COLUMNS.map((c: string) => (row as any)[c])
+              COLUMNS.map((c) => (row as unknown as Record<string, unknown>)[c])
             );
-          } catch (error: any) {
-            console.error('Error upserting jobs (with external_id):', error.message);
+          } catch (error) {
+            console.error('Error upserting jobs (with external_id):', (error as Error).message);
           }
         }
       }
@@ -176,10 +252,10 @@ export async function upsertJobs(jobs: any[], runId: string | null) {
                  updated_at = EXCLUDED.updated_at,
                  last_seen_at = EXCLUDED.last_seen_at` +
               UPSERT_GROUPS.map(c => `,\n                ${c} = COALESCE(EXCLUDED.${c}, discovered_jobs.${c})`).join(''),
-              COLUMNS.map((c: string) => (row as any)[c])
+              COLUMNS.map((c) => (row as unknown as Record<string, unknown>)[c])
             );
-          } catch (error: any) {
-            console.error('Error upserting jobs (without external_id):', error.message);
+          } catch (error) {
+            console.error('Error upserting jobs (without external_id):', (error as Error).message);
           }
         }
       }

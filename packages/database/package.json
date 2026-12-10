@@ -10,7 +10,8 @@
     "build": "prisma generate --schema=prisma/schema.prisma && tsc",
     "db:generate": "prisma generate --schema=prisma/schema.prisma",
     "db:push": "prisma db push",
-    "lint": "eslint src"
+    "lint": "eslint src",
+    "typecheck": "prisma generate --schema=prisma/schema.prisma && tsc --noEmit"
   },
   "dependencies": {
     "@fresherflow/utils": "^1.0.0",

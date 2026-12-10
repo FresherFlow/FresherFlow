@@ -1,6 +1,36 @@
 import { AtsJob } from '@fresherflow/plugins';
 import { BOARD_SCRAPER_REGISTRY, ScraperInputDto } from '@fresherflow/plugins';
 
+interface RemotiveJob {
+  title?: string;
+  company_name?: string;
+  candidate_required_location?: string;
+  url?: string;
+  description?: string;
+  publication_date?: string;
+}
+
+interface HimalayasJob {
+  title?: string;
+  companyName?: string;
+  locationRestrictions?: string[];
+  applicationUrl?: string;
+  url?: string;
+  description?: string;
+  excerpt?: string;
+  pubDate?: number;
+}
+
+interface JobicyJob {
+  jobTitle?: string;
+  companyName?: string;
+  jobGeo?: string;
+  url?: string;
+  jobDescription?: string;
+  jobExcerpt?: string;
+  pubDate?: string;
+}
+
 /**
  * High-speed Zero-Auth public feeds: RemoteOK, WeWorkRemotely, HackerNews, Remotive, Himalayas, Jobicy
  */
@@ -38,8 +68,8 @@ export async function collectPublicFeeds(options: {
             sourceType: 'AGGREGATOR' as const,
             isRemote: true,
           }));
-        } catch (err: any) {
-          console.warn(`[Feeds] RemoteOK error: ${err.message}`);
+        } catch (err) {
+          console.warn(`[Feeds] RemoteOK error: ${(err as Error).message}`);
           return [];
         }
       },
@@ -69,8 +99,8 @@ export async function collectPublicFeeds(options: {
             sourceType: 'AGGREGATOR' as const,
             isRemote: true,
           }));
-        } catch (err: any) {
-          console.warn(`[Feeds] WeWorkRemotely error: ${err.message}`);
+        } catch (err) {
+          console.warn(`[Feeds] WeWorkRemotely error: ${(err as Error).message}`);
           return [];
         }
       },
@@ -100,8 +130,8 @@ export async function collectPublicFeeds(options: {
             sourceType: 'AGGREGATOR' as const,
             isRemote: true,
           }));
-        } catch (err: any) {
-          console.warn(`[Feeds] HackerNews error: ${err.message}`);
+        } catch (err) {
+          console.warn(`[Feeds] HackerNews error: ${(err as Error).message}`);
           return [];
         }
       },
@@ -115,9 +145,9 @@ export async function collectPublicFeeds(options: {
           const url = 'https://remotive.com/api/remote-jobs?category=software-dev';
           const resp = await fetch(url, { signal: AbortSignal.timeout(15000) });
           if (!resp.ok) return [];
-                    const data: any = await resp.json();
+          const data = (await resp.json()) as { jobs?: RemotiveJob[] };
           const rawJobs = Array.isArray(data?.jobs) ? data.jobs : [];
-          return rawJobs.slice(0, limit).map((j: any) => ({
+          return rawJobs.slice(0, limit).map((j) => ({
             title: j.title || '',
             company: j.company_name || 'Unknown',
             location: j.candidate_required_location || 'Remote',
@@ -129,8 +159,8 @@ export async function collectPublicFeeds(options: {
             sourceType: 'AGGREGATOR' as const,
             isRemote: true,
           }));
-        } catch (err: any) {
-          console.warn(`[Feeds] Remotive error: ${err.message}`);
+        } catch (err) {
+          console.warn(`[Feeds] Remotive error: ${(err as Error).message}`);
           return [];
         }
       },
@@ -144,9 +174,9 @@ export async function collectPublicFeeds(options: {
           const url = 'https://himalayas.app/jobs/api?seniority=entry-level&limit=30';
           const resp = await fetch(url, { signal: AbortSignal.timeout(15000) });
           if (!resp.ok) return [];
-          const data: any = await resp.json();
+          const data = (await resp.json()) as { jobs?: HimalayasJob[] };
           const rawJobs = Array.isArray(data?.jobs) ? data.jobs : [];
-          return rawJobs.map((j: any) => ({
+          return rawJobs.map((j) => ({
             title: j.title || '',
             company: j.companyName || 'Unknown',
             location: (j.locationRestrictions || []).join(', ') || 'Remote',
@@ -158,8 +188,8 @@ export async function collectPublicFeeds(options: {
             sourceType: 'AGGREGATOR' as const,
             isRemote: true,
           }));
-        } catch (err: any) {
-          console.warn(`[Feeds] Himalayas error: ${err.message}`);
+        } catch (err) {
+          console.warn(`[Feeds] Himalayas error: ${(err as Error).message}`);
           return [];
         }
       },
@@ -173,9 +203,9 @@ export async function collectPublicFeeds(options: {
           const url = 'https://jobicy.com/api/v2/remote-jobs?count=30&industry=engineering';
           const resp = await fetch(url, { signal: AbortSignal.timeout(15000) });
           if (!resp.ok) return [];
-          const data: any = await resp.json();
+          const data = (await resp.json()) as { jobs?: JobicyJob[] };
           const rawJobs = Array.isArray(data?.jobs) ? data.jobs : [];
-          return rawJobs.map((j: any) => ({
+          return rawJobs.map((j) => ({
             title: j.jobTitle || '',
             company: j.companyName || 'Unknown',
             location: j.jobGeo || 'Remote',
@@ -187,8 +217,8 @@ export async function collectPublicFeeds(options: {
             sourceType: 'AGGREGATOR' as const,
             isRemote: true,
           }));
-        } catch (err: any) {
-          console.warn(`[Feeds] Jobicy error: ${err.message}`);
+        } catch (err) {
+          console.warn(`[Feeds] Jobicy error: ${(err as Error).message}`);
           return [];
         }
       },

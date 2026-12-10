@@ -1,7 +1,8 @@
 import fs from 'fs';
 import path from 'path';
+import type { ScoreResult } from '@fresherflow/utils';
 
-export function logDecision(result: any, jobId: string, company: string) {
+export function logDecision(result: ScoreResult, jobId: string, company: string) {
     try {
         const date = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
         const logDir = path.join(process.cwd(), 'logs');

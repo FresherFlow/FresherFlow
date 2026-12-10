@@ -2,7 +2,7 @@ import { env } from '../config.js';
 // Eligibility Matching Engine
 // Deterministic, explainable, logged
 
-import { Opportunity, Profile, RecruitmentMethod, OpportunityCategory } from '@fresherflow/types';
+import { FeedOpportunityRow, Opportunity, Profile, RecruitmentMethod, OpportunityCategory } from '@fresherflow/types';
 import { HARD_RULES, SOFT_RULES } from './rules.js';
 
 import { normalizeSkillList } from '@fresherflow/constants';
@@ -21,7 +21,7 @@ const SHOULD_LOG_ELIGIBILITY_CHECKS = typeof process !== 'undefined' && env.LOG_
  * Check if user is eligible for an opportunity
  */
 export function checkEligibility(
-    opportunity: Opportunity,
+    opportunity: FeedOpportunityRow,
     profile: Profile,
     userId?: string
 ): EligibilityResult {
@@ -121,7 +121,7 @@ export interface RankedOpportunity<T extends Opportunity> {
     breakdown: RelevanceBreakdown;
 }
 
-function getSkillOverlapScore(opportunity: Opportunity, profile: Profile): number {
+function getSkillOverlapScore(opportunity: FeedOpportunityRow, profile: Profile): number {
     if (opportunity.requiredSkills && opportunity.requiredSkills.length === 0) return 1;
     if (!opportunity.requiredSkills || !profile.skills || profile.skills.length === 0) return 0;
 
@@ -131,7 +131,7 @@ function getSkillOverlapScore(opportunity: Opportunity, profile: Profile): numbe
     return matches / required.length;
 }
 
-function getPreferenceMatchScore(opportunity: Opportunity, profile: Profile): number {
+function getPreferenceMatchScore(opportunity: FeedOpportunityRow, profile: Profile): number {
     const locationMatch = (opportunity.locations || []).some(loc => 
         (profile.preferredCities || []).some(city => city.toLowerCase().includes(loc.toLowerCase()))
     ) || opportunity.workMode === 'REMOTE' || opportunity.workMode === 'HYBRID';
@@ -142,7 +142,7 @@ function getPreferenceMatchScore(opportunity: Opportunity, profile: Profile): nu
     return (locationMatch ? 0.333 : 0) + (typeMatch ? 0.333 : 0) + (workModeMatch ? 0.333 : 0);
 }
 
-function computeRelevanceBreakdown(opportunity: Opportunity, profile: Profile): RelevanceBreakdown {
+function computeRelevanceBreakdown(opportunity: FeedOpportunityRow, profile: Profile): RelevanceBreakdown {
     const skillsScore = getSkillOverlapScore(opportunity, profile);
     const prefsScore = getPreferenceMatchScore(opportunity, profile);
 
@@ -192,7 +192,7 @@ export function sortOpportunitiesForUser<T extends Opportunity>(opportunities: T
     return rankOpportunitiesForUser(opportunities, profile).map((item) => item.opportunity);
 }
 
-export function calculateOpportunityMatch(profile: Profile | null, opportunity: Opportunity): { score: number; reason: string; isEligible: boolean } {
+export function calculateOpportunityMatch(profile: Profile | null, opportunity: FeedOpportunityRow): { score: number; reason: string; isEligible: boolean } {
     if (!profile) return { score: 0, reason: 'Complete profile to see fit', isEligible: true };
     const eligibility = checkEligibility(opportunity, profile);
     if (!eligibility.eligible) {

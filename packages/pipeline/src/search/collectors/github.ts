@@ -38,7 +38,15 @@ export async function collectGitHubHiring(options: {
 
       if (!resp.ok) continue;
 
-      const data: any = await resp.json();
+      const data = (await resp.json()) as {
+        items?: Array<{
+          title?: string;
+          body?: string | null;
+          html_url?: string;
+          repository_url?: string;
+          created_at?: string;
+        }>;
+      };
       const items = Array.isArray(data?.items) ? data.items : [];
 
       for (const item of items) {
@@ -72,8 +80,8 @@ export async function collectGitHubHiring(options: {
       }
 
       console.log(`  └─ [GitHub] Found ${items.length} issues for query: "${query.slice(0, 35)}..."`);
-    } catch (err: any) {
-      console.warn(`  └─ [GitHub] Search error: ${err.message}`);
+    } catch (err) {
+      console.warn(`  └─ [GitHub] Search error: ${(err as Error).message}`);
     }
   }
 

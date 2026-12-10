@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 /**
  * ATS Native Extractor
  * 
@@ -14,6 +13,56 @@ import { parseJobUrl, demuxJobTitle, extractSkills } from '@fresherflow/parser';
 import { CANONICAL_CITIES_MAP } from '@fresherflow/parser/metadata';
 import { PLUGIN_REGISTRY, decodeHtmlEntities } from '@fresherflow/plugins';
 import { extractAtsBoard, extractAtsJobId } from './detector.js';
+
+interface LeverPostingList {
+    text?: string;
+    content?: string;
+}
+
+interface LeverPosting {
+    descriptionPlain?: string;
+    description?: string;
+    text?: string;
+    lists?: LeverPostingList[];
+    categories?: { location?: string; department?: string; commitment?: string };
+    workplaceType?: string;
+}
+
+interface GreenhouseJobPosting {
+    title?: string;
+    company_name?: string;
+    content?: string;
+    location?: { name?: string };
+    offices?: Array<{ name?: string }>;
+    departments?: Array<{ name?: string }>;
+}
+
+interface AshbyJobPosting {
+    title?: string;
+    descriptionHtml?: string;
+    descriptionPlain?: string;
+    locationName?: string;
+    departmentName?: string;
+    employmentType?: string;
+    isRemote?: boolean;
+}
+
+interface PluginJobDetails {
+    title: string;
+    html: string;
+    text: string;
+    locations: string[];
+    company?: string;
+    experienceLevel?: string;
+    experienceMin?: number;
+    applyLink?: string;
+}
+
+interface JsonLdLocationLike {
+    address?: unknown;
+    name?: unknown;
+    [field: string]: unknown;
+}
 
 /**
  * Normalizes raw ATS location strings to canonical city names.
@@ -109,7 +158,7 @@ const EMPTY: NativeAtsData = {
 // SHARED HTTP HELPER
 // ─────────────────────────────────────────────────────────────────────────────
 
-async function fetchJson<T = any>(url: string, headers: Record<string, string> = {}): Promise<T | null> {
+async function fetchJson<T = unknown>(url: string, headers: Record<string, string> = {}): Promise<T | null> {
     try {
         const res = await fetch(url, {
             headers: { 'Accept': 'application/json', ...headers },
@@ -161,19 +210,20 @@ interface JsonLdJobPosting {
 
 function collectJsonLdNodes(raw: string): JsonLdJobPosting[] {
     const nodes: JsonLdJobPosting[] = [];
-    let parsed: any;
+    let parsed: unknown;
     try {
         parsed = JSON.parse(raw);
     } catch {
         return nodes;
     }
-    const candidates = Array.isArray(parsed) ? parsed
-        : parsed && typeof parsed === 'object' && Array.isArray(parsed['@graph']) ? parsed['@graph']
+    const parsedObj = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+    const candidates: unknown[] = Array.isArray(parsed) ? parsed
+        : parsedObj && Array.isArray(parsedObj['@graph']) ? (parsedObj['@graph'] as unknown[])
         : [parsed];
     for (const node of candidates) {
         if (!node || typeof node !== 'object') continue;
-        const type = String(node['@type'] || '').toLowerCase();
-        if (type.includes('jobposting')) nodes.push(node as JsonLdJobPosting);
+        const type = String((node as Record<string, unknown>)['@type'] || '').toLowerCase();
+        if (type.includes('jobposting')) nodes.push(node as unknown as JsonLdJobPosting);
     }
     return nodes;
 }
@@ -187,14 +237,17 @@ function locationValues(input: unknown): string[] {
             if (typeof loc === 'string' && loc.trim()) out.push(loc.trim());
             continue;
         }
-        const l = loc as any;
-        const addr = l.address && typeof l.address === 'object' ? l.address : l;
+        const l = loc as JsonLdLocationLike;
+        const addr = (l.address && typeof l.address === 'object' ? l.address : l) as JsonLdLocationLike;
         for (const field of ['addressLocality', 'addressRegion', 'addressCountry', 'name']) {
             const v = addr[field];
             if (typeof v === 'string' && v.trim()) out.push(v.trim());
-            else if (v && typeof v === 'object' && typeof v.name === 'string' && v.name.trim()) out.push(v.name.trim());
+            else if (v && typeof v === 'object') {
+                const vName = (v as { name?: unknown }).name;
+                if (typeof vName === 'string' && vName.trim()) out.push(vName.trim());
+            }
         }
-        if (l.name && typeof l.name === 'string' && l.name.trim() && !out.includes(l.name.trim())) {
+        if (typeof l.name === 'string' && l.name.trim() && !out.includes(l.name.trim())) {
             out.push(l.name.trim());
         }
     }
@@ -426,7 +479,7 @@ function cleanDescription(text: string): string {
  * Output format: matches docs/data/templates.md
  *   **Section Heading**\n- bullet 1\n- bullet 2\n\n**Next Section**\n...
  */
-function buildLeverDescription(data: any): string {
+function buildLeverDescription(data: LeverPosting): string {
     const parts: string[] = [];
 
     // Role intro (descriptionPlain is plain text — keep as-is, cleaned)
@@ -496,7 +549,7 @@ export async function extractNativeAtsData(
         if (ghParsed && ghParsed.provider === 'greenhouse' && ghParsed.board) {
             const board = ghParsed.board;
             const jobId = ghParsed.jobId;
-            const result = await fetchJson<any>(
+            const result = await fetchJson<GreenhouseJobPosting>(
                 `https://boards-api.greenhouse.io/v1/boards/${board}/jobs/${jobId}?content=true`
             );
             if (result && result.title) {
@@ -521,12 +574,12 @@ export async function extractNativeAtsData(
         if (leverParsed && leverParsed.provider === 'lever' && leverParsed.board) {
             const company = leverParsed.board;
             const jobId = leverParsed.jobId;
-            const result = await fetchJson<any>(`https://api.lever.co/v0/postings/${company}/${jobId}`);
+            const result = await fetchJson<LeverPosting>(`https://api.lever.co/v0/postings/${company}/${jobId}`);
             if (result && result.text) {
                 console.log(`[Native] Lever direct API (${company}/${jobId}) success`);
                 const desc = [
                     result.descriptionPlain,
-                    ...(result.lists || []).map((l: any) => `\n**${l.text}**\n${l.content}`)
+                    ...(result.lists || []).map((l) => `\n**${l.text}**\n${l.content}`)
                 ].join('\n\n');
                 return {
                     ...EMPTY,
@@ -547,7 +600,7 @@ export async function extractNativeAtsData(
         if (ashbyParsed && ashbyParsed.provider === 'ashby' && ashbyParsed.board) {
             const company = ashbyParsed.board;
             const jobId = ashbyParsed.jobId;
-            const result = await fetchJson<any>(`https://api.ashbyhq.com/posting-api/job-board/${company}/job/${jobId}`);
+            const result = await fetchJson<AshbyJobPosting>(`https://api.ashbyhq.com/posting-api/job-board/${company}/job/${jobId}`);
             if (result && result.title) {
                 console.log(`[Native] Ashby direct API (${company}/${jobId}) success`);
                 return {
@@ -630,8 +683,9 @@ export async function extractNativeAtsData(
                     } else {
                         console.log(`[Native] @fresherflow/plugins (${plugin.providerName}) fetchJobDetails success (structured)`);
                         
-                        const expLevel = ((result as any).experienceLevel || '').toLowerCase().replace(/[-\s]/g, '_');
-                        let expMin: number | undefined = (result as any).experienceMin;
+                        const details = result as PluginJobDetails;
+                        const expLevel = (details.experienceLevel || '').toLowerCase().replace(/[-\s]/g, '_');
+                        let expMin: number | undefined = details.experienceMin;
                         
                         if (expMin === undefined && expLevel) {
                             if (['mid_senior_level', 'director', 'executive', 'senior', 'manager', 'lead'].includes(expLevel)) {
@@ -643,7 +697,7 @@ export async function extractNativeAtsData(
                             }
                         }
 
-                        let outsideApply = (result as any).applyLink;
+                        let outsideApply: string | undefined = details.applyLink;
                         if (!outsideApply && (result.html || result.text)) {
                             const combined = `${result.html || ''} ${result.text || ''}`;
                             const urlMatches = combined.match(/https?:\/\/[^\s\)\"\'\<\>]+/g) || [];
@@ -673,7 +727,7 @@ export async function extractNativeAtsData(
                             text: result.text || stripHtml(result.html || ''),
                             locations: normalizeLocations(result.locations || []),
                             company: cleanCompanyName(result.company),
-                            experienceLevel: (result as any).experienceLevel || '',
+                            experienceLevel: details.experienceLevel || '',
                             experienceMin: expMin,
                             applyLink: outsideApply || undefined
                         };

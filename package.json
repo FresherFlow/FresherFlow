@@ -19,6 +19,7 @@
     "dev:check": "node scripts/check-local-dev.js",
     "skills:sync": "node scripts/skills-sync.mjs",
     "skills:check": "node scripts/skills-sync.mjs --check",
+    "plugin:package": "node scripts/package-fresherflow-plugin.mjs",
     "check:env": "node scripts/check-env-contract.mjs",
     "check:env:update": "node scripts/check-env-contract.mjs --update",
     "check:env:reads": "node scripts/check-env-reads.mjs",

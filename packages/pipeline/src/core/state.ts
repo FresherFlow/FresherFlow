@@ -1,5 +1,6 @@
 import { Browser } from 'playwright';
 import { AtsRegistry } from '@fresherflow/pipeline';
+import type { MatchedClusterResult, ParsedWalkInDetails } from '@fresherflow/utils';
 
 export interface Candidate {
     applyLink: string;
@@ -10,6 +11,9 @@ export interface Candidate {
     isAggregatorReview: boolean;
     company?: string;
     isTestBypass?: boolean;
+    pendingBoardProvider?: string;
+    pendingBoardId?: string;
+    pendingBoardName?: string;
     jobIdentityKind?: 'ats' | 'url' | 'fallback';
     jobIdentity?: string;
     fromSafetyWindow?: boolean;
@@ -31,8 +35,10 @@ export interface DiscoveredJobEntry {
     company?: string;
     companyId?: string;
     company_id?: string;
+    fresherScore?: number;
+    fresher_score?: number;
     isTestBypass?: boolean;
-    rawPayload?: any;
+    rawPayload?: unknown;
     rawHtml?: string;
     // Structured adapter fields (AtsJob) — persisted to discovered_jobs
     location?: string;
@@ -74,9 +80,9 @@ export interface DiscoveredJobEntry {
     jobUrlDirect?: string;
     emails?: string[];
     descriptionSource?: string;
-    walkInDetails?: any;
+    walkInDetails?: ParsedWalkInDetails;
     venueAddress?: string;
-    cluster?: any;
+    cluster?: MatchedClusterResult;
     longitude?: number;
     latitude?: number;
     walkinDate?: string;

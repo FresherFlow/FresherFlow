@@ -66,6 +66,7 @@ export interface AtsJob {
     tags?: string[];
     stipend?: string;
     rawPayload?: unknown;
+    isTestBypass?: boolean;
     source: string;
     sourceType: 'ATS' | 'AGGREGATOR';
     site?: string;

@@ -68,7 +68,7 @@ export async function loadVisited(): Promise<Record<string, string[]>> {
     console.log(`Loading visited state from R2 folders...`);
     const objects = await listR2Objects(getBucket(), 'discovery-state/visited/');
     
-    await Promise.all(objects.map(async (obj: any) => {
+    await Promise.all(objects.map(async (obj) => {
         if (!obj.Key || !obj.Key.endsWith('.json')) return;
         const data = await downloadJsonFromR2(getBucket(), obj.Key);
         if (data && Array.isArray(data)) {
@@ -138,7 +138,7 @@ export async function loadRejectedReasons(): Promise<Record<string, string>> {
     console.log(`Loading rejected reasons from R2 folders...`);
     const objects = await listR2Objects(getBucket(), 'discovery-state/rejected/');
     
-    await Promise.all(objects.map(async (obj: any) => {
+    await Promise.all(objects.map(async (obj) => {
         if (!obj.Key || !obj.Key.endsWith('.json')) return;
         const data = await downloadJsonFromR2(getBucket(), obj.Key);
         if (data && typeof data === 'object' && !Array.isArray(data)) {

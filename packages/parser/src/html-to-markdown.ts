@@ -36,7 +36,7 @@ turndownService.addRule('plain-headings', {
 
 // Strip image elements completely
 turndownService.addRule('strip-images', {
-    filter: function (node: any) {
+    filter: function (node: HTMLElement) {
         const tag = (node.tagName || '').toLowerCase();
         return ['img', 'svg', 'picture'].includes(tag);
     },

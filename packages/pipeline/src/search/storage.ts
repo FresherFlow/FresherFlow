@@ -31,8 +31,8 @@ export async function saveSeenUrlsCache(seenUrls: Set<string>): Promise<void> {
     const arr = Array.from(seenUrls).slice(-50000);
     await fs.writeFile(CACHE_FILE, JSON.stringify(arr), 'utf8');
     console.log(`[Cache] 💾 Saved ${arr.length} seen job URLs to cache.`);
-  } catch (err: any) {
-    console.warn(`[Cache] Note: Could not save cache: ${err.message}`);
+  } catch (err) {
+    console.warn(`[Cache] Note: Could not save cache: ${(err as Error).message}`);
   }
 }
 
@@ -55,8 +55,8 @@ export async function savePostedUrlsCache(postedUrls: string[]): Promise<void> {
     const arr = postedUrls.slice(-50000);
     await fs.writeFile(POSTED_FILE, JSON.stringify(arr), 'utf8');
     console.log(`[Social] 💾 Saved ${arr.length} posted job URLs to cache.`);
-  } catch (err: any) {
-    console.warn(`[Social] Note: Could not save posted cache: ${err.message}`);
+  } catch (err) {
+    console.warn(`[Social] Note: Could not save posted cache: ${(err as Error).message}`);
   }
 }
 
@@ -70,8 +70,8 @@ export async function persistDiscoveredJobsToDb(jobs: AtsJob[], runId: string | 
     if (jobs.length === 0) return;
     await upsertJobs(jobs, runId);
     console.log(`[Storage] Successfully persisted ${jobs.length} jobs to database (discovered_jobs)`);
-  } catch (err: any) {
-    console.warn(`[Storage] Database persistence note: ${err.message}`);
+  } catch (err) {
+    console.warn(`[Storage] Database persistence note: ${(err as Error).message}`);
   }
 }
 
@@ -139,8 +139,8 @@ export async function writeGitHubStepSummary(data: {
   try {
     await fs.appendFile(summaryFile, lines.join('\n') + '\n', 'utf8');
     console.log(`[CI Summary] Successfully appended step summary to ${summaryFile}`);
-  } catch (err: any) {
-    console.warn(`[CI Summary] Failed to write GitHub step summary: ${err.message}`);
+  } catch (err) {
+    console.warn(`[CI Summary] Failed to write GitHub step summary: ${(err as Error).message}`);
   }
 }
 

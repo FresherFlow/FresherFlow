@@ -289,8 +289,8 @@ export async function filterAndVerifyJobs(
 
       if (res) {
         const scored = computeFresherScore(candidate);
-        (candidate as any).fresherScore = scored.score;
-        (candidate as any).fresherGrade = scored.grade;
+        (candidate as AtsJob & { fresherScore?: number; fresherGrade?: FresherScore['grade'] }).fresherScore = scored.score;
+        (candidate as AtsJob & { fresherScore?: number; fresherGrade?: FresherScore['grade'] }).fresherGrade = scored.grade;
         verifiedJobs.push(res);
         stats.live++;
         sStat.live++;

@@ -1,7 +1,7 @@
 // Eligibility Rules - Deterministic & Explainable
 // Every rule must have a clear reason
 
-import { Opportunity, Profile } from '@fresherflow/types';
+import { FeedOpportunityRow, Profile } from '@fresherflow/types';
 import {
     normalizeCourseName,
     normalizeSpecializationName,
@@ -11,8 +11,8 @@ import { normalizeSkillList, getStateForCity } from '@fresherflow/constants';
 
 export interface EligibilityRule {
     name: string;
-    check: (opportunity: Opportunity, profile: Profile) => boolean;
-    getReason: (opportunity: Opportunity, profile: Profile) => string;
+    check: (opportunity: FeedOpportunityRow, profile: Profile) => boolean;
+    getReason: (opportunity: FeedOpportunityRow, profile: Profile) => string;
 }
 
 /**
@@ -32,7 +32,7 @@ export const degreeRule: EligibilityRule = {
 
         // 1. Course restrictions are strict when provided.
         if (hasCourseRestrictions) {
-            const allowedCourses = opp.allowedCourses.map((course) => normalizeAcademicToken(normalizeCourseName(course)));
+            const allowedCourses = opp.allowedCourses!.map((course) => normalizeAcademicToken(normalizeCourseName(course)));
             const userCourse = normalizeAcademicToken(normalizeCourseName(profile.gradCourse));
             const userPGCourse = normalizeAcademicToken(normalizeCourseName(profile.pgCourse));
 
@@ -59,7 +59,7 @@ export const degreeRule: EligibilityRule = {
             const levels = ['TENTH', 'INTER', 'DIPLOMA', 'DEGREE', 'PG'];
             const userLevelIndex = levels.indexOf(profile.educationLevel);
 
-            const levelMatch = opp.allowedDegrees.some(deg => {
+            const levelMatch = opp.allowedDegrees!.some(deg => {
                 const degIndex = levels.indexOf(deg);
                 return degIndex !== -1 && degIndex <= userLevelIndex;
             });
@@ -74,12 +74,12 @@ export const degreeRule: EligibilityRule = {
         const hasCourses = opp.allowedCourses && opp.allowedCourses.length > 0;
         const hasSpecializations = opp.allowedSpecializations && opp.allowedSpecializations.length > 0;
         if (hasCourses) {
-            return `This opportunity requires specific courses: ${opp.allowedCourses.join(', ')}`;
+            return `This opportunity requires specific courses: ${opp.allowedCourses!.join(', ')}`;
         }
         if (hasSpecializations) {
             return `This opportunity requires specific specializations: ${(opp.allowedSpecializations || []).join(', ')}`;
         }
-        return `Your education level (${profile.educationLevel}) is not in the allowed degrees: ${opp.allowedDegrees.join(', ')}`;
+        return `Your education level (${profile.educationLevel}) is not in the allowed degrees: ${opp.allowedDegrees!.join(', ')}`;
     }
 };
 
@@ -101,7 +101,7 @@ export const passoutYearRule: EligibilityRule = {
     },
     getReason: (opp, profile) => {
         const passoutYear = profile.pgYear || profile.gradYear;
-        return `Your passout year (${passoutYear}) is not in the allowed years: ${opp.allowedPassoutYears.join(', ')}`;
+        return `Your passout year (${passoutYear}) is not in the allowed years: ${opp.allowedPassoutYears!.join(', ')}`;
     }
 };
 

@@ -54,8 +54,8 @@ export async function collectDirectCompanyPortals(options: {
           return [];
         }
 
-      } catch (err: any) {
-        console.warn(`  └─ [${name}] Notice: ${err.message}`);
+      } catch (err) {
+        console.warn(`  └─ [${name}] Notice: ${(err as Error).message}`);
         return [];
       }
     })

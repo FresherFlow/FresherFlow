@@ -167,8 +167,9 @@ export async function fetchTargetSitesFromCdn(): Promise<TargetSite[]> {
             validate: (data) => typeof data === 'object' && data !== null,
         });
         if (res.ok) {
-            const raw: any = res.data;
-            const list: any[] = Array.isArray(raw) ? raw : (raw?.sites ?? []);
+            const raw: unknown = res.data;
+            const rawObj = raw && typeof raw === 'object' ? (raw as { sites?: TargetSite[]; _rules?: Record<string, unknown> }) : null;
+            const list: TargetSite[] = Array.isArray(raw) ? (raw as TargetSite[]) : (rawObj?.sites ?? []);
             // Preserve all site fields (including optional `ignore`) — never drop
             // unknown fields when normalizing.
             TARGET_SITES = list.map((s) => ({ ...s, urls: s.urls ?? [] }));
@@ -176,12 +177,12 @@ export async function fetchTargetSitesFromCdn(): Promise<TargetSite[]> {
             // Domain lists live in JSON, never in code. Merge order: aggregators.json
             // `_rules` first (backward compat), then rules.json overrides when present.
             // Both fetches are best-effort — empty defaults mean filters stay off.
-            if (raw?._rules && typeof raw._rules === "object") {
-                for (const key of Object.keys(raw._rules)) {
-                    if (Array.isArray(raw._rules[key])) {
-                        AGGREGATOR_RULES._rules[key] = raw._rules[key];
+            if (rawObj?._rules && typeof rawObj._rules === "object") {
+                for (const key of Object.keys(rawObj._rules)) {
+                    if (Array.isArray(rawObj._rules[key])) {
+                        AGGREGATOR_RULES._rules[key] = rawObj._rules[key] as string[];
                     } else {
-                        AGGREGATOR_RULES[key] = raw._rules[key];
+                        AGGREGATOR_RULES[key] = rawObj._rules[key];
                     }
                 }
             }
@@ -228,16 +229,42 @@ export async function fetchRulesFromCdn(): Promise<void> {
         console.warn(`[Config] rules.json unavailable (${res.reason}); using default filter rules.`);
         return;
     }
-    const rules: any = res.data;
+    const rules = res.data as Record<string, unknown>;
     for (const key of Object.keys(rules)) {
         if (Array.isArray(rules[key])) {
-            AGGREGATOR_RULES._rules[key] = rules[key];
+            AGGREGATOR_RULES._rules[key] = rules[key] as string[];
         }
     }
     console.log(`[Config] Loaded rules from rules.json`);
 }
 
-export const AGGREGATOR_RULES: Record<string, any> = {
+export interface AggregatorRules {
+  [key: string]: unknown;
+  channelConcurrency: number;
+  maxUrlsPerChannelRun: number;
+  maxPagesPerSite: number;
+  channelCircuitBreaker: number;
+  siteCircuitBreaker: number;
+  navigateTimeout: number;
+  selectorTimeout: number;
+  preClickTimeout: number;
+  pageCloseTimeout: number;
+  pageCreateTimeout: number;
+  contextCloseTimeout: number;
+  browserCloseTimeout: number;
+  pageTitleTimeout: number;
+  channelFetchTimeout: number;
+  _rules: {
+    [key: string]: string[];
+    blacklistedDomains: string[];
+    govtDomainSuffixes: string[];
+    govtPortalHosts: string[];
+    govtPathIndicators: string[];
+    noisePathPatterns: string[];
+  };
+}
+
+export const AGGREGATOR_RULES: AggregatorRules = {
   channelConcurrency: 4,
   maxUrlsPerChannelRun: 200,
   maxPagesPerSite: 3,

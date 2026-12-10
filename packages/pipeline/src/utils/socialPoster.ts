@@ -291,7 +291,7 @@ async function schedulePost(platform: string, text: string, scheduledAt: number)
             body: JSON.stringify({ platform, text, scheduledAt }),
         });
 
-        let data: any = {};
+        let data: { ok?: boolean; error?: string; jobId?: string } = {};
         const contentType = res.headers.get('content-type');
         if (contentType && contentType.includes('application/json')) {
             data = await res.json();

@@ -1,6 +1,7 @@
 import { pool } from '../pool.js';
 import { resolveCompanyWebsiteAndLogo } from '@fresherflow/utils';
 import { parseHtmlToMarkdown } from '@fresherflow/parser';
+import type { ExtractedJob } from '../../core/normalizer.js';
 
 export interface ProcessedJobPayload {
   discoveredJobId?: string | null;
@@ -17,7 +18,7 @@ export interface ProcessedJobPayload {
   allowedPassoutYears?: (number | string)[];
   requiredSkills?: string[];
   locations?: string[];
-  structuredLocations?: any;
+  structuredLocations?: ExtractedJob['structuredLocations'];
   workMode?: string | null;
   experienceMin?: number | null;
   experienceMax?: number | null;
@@ -32,8 +33,8 @@ export interface ProcessedJobPayload {
   applyLink: string;
   sourceUrl?: string | null;
   customSlug?: string | null;
-  applicationDetails?: any;
-  walkInDetails?: any;
+  applicationDetails?: ExtractedJob['applicationDetails'];
+  walkInDetails?: ExtractedJob['walkInDetails'];
   status?: string;
 }
 
@@ -67,8 +68,8 @@ export async function upsertProcessedJob(
         [rawCompanyId, job.company || rawCompanyId, companySlug, website || null, logoUrl || null]
       );
       validCompanyId = rawCompanyId;
-    } catch (compErr: any) {
-      console.warn(`[DB] Note: Could not ensure company ${rawCompanyId}: ${compErr.message}. Defaulting company_id to NULL.`);
+    } catch (compErr) {
+      console.warn(`[DB] Note: Could not ensure company ${rawCompanyId}: ${(compErr as Error).message}. Defaulting company_id to NULL.`);
       validCompanyId = null;
     }
   }
@@ -331,10 +332,11 @@ export async function upsertProcessedJob(
     }
 
     return true;
-  } catch (err: any) {
-    console.error(`[DB] Failed to upsert processed job:`, err.message || err);
-    if (err.detail) console.error(`Detail:`, err.detail);
-    if (err.code) console.error(`Code:`, err.code);
+  } catch (err) {
+    const dbErr = err as Error & { detail?: unknown; code?: unknown };
+    console.error(`[DB] Failed to upsert processed job:`, dbErr.message || err);
+    if (dbErr.detail) console.error(`Detail:`, dbErr.detail);
+    if (dbErr.code) console.error(`Code:`, dbErr.code);
     return false;
   }
 }

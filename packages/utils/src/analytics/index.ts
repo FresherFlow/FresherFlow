@@ -1,4 +1,78 @@
-export function analyze(jobs: any[]): any {
+/**
+ * Aggregate analytics over job-like rows.
+ *
+ * The input shape lists only the fields these functions actually read.
+ * It is satisfied by the ingestion caller's AtsJob rows
+ * (apps/ingestion/src/lib/api.ts passes them to analyze()).
+ */
+export interface AnalyticsJobInput {
+  title?: string;
+  companyName?: string | null;
+  company?: string | null;
+  companyUrl?: string | null;
+  companyWebsite?: string | null;
+  site?: string | null;
+  source?: string | null;
+  jobType?: string | string[] | null;
+  type?: string | null;
+  workMode?: string | null;
+  isRemote?: boolean | null;
+  location?: string | null;
+  parsedLocation?: {
+    city?: string | null;
+    region?: string | null;
+  } | null;
+  emails?: string[] | null;
+  salaryRange?: string | null;
+  compensation?: {
+    minAmount?: number | null;
+    maxAmount?: number | null;
+    currency?: string | null;
+  } | null;
+}
+
+export interface SalaryStats {
+  minSalary: number;
+  maxSalary: number;
+  avgSalary: number;
+  currency: string;
+}
+
+export interface JobSummary {
+  totalJobs: number;
+  remoteCount: number;
+  remotePercentage: number;
+  withSalaryCount: number;
+  salaryStats: SalaryStats | null;
+  bySite: Record<string, number>;
+  byJobType: Record<string, number>;
+  byLocation: Record<string, number>;
+}
+
+export interface CompanyAnalysis {
+  companyName: string;
+  openPositions: number;
+  locations: string[];
+  roles: string[];
+  emails: string[];
+  companyUrl: string | null | undefined;
+}
+
+export interface SiteComparison {
+  site: string;
+  totalJobs: number;
+  withSalary: number;
+  remoteJobs: number;
+  uniqueCompanies: number;
+}
+
+export interface JobAnalysis {
+  summary: JobSummary;
+  companies: CompanyAnalysis[];
+  siteComparison: SiteComparison[];
+}
+
+export function analyze(jobs: AnalyticsJobInput[]): JobAnalysis {
   return {
     summary: summarize(jobs),
     companies: analyzeCompanies(jobs),
@@ -6,11 +80,11 @@ export function analyze(jobs: any[]): any {
   };
 }
 
-export function summarize(jobs: any[]): any {
+export function summarize(jobs: AnalyticsJobInput[]): JobSummary {
   const remoteCount = jobs.filter((j) => j.isRemote || j.workMode === 'REMOTE').length;
   const withSalary = jobs.filter((j) => j.compensation?.minAmount || j.salaryRange);
 
-  let salaryStats: any = null;
+  let salaryStats: SalaryStats | null = null;
   if (withSalary.length > 0) {
     const amounts = withSalary.map((j) => j.compensation?.minAmount || 0).filter(Boolean);
     const maxAmounts = withSalary
@@ -63,7 +137,7 @@ export function summarize(jobs: any[]): any {
   };
 }
 
-export function analyzeCompanies(jobs: any[]): any[] {
+export function analyzeCompanies(jobs: AnalyticsJobInput[]): CompanyAnalysis[] {
   const companies = new Map<string, {
     count: number;
     roles: string[];
@@ -82,7 +156,7 @@ export function analyzeCompanies(jobs: any[]): any[] {
     };
 
     existing.count++;
-    existing.roles.push(job.title);
+    existing.roles.push(job.title ?? '');
     if (job.companyUrl || job.companyWebsite) existing.url = job.companyUrl || job.companyWebsite;
 
     const loc = job.location || (job.parsedLocation ? [job.parsedLocation.city, job.parsedLocation.region].filter(Boolean).join(', ') : null);
@@ -108,8 +182,8 @@ export function analyzeCompanies(jobs: any[]): any[] {
     }));
 }
 
-export function compareSites(jobs: any[]): any[] {
-  const sites = new Map<string, any[]>();
+export function compareSites(jobs: AnalyticsJobInput[]): SiteComparison[] {
+  const sites = new Map<string, AnalyticsJobInput[]>();
   for (const job of jobs) {
     const site = job.site || job.source || 'unknown';
     const list = sites.get(site) ?? [];
