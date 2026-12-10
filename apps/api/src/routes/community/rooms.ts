@@ -1,7 +1,8 @@
-import { Router, Request, Response, NextFunction, RequestHandler } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { optionalAuth, requireAuth, requireAdmin } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
+import { asyncHandler, requireMember } from './_helpers';
 import { AppError } from '../../middleware/errorHandler';
 import {
     communityReadLimiter,
@@ -23,20 +24,6 @@ import {
 } from '../../infrastructure/services/community/community.service';
 
 const router = Router();
-
-const asyncHandler =
-    (handler: (req: Request, res: Response, next: NextFunction) => Promise<unknown>): RequestHandler =>
-        (req, res, next) => {
-            handler(req, res, next).catch(next);
-        };
-
-function requireMember(req: Request, next: NextFunction): string | null {
-    if (!req.userId || req.isAnonymous) {
-        next(new AppError('Sign in required', 401));
-        return null;
-    }
-    return req.userId;
-}
 
 const roomTagsSchema = z.array(z.string().min(1).max(50)).max(30).optional().default([]);
 

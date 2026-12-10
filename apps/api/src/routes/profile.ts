@@ -7,6 +7,7 @@ import { ProfileService } from '../infrastructure/services/platform/profile.serv
 import { AppError } from '../middleware/errorHandler';
 import { createRateLimiter } from '../middleware/rateLimit';
 import { profileBoostEndsAt, env } from '@fresherflow/utils';
+import { claimUsernameSchema } from '@fresherflow/types';
 
 const router: Router = express.Router();
 
@@ -200,18 +201,24 @@ router.post('/shares', profileWriteLimiter, requireAuth, validate(contributionSc
 router.get('/username/check', profileReadLimiter, optionalAuth, async (req: Request, res: Response, next: NextFunction) => {
     try {
         const username = (req.query.username as string)?.toLowerCase();
+        // Fix: invalid-reason covers the same 3-20 + pattern rules as claimUsername / routes/username.ts, instead of only <3.
+        let reason: string | undefined;
+        if (!username || username.length < 3) reason = 'Too short';
+        else if (username.length > 20) reason = 'Too long';
+        else if (!/^[a-z0-9_]+$/.test(username)) reason = 'Invalid characters';
+        if (reason) {
+            return res.json({ available: false, reason });
+        }
         const available = await ProfileService.checkUsername(username);
-        res.json({
-            available,
-            reason: (!username || username.length < 3) ? 'Too short' : undefined
-        });
+        res.json({ available });
     } catch (error) {
         next(error);
     }
 });
 
 // POST /api/profile/username/claim
-router.post('/username/claim', profileWriteLimiter, requireVerifiedAuth, validate(z.object({ username: z.string().min(3).max(30).regex(/^[a-zA-Z0-9_]+$/) })), async (req: Request, res: Response, next: NextFunction) => {
+// Fix: canonical claimUsernameSchema from @fresherflow/types (3-20, lowercase-only), same as routes/username.ts — was max 30 + uppercase allowed here.
+router.post('/username/claim', profileWriteLimiter, requireVerifiedAuth, validate(claimUsernameSchema), async (req: Request, res: Response, next: NextFunction) => {
     try {
         const { username } = req.body;
         const cooldownDays = Number(env.USERNAME_COOLDOWN_DAYS || 30);

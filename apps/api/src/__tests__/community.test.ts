@@ -612,6 +612,79 @@ describe('GET /api/community/feed', () => {
         expect(res.body.posts[0].myVote).toBeNull();
     });
 
+    // Regression (guest myVote leak): Prisma omits undefined where-fields, so
+    // probing votes with { userId: undefined } returns every vote. Guests
+    // must not get a vote probe at post or comment level, and myVote must be
+    // null even if the (mock-simulated) row carries someone else's vote.
+    it('does not leak another user\'s vote to guests (no vote probe, myVote null)', async () => {
+        prismaMock.communityPost.findMany.mockResolvedValue([
+            {
+                id: 'post-1', title: 'My first post', body: 'Hello world',
+                category: 'DISCUSSION', tags: [], isAnonymous: false, anonId: null,
+                likesCount: 5, commentsCount: 1, status: 'ACTIVE',
+                createdAt: new Date(), updatedAt: new Date(), expiredAt: null,
+                sourceOpportunityId: null,
+                author: author('user-1'),
+                comments: [
+                    {
+                        id: 'c1', postId: 'post-1', body: 'nice', parentId: null, deletedAt: null,
+                        isAnonymous: false, anonId: null, likesCount: 1,
+                        createdAt: new Date(), updatedAt: new Date(),
+                        author: author('user-2'),
+                        votes: [{ value: 1 }],
+                    },
+                ],
+                votes: [{ value: 1 }],
+            },
+        ]);
+        prismaMock.communityPost.count.mockResolvedValue(1);
+
+        const res = await request(app).get('/api/community/feed');
+
+        expect(res.status).toBe(200);
+        const arg = prismaMock.communityPost.findMany.mock.calls[0][0];
+        expect(arg.include.votes).toBeUndefined();
+        expect(arg.include.comments.include.votes).toBeUndefined();
+        expect(res.body.posts[0].myVote).toBeNull();
+        expect(res.body.posts[0].votes).toEqual([]);
+        expect(res.body.posts[0].comments[0].myVote).toBeNull();
+        expect(res.body.posts[0].comments[0].votes).toEqual([]);
+    });
+
+    it('scopes the vote probe to the signed-in viewer and preserves myVote', async () => {
+        prismaMock.communityPost.findMany.mockResolvedValue([
+            {
+                id: 'post-1', title: 'My first post', body: 'Hello world',
+                category: 'DISCUSSION', tags: [], isAnonymous: false, anonId: null,
+                likesCount: 5, commentsCount: 1, status: 'ACTIVE',
+                createdAt: new Date(), updatedAt: new Date(), expiredAt: null,
+                sourceOpportunityId: null,
+                author: author('user-1'),
+                comments: [
+                    {
+                        id: 'c1', postId: 'post-1', body: 'nice', parentId: null, deletedAt: null,
+                        isAnonymous: false, anonId: null, likesCount: 1,
+                        createdAt: new Date(), updatedAt: new Date(),
+                        author: author('user-2'),
+                        votes: [{ value: 1 }],
+                    },
+                ],
+                votes: [{ value: 1 }],
+            },
+        ]);
+        prismaMock.communityPost.count.mockResolvedValue(1);
+
+        const res = await request(app).get('/api/community/feed').set(AUTH);
+
+        expect(res.status).toBe(200);
+        const arg = prismaMock.communityPost.findMany.mock.calls[0][0];
+        expect(arg.include.votes).toEqual({ where: { userId: 'user-1' }, select: { value: true } });
+        expect(arg.include.comments.include.votes).toEqual({ where: { userId: 'user-1' }, select: { value: true } });
+        expect(res.body.posts[0].myVote).toBe(1);
+        expect(res.body.posts[0].votes).toEqual([{ value: 1 }]);
+        expect(res.body.posts[0].comments[0].myVote).toBe(1);
+    });
+
     it('filters by category', async () => {
         prismaMock.communityPost.findMany.mockResolvedValue([]);
         prismaMock.communityPost.count.mockResolvedValue(0);
@@ -624,6 +697,61 @@ describe('GET /api/community/feed', () => {
                 where: expect.objectContaining({ category: 'QUESTION' }),
             })
         );
+    });
+});
+
+describe('GET /api/community/:id', () => {
+    function singlePostRow() {
+        return {
+            id: 'post-1', title: 'My first post', body: 'Hello world',
+            category: 'DISCUSSION', tags: [], isAnonymous: false, anonId: null,
+            likesCount: 5, commentsCount: 1, status: 'ACTIVE',
+            createdAt: new Date(), updatedAt: new Date(), expiredAt: null,
+            sourceOpportunityId: null, roomId: null,
+            author: author('user-1'),
+            room: { id: 'room-1', slug: 'general', name: 'General' },
+            comments: [
+                {
+                    id: 'c1', postId: 'post-1', body: 'nice', parentId: null, deletedAt: null,
+                    isAnonymous: false, anonId: null, likesCount: 1,
+                    createdAt: new Date(), updatedAt: new Date(),
+                    author: author('user-2'),
+                    votes: [{ value: 1 }],
+                },
+            ],
+            votes: [{ value: 1 }],
+        };
+    }
+
+    // Regression (guest myVote leak): same undefined-userId probe bug as the
+    // feed, at post and comment level. Guests get no probe; myVote is null.
+    it('does not leak another user\'s vote to guests (no vote probe, myVote null)', async () => {
+        prismaMock.communityPost.findUnique.mockResolvedValue(singlePostRow());
+
+        const res = await request(app).get('/api/community/post-1');
+
+        expect(res.status).toBe(200);
+        const arg = prismaMock.communityPost.findUnique.mock.calls[0][0];
+        expect(arg.include.votes).toBeUndefined();
+        expect(arg.include.comments.include.votes).toBeUndefined();
+        expect(res.body.myVote).toBeNull();
+        expect(res.body.votes).toEqual([]);
+        expect(res.body.comments[0].myVote).toBeNull();
+        expect(res.body.comments[0].votes).toEqual([]);
+    });
+
+    it('scopes the vote probe to the signed-in viewer and preserves myVote', async () => {
+        prismaMock.communityPost.findUnique.mockResolvedValue(singlePostRow());
+
+        const res = await request(app).get('/api/community/post-1').set(AUTH);
+
+        expect(res.status).toBe(200);
+        const arg = prismaMock.communityPost.findUnique.mock.calls[0][0];
+        expect(arg.include.votes).toEqual({ where: { userId: 'user-1' }, select: { value: true } });
+        expect(arg.include.comments.include.votes).toEqual({ where: { userId: 'user-1' }, select: { value: true } });
+        expect(res.body.myVote).toBe(1);
+        expect(res.body.votes).toEqual([{ value: 1 }]);
+        expect(res.body.comments[0].myVote).toBe(1);
     });
 });
 

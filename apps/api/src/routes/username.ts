@@ -22,6 +22,11 @@ router.get('/check', async (req: Request, res: Response, next: NextFunction) => 
             return res.json({ available: false, reason: 'Username too short' });
         }
 
+        // Same 20-char upper bound as claimUsernameSchema / the profile check route.
+        if (username.length > 20) {
+            return res.json({ available: false, reason: 'Too long' });
+        }
+
         if (!/^[a-z0-9_]+$/.test(username)) {
             return res.json({ available: false, reason: 'Invalid characters' });
         }

@@ -1,6 +1,7 @@
-import { Router, Request, Response, NextFunction, RequestHandler } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import { requireAuth } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
+import { asyncHandler } from './_helpers';
 import { AppError } from '../../middleware/errorHandler';
 import { notificationReadSchema } from '../../utils/validation';
 import {
@@ -10,12 +11,6 @@ import {
 } from '../../infrastructure/services/community/community.service';
 
 const router = Router();
-
-const asyncHandler =
-    (handler: (req: Request, res: Response, next: NextFunction) => Promise<unknown>): RequestHandler =>
-        (req, res, next) => {
-            handler(req, res, next).catch(next);
-        };
 
 function requireMember(req: Request, next: NextFunction): string | null {
     if (!req.userId || req.isAnonymous) {

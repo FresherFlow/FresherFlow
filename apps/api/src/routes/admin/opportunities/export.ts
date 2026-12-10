@@ -1,6 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import prisma from '../../../infrastructure/database/prisma';
-import { Prisma } from '@fresherflow/database';
+import { Prisma, OpportunityStatus as DbOpportunityStatus } from '@fresherflow/database';
 import { normalizeTypeParam, parseAdminStatusFilter, buildExpiredWhere, toCsvValue } from '../../../application/opportunity/listingPayload';
 import { requirePermission } from '../../../middleware/auth';
 
@@ -31,8 +31,7 @@ router.get('/export', requirePermission('opportunity.review'), async (req: Reque
         } else if (statusFilter === 'DELETED') {
             where.deletedAt = { not: null };
         } else if (statusFilter) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            where.status = statusFilter as any;
+            where.status = statusFilter as unknown as DbOpportunityStatus;
             where.deletedAt = null;
         } else {
             where.deletedAt = null;

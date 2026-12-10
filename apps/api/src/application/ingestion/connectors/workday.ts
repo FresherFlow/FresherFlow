@@ -58,10 +58,19 @@ export const workdayConnector: Connector = {
             fetchImpl: ctx.fetchImpl,
         });
 
-        const postings =
+        // Fix: BUG 1/2 — non-array jobPostings coalesces to [] (like every
+        // other wrong-type payload here), and null/non-object elements are
+        // skipped so one bad posting cannot kill the whole fetch.
+        const rawPostings =
             typeof payload === 'object' && payload !== null
-                ? ((payload as { jobPostings?: WorkdayPosting[] }).jobPostings ?? [])
+                ? (payload as { jobPostings?: unknown }).jobPostings
                 : [];
+        const postings: WorkdayPosting[] = Array.isArray(rawPostings)
+            ? rawPostings.filter(
+                  (posting): posting is WorkdayPosting =>
+                      typeof posting === 'object' && posting !== null,
+              )
+            : [];
 
         // The configured endpoint is the public board page; the description
         // endpoint differs by tenant, so the board origin is the safe base for
@@ -117,7 +126,11 @@ export const workdayConnector: Connector = {
                 // Workday omits the employer from the payload; the tenant is
                 // part of the endpoint host, so it is the best available value.
                 company: boardHostTenant(ctx.endpoint),
-                sourceLink: externalPath ? `${boardOrigin}${externalPath}` : null,
+                // Fix: BUG 3 — join with exactly one slash even when
+                // externalPath has no leading slash.
+                sourceLink: externalPath
+                    ? `${boardOrigin}${externalPath.startsWith('/') ? externalPath : `/${externalPath}`}`
+                    : null,
                 applyLink: null,
                 description: description || null,
                 locations: locationsText

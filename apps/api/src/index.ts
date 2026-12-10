@@ -1,10 +1,10 @@
-﻿import './bootstrap';
+import './bootstrap';
 
 
 import fs from 'fs';
 import path from 'path';
 
-import express, { Application, Response } from 'express';
+import express, { Application } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
@@ -14,8 +14,7 @@ import { requestIdMiddleware } from './middleware/requestId';
 import { errorHandler } from './middleware/errorHandler';
 import { env } from '@fresherflow/utils';
 import { logger, setupCleanLogging } from '@fresherflow/utils';
-import { ensureDomainHost } from './middleware/ensureDomain';
-import { getAdminHost, getPublicSiteUrl, getRootDomainHost } from './utils/runtimeConfig';
+import { getPublicSiteUrl, getRootDomainHost } from './utils/runtimeConfig';
 // redis not used here
 import { observabilityMiddleware } from './middleware/observability';
 import httpLogger from './middleware/httpLogger';
@@ -24,87 +23,17 @@ setupCleanLogging();
 
 import { csrfGate } from './middleware/csrf';
 
-import { optionalAuth } from './middleware/auth';
-// Import routes
-import authRoutes from './routes/auth';
-import authTwoFactorRoutes from './routes/authTwoFactor';
-import authPasskeysRoutes from './routes/authPasskeys';
-import profileRoutes from './routes/profile';
-import opportunitiesRoutes from './routes/opportunities';
-import actionsRoutes from './routes/actions';
-import applicationsRoutes from './routes/applications';
-import feedbackRoutes from './routes/feedback';
-import appFeedbackRoutes from './routes/appFeedback';
-import savedRoutes from './routes/saved';
-import dashboardRoutes from './routes/dashboard';
-import alertsRoutes from './routes/alerts';
-import adminAuthRoutes from './routes/admin/auth';
-import adminOpportunitiesRoutes from './routes/admin/opportunities';
-import internalMcpListingRoutes from './routes/internal/mcp/listings';
-import internalMcpContributionRoutes from './routes/internal/mcp/contributions';
-import internalMcpWalkinsRoutes from './routes/internal/mcp/walkins';
-import internalRouteMetricsRoutes from './routes/internal/routeMetrics';
-import oauthRoutes from './routes/oauth';
-import { mcpSurfaceAuth } from './middleware/mcpAccessToken';
-import adminFeedbackRoutes from './routes/admin/feedback';
-import adminAppFeedbackRoutes from './routes/admin/appFeedback';
-import adminSystemRoutes from './routes/admin/system';
-import adminAnalyticsRoutes from './routes/admin/analytics';
-import adminTotpRoutes from './routes/admin/totp';
-import adminSocialRoutes from './routes/admin/social';
-import adminQueuesRoutes from './routes/admin/queues';
-import adminPushRoutes from './routes/admin/push';
-import adminUsersRoutes from './routes/admin/users';
-import adminModeratorsRoutes from './routes/admin/moderators';
-import adminAuditRoutes from './routes/admin/audit';
-import adminReportsRoutes from './routes/admin/reports';
-import adminCommunityRoutes from './routes/admin/community';
-import adminModerationRoutes from './routes/admin/moderation';
-import adminTrustRoutes from './routes/admin/trust';
-import adminNotificationsRoutes from './routes/admin/notifications';
-import adminRoomsRoutes from './routes/admin/rooms';
-import adminTargetsRoutes from './routes/admin/targets';
-import adminProfilesRoutes from './routes/admin/profiles';
-import adminIngestionRoutes from './routes/admin/ingestion';
-import healthRoutes from './routes/public/health';
-import readyRoutes from './routes/public/ready';
-import companyRoutes from './routes/public/companies';
-import sitemapRoutes from './routes/public/sitemap';
-import cronRoutes from './routes/cron';
-import referralRoutes from './routes/referrals';
-import contributorsRoutes from './routes/public/contributors';
-import followsRoutes from './routes/follows';
-import joblinksRoutes from './routes/public/joblinks';
-import usernameRoutes from './routes/username';
-import publicStatsRoutes from './routes/public/stats';
-import resourcesRoutes from './routes/resources';
-import deviceTokenRoutes from './routes/deviceToken';
-import { StorageService } from './infrastructure/services/platform/storage.service';
+import { mountEarlyRoutes, mountPreCsrfRoutes, mountRoutes } from './routes/index';
+
 import { StaticFeedService } from './infrastructure/services/opportunity/staticFeed.service';
 import { initializeQueueListeners } from './infrastructure/services/alerts/push-notification.service';
 import { installShutdownHandlers, markReady } from './utils/readiness';
+import {
+    FEED_ARTIFACT_CACHE_CONTROL,
+    sendFeedArtifactFile,
+    sendStoredJsonArtifact,
+} from './utils/feedArtifacts';
 
-import adminGovernmentJobsRoutes from './routes/admin/governmentJobs';
-import adminResourcesRoutes from './routes/admin/resources';
-import publicGovernmentJobsRoutes from './routes/public/governmentJobs';
-import publicWalkinsRoutes from './routes/public/walkins';
-import publicProfilesRoutes from './routes/public/profiles';
-import expireJobsRoute from './routes/pipeline/expireJobs';
-import pipelineRoutes from './routes/pipeline/index';
-import organizationsRoutes, { inviteRouter } from './routes/organizations';
-import recruiterCandidatesRoutes from './routes/recruiterCandidates';
-import candidateInterestsRoutes from './routes/candidateInterests';
-import candidateProjectsRoutes from './routes/candidateProjects';
-import communityJobsRouter from './routes/community/jobs';
-import communityNotificationsRouter from './routes/community/notifications';
-import communityDiscussionActivityRouter from './routes/community/discussionActivity';
-import communityUsersRouter from './routes/community/users';
-import communityPostsRouter from './routes/community/communityPosts';
-import communityInterviewsRouter from './routes/community/interviews';
-import communityUpdatesRouter from './routes/community/updates';
-import communityRoomsRouter from './routes/community/rooms';
-import fresherNeedsRouter from './routes/fresherNeeds';
-import ingestRouter from './routes/ingest';
 
 const app: Application = express();
 let isAppReady = false;
@@ -234,14 +163,8 @@ app.use(express.urlencoded({ extended: true }));
 // observabilityMiddleware
 app.use(observabilityMiddleware);
 
-// Lightweight Health Check (Zero-DB, Zero-Auth)
-app.use('/api', healthRoutes);
-
-// Readiness probe. Mounted BEFORE the isAppReady gate below on purpose: that
-// gate answers 503 with a generic "Service initializing..." body, which is the
-// opposite of what a probe needs. /ready has to run its own dependency check
-// and report a structured verdict while the app is still starting up.
-app.use('/api', readyRoutes);
+// Health/readiness probes, mounted before the readiness gate below (see mountEarlyRoutes).
+mountEarlyRoutes(app);
 
 // Readiness Middleware for all other routes
 app.use((req, res, next) => {
@@ -309,15 +232,7 @@ const sessionCheckLimiter = rateLimit({
 
 // Apply default rate limiting
 app.use(defaultLimiter);
-if (isUserMode) {
-    app.use('/api/public/stats', publicStatsRoutes);
-    app.use('/api/cron', cronRoutes);
-    app.use('/api/pipeline', expireJobsRoute);
-    // Phase 12 hiring pipelines. Mounted as a sibling on the same prefix:
-    // expireJobsRoute owns its own job-expiry paths and is untouched, while this
-    // router handles /organizations, /stages and /applications under it.
-    app.use('/api/pipeline', pipelineRoutes);
-}
+mountPreCsrfRoutes(app, { isUserMode });
 
 // ============================================================================
 // ============================================================================
@@ -356,56 +271,6 @@ app.get('/favicon.ico', (_req, res) => {
 app.get('/robots.txt', (_req, res) => {
     res.type('text/plain').send('User-agent: *\nDisallow: /');
 });
-
-/**
- * Feed artifacts change on publish/expire, not on a clock, but these routes
- * regenerate from Postgres on every request. Without a shared cache window,
- * every visitor and every crawler becomes a full-table read. 60s matches the
- * db-mode revalidate default; stale-while-revalidate absorbs a burst without
- * making a request wait for the rebuild.
- */
-const FEED_ARTIFACT_CACHE_CONTROL = 'public, max-age=60, stale-while-revalidate=300';
-
-/**
- * Serves a prebuilt artifact with the shared cache policy.
- * Returns false when the snapshot does not exist, so the caller can generate.
- * `headers` is passed to sendFile because express otherwise writes its own
- * `Cache-Control: public, max-age=0`, which defeats the point.
- */
-function sendFeedArtifactFile(res: Response, filePath: string): boolean {
-    if (!fs.existsSync(filePath)) return false;
-    // Set it twice on purpose: the pre-set is what a caller sees if sendFile
-    // bails, and `headers` wins over the `max-age=0` express would otherwise
-    // derive from its default maxAge option.
-    res.setHeader('Cache-Control', FEED_ARTIFACT_CACHE_CONTROL);
-    res.sendFile(filePath, {
-        maxAge: 60_000,
-        headers: { 'Cache-Control': FEED_ARTIFACT_CACHE_CONTROL },
-    });
-    return true;
-}
-
-/**
- * Read catalog artifacts that are maintained outside the opportunity tables.
- * R2 is the canonical copy in production; the checked-out public artifact is
- * a local-development fallback. Parsing before sending catches a broken object
- * instead of returning a successful response with an unusable payload.
- */
-async function sendStoredJsonArtifact(res: Response, key: string, filePath: string): Promise<boolean> {
-    const content = await StorageService.fetchFromR2(key) ?? StorageService.readLocalFile(filePath);
-    if (content === null) return false;
-
-    try {
-        JSON.parse(content);
-    } catch (error) {
-        logger.error(`Stored feed artifact is not valid JSON: ${key}`, error);
-        return false;
-    }
-
-    res.setHeader('Cache-Control', FEED_ARTIFACT_CACHE_CONTROL);
-    res.type('application/json').send(content);
-    return true;
-}
 
 app.get('/feeds/bootstrap-feed.min.json', async (req, res) => {
     try {
@@ -751,130 +616,7 @@ app.get(/^\/(sitemaps\/)?sitemap.*\.xml$/, async (req, res) => {
     }
 });
 
-// Per-route cost metrics from the web app. Fire-and-forget ingest after the
-// response is sent, aggregated in Redis so burn can be attributed to routes
-// beyond Vercel's 12-hour Hobby retention. Service key only.
-app.use('/api/internal/route-metrics', internalRouteMetricsRoutes);
-
-// Full-payload listing API for the FresherFlow MCP server, gated on the
-// internal service key rather than an admin session: `opportunity.create` and
-// `opportunity.edit` are SUPER_ADMIN-only, so routing MCP writes through the
-// admin router would mean the MCP server holding super-admin credentials.
-// Mounted outside the mode split because it is infrastructure, not a
-// user-facing feature, and it is unreachable without INTERNAL_API_SECRET.
-// Credential: an OAuth 2.1 bearer token from a signed-in user (which sets
-// req.userId, so the RBAC checks below apply unchanged) or the first-party
-// service key for pipeline scripts. `mcpSurfaceAuth` owns that choice.
-app.use(
-    '/api/internal/mcp',
-    mcpSurfaceAuth,
-    internalMcpListingRoutes,
-    // Contributor + moderator tools (whoami, own submissions, review queue).
-    internalMcpContributionRoutes,
-    // Typed walk-in discovery for find_walkins.
-    internalMcpWalkinsRoutes,
-);
-
-// OAuth 2.1 authorization server for AI clients: discovery documents, dynamic
-// client registration, consent, token exchange and revocation. Serves both
-// `/.well-known/*` and `/oauth/*` from this router.
-//
-// The app-wide CORS allowlist above is for the website's own origins. OAuth is
-// a cross-origin protocol surface: discovery, DCR and token requests come from
-// wherever the AI client runs, and there is no fixed list of those hosts.
-// Reflect the caller's Origin here instead — exactly what the Cloudflare OAuth
-// provider in the reference implementation does. These endpoints grant nothing
-// on their own: code exchange still needs PKCE and the registered redirect URI.
-app.use(
-    ['/.well-known', '/oauth'],
-    cors({
-        origin: true,
-        credentials: true,
-        methods: ['GET', 'POST', 'OPTIONS'],
-        allowedHeaders: ['Content-Type', 'Authorization'],
-        exposedHeaders: ['WWW-Authenticate'],
-        maxAge: 3600,
-    }),
-);
-app.use(oauthRoutes);
-
-if (isUserMode) {
-    app.use('/api/auth/register', registerLimiter);
-    app.use('/api/auth/login', authLimiter);
-    app.use('/api/auth', authRoutes);
-    app.use('/api/auth/2fa', authTwoFactorRoutes);
-    app.use('/api/auth/passkeys', authPasskeysRoutes);
-    app.use('/api/profile', profileRoutes);
-    app.use('/api/opportunities', optionalAuth, opportunitiesRoutes);
-    app.use('/api/actions', actionsRoutes);
-    app.use('/api/applications', applicationsRoutes);
-    app.use('/api/saved', savedRoutes);
-    app.use('/api/dashboard', dashboardRoutes);
-    app.use('/api/alerts', alertsRoutes);
-    app.use('/api/public/walkins', publicWalkinsRoutes);
-    app.use('/api/public/companies', companyRoutes);
-    app.use('/api/public/sitemap', sitemapRoutes);
-    app.use('/api/public', joblinksRoutes);
-    app.use('/api/opportunities', feedbackRoutes);
-    app.use('/api/feedback', appFeedbackRoutes);
-    app.use('/api/referrals', referralRoutes);
-    app.use('/api/public/referrals', referralRoutes);
-    app.use('/api/public/contributors', contributorsRoutes);
-    app.use('/api/follows', followsRoutes);
-    app.use('/api/username', usernameRoutes);
-    app.use('/api/resources', resourcesRoutes);
-    app.use('/api/device-token', deviceTokenRoutes);
-    app.use('/api/public/government-jobs', publicGovernmentJobsRoutes);
-    app.use('/api/public/profiles', publicProfilesRoutes);
-    // Invite acceptance is mounted first so `/invites/*` is matched before the
-    // organization router's `/:id` patterns can claim those paths.
-    app.use('/api/organizations', inviteRouter);
-    app.use('/api/organizations', organizationsRoutes);
-    app.use('/api/recruiter', recruiterCandidatesRoutes);
-    app.use('/api/interests', candidateInterestsRoutes);
-    app.use('/api/candidate/projects', candidateProjectsRoutes);
-    app.use('/api/jobs', communityJobsRouter);
-    app.use('/api/discussions', communityDiscussionActivityRouter);
-    app.use('/api/notifications', communityNotificationsRouter);
-    app.use('/api/users', communityUsersRouter);
-    app.use('/api/community', communityPostsRouter);
-    app.use('/api/interviews', communityInterviewsRouter);
-    app.use('/api/updates', communityUpdatesRouter);
-    app.use('/api/rooms', communityRoomsRouter);
-    app.use('/api', fresherNeedsRouter);
-    app.use('/api/ingest', ingestRouter);
-}
-
-if (isAdminMode) {
-    const adminDomain = getAdminHost();
-    const restrictAdmin = ensureDomainHost(adminDomain);
-
-    app.use('/api/admin/auth/totp', restrictAdmin, adminTotpRoutes);
-    app.use('/api/admin/auth/login', authLimiter, restrictAdmin, adminAuthRoutes);
-    app.use('/api/admin/auth', restrictAdmin, adminAuthRoutes);
-    app.use('/api/admin/opportunities', restrictAdmin, adminOpportunitiesRoutes);
-    app.use('/api/admin/feedback', restrictAdmin, adminFeedbackRoutes);
-    app.use('/api/admin/app-feedback', restrictAdmin, adminAppFeedbackRoutes);
-    app.use('/api/admin/system', restrictAdmin, adminSystemRoutes);
-    app.use('/api/admin/analytics', restrictAdmin, adminAnalyticsRoutes);
-    app.use('/api/admin/social-posts', restrictAdmin, adminSocialRoutes);
-    app.use('/api/admin/queues', restrictAdmin, adminQueuesRoutes);
-    app.use('/api/admin/push', restrictAdmin, adminPushRoutes);
-    app.use('/api/admin/users', restrictAdmin, adminUsersRoutes);
-    app.use('/api/admin/moderators', restrictAdmin, adminModeratorsRoutes);
-    app.use('/api/admin/audit', restrictAdmin, adminAuditRoutes);
-    app.use('/api/admin/reports', restrictAdmin, adminReportsRoutes);
-    app.use('/api/admin/community', restrictAdmin, adminCommunityRoutes);
-    app.use('/api/admin/moderation', restrictAdmin, adminModerationRoutes);
-    app.use('/api/admin/trust', restrictAdmin, adminTrustRoutes);
-    app.use('/api/admin/notifications', restrictAdmin, adminNotificationsRoutes);
-    app.use('/api/admin/rooms', restrictAdmin, adminRoomsRoutes);
-    app.use('/api/admin/government-jobs', restrictAdmin, adminGovernmentJobsRoutes);
-    app.use('/api/admin/resources', restrictAdmin, adminResourcesRoutes);
-    app.use('/api/admin/targets', restrictAdmin, adminTargetsRoutes);
-    app.use('/api/admin/profiles', restrictAdmin, adminProfilesRoutes);
-    app.use('/api/admin/ingestion', restrictAdmin, adminIngestionRoutes);
-}
+mountRoutes(app, { isUserMode, isAdminMode, registerLimiter, authLimiter });
 
 // ============================================================================
 // Error Handling

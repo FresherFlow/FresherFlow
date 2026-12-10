@@ -1,6 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import prisma from '../../../infrastructure/database/prisma';
-import { requirePermission } from '../../../middleware/auth';
+import { actorId, requirePermission } from '../../../middleware/auth';
 import { OpportunityStatus, Opportunity } from '@fresherflow/types';
 import { adminRateLimit } from '../../../middleware/adminRateLimit';
 import { withAdminAudit, validateReason } from '../../../middleware/adminAudit';
@@ -263,8 +263,7 @@ router.post(
     async (req: Request, res: Response, next: NextFunction) => {
         try {
             const idParam = req.params.id as string;
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const adminId = (req as any).user?.id || 'SYSTEM_ADMIN';
+            const adminId = actorId(req) ?? 'SYSTEM_ADMIN';
 
             if (!idParam) throw new AppError('Opportunity ID is required', 400);
 
@@ -302,8 +301,7 @@ router.post(
     async (req: Request, res: Response, next: NextFunction) => {
         try {
             const idParam = req.params.id as string;
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const adminId = (req as any).user?.id || 'SYSTEM_ADMIN';
+            const adminId = actorId(req) ?? 'SYSTEM_ADMIN';
             const { reason } = req.body;
 
             if (!idParam) throw new AppError('Opportunity ID is required', 400);
@@ -314,7 +312,10 @@ router.post(
             });
             if (!existing) throw new AppError('Opportunity not found', 404);
 
-            const opportunity = await rejectOpportunity(existing.id as string, adminId, reason, false);
+            // withAdminAudit('REJECT') above writes the single audit row with
+            // this same verified actor; skipServiceAudit keeps
+            // rejectOpportunity from writing a second, in-transaction row.
+            const opportunity = await rejectOpportunity(existing.id as string, adminId, reason, false, { skipServiceAudit: true });
 
             res.json({ opportunity, message: 'Opportunity rejected and archived' });
 
@@ -344,8 +345,7 @@ router.post(
     async (req: Request, res: Response, next: NextFunction) => {
         try {
             const idParam = req.params.id as string;
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const adminId = (req as any).user?.id || 'SYSTEM_ADMIN';
+            const adminId = actorId(req) ?? 'SYSTEM_ADMIN';
             const { reason } = req.body;
 
             if (!idParam) throw new AppError('Opportunity ID is required', 400);
@@ -356,7 +356,10 @@ router.post(
             });
             if (!existing) throw new AppError('Opportunity not found', 404);
 
-            const opportunity = await rejectOpportunity(existing.id as string, adminId, reason, true);
+            // withAdminAudit('SPAM') above writes the single audit row with
+            // this same verified actor; skipServiceAudit keeps
+            // rejectOpportunity from writing a second, in-transaction row.
+            const opportunity = await rejectOpportunity(existing.id as string, adminId, reason, true, { skipServiceAudit: true });
 
             res.json({ opportunity, message: 'Opportunity flagged as spam and archived' });
 

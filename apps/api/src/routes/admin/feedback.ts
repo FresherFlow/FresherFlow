@@ -21,7 +21,7 @@ interface FeedbackGroup {
         createdAt: Date;
         user: {
             fullName: string | null;
-            email: string;
+            email: string | null;
         };
     }>;
 }
@@ -95,8 +95,7 @@ router.get('/', requireAdmin, async (req: Request, res: Response, next: NextFunc
                 id: item.id as string,
                 reason: item.reason as string,
                 createdAt: item.createdAt as Date,
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                user: item.user as any
+                user: item.user
             });
             return acc;
         }, {} as Record<string, FeedbackGroup>);

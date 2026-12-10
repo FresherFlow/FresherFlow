@@ -1,4 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import {
+    adminCacheMock,
+    feedRefreshMock,
+    notificationServiceMock,
+    publicOpportunityCacheMock,
+    publishServiceMock,
+    staticFeedServiceMock,
+    webRevalidationServiceMock,
+} from './helpers/listingWriteMocks';
 
 /**
  * The promote gate.
@@ -82,35 +91,19 @@ vi.mock('../infrastructure/database/prisma', () => ({
     OpportunityStatus: { DRAFT: 'DRAFT', PUBLISHED: 'PUBLISHED', ARCHIVED: 'ARCHIVED' },
 }));
 
-vi.mock('../infrastructure/services/alerts/notification.service', () => ({
-    sendNewJobAlerts: async () => ({}),
-}));
+vi.mock('../infrastructure/services/alerts/notification.service', () => notificationServiceMock);
 
-vi.mock('../infrastructure/services/opportunity/publish.service', () => ({
-    handleOpportunityPublished: vi.fn(async () => undefined),
-    getGranularTagsForOpportunity: () => [],
-}));
+vi.mock('../infrastructure/services/opportunity/publish.service', () => publishServiceMock);
 
-vi.mock('../infrastructure/services/opportunity/feedRefresh', () => ({
-    scheduleDiscoveryFeedRefresh: vi.fn(async () => undefined),
-    refreshFeedsAndAnnounce: vi.fn(async () => undefined),
-}));
+vi.mock('../infrastructure/services/opportunity/feedRefresh', () => feedRefreshMock);
 
-vi.mock('../infrastructure/services/opportunity/staticFeed.service', () => ({
-    StaticFeedService: { uploadSingleJob: vi.fn(async () => undefined) },
-}));
+vi.mock('../infrastructure/services/opportunity/staticFeed.service', () => staticFeedServiceMock);
 
-vi.mock('../infrastructure/services/opportunity/webRevalidation.service', () => ({
-    notifyWebFeedChanged: vi.fn(async () => undefined),
-}));
+vi.mock('../infrastructure/services/opportunity/webRevalidation.service', () => webRevalidationServiceMock);
 
-vi.mock('../infrastructure/services/opportunity/publicOpportunityCache.service', () => ({
-    invalidatePublicOpportunityCache: vi.fn(async () => undefined),
-}));
+vi.mock('../infrastructure/services/opportunity/publicOpportunityCache.service', () => publicOpportunityCacheMock);
 
-vi.mock('../infrastructure/cache/adminCache', () => ({
-    adminCache: { invalidate: vi.fn(), invalidateLists: vi.fn() },
-}));
+vi.mock('../infrastructure/cache/adminCache', () => adminCacheMock);
 
 import { runPromote } from '../application/ingestion/promote';
 

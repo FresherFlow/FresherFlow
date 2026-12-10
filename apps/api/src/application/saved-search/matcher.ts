@@ -11,7 +11,7 @@
  */
 
 import type { Prisma } from '@fresherflow/database';
-import { EmploymentType, OpportunityStatus, RecruitmentMethod } from '@fresherflow/database';
+import { EmploymentType, OpportunityStatus, RecruitmentMethod, Sector } from '@fresherflow/database';
 import type { SavedSearchFilters } from '@fresherflow/types';
 
 export interface MatchableOpportunity {
@@ -25,6 +25,7 @@ export interface MatchableOpportunity {
     salaryMax?: number | null;
     expiresAt?: Date | string | null;
     category?: string | null;
+    sector?: string | null;
     employmentTypes?: string[] | null;
     recruitmentMethod?: string | null;
     workMode?: string | null;
@@ -88,7 +89,10 @@ export function doesOpportunityMatchFilters(
             if (opportunity.category !== 'EMPLOYMENT' || !types.includes('INTERNSHIP')) return false;
         }
         if (legacy === 'walkin' && opportunity.recruitmentMethod !== 'WALK_IN') return false;
-        if (legacy === 'government' && opportunity.category !== 'GOVERNMENT') return false;
+        // Legacy 'government' never was a category (OpportunityCategory
+        // has no GOVERNMENT member); it is the GOVERNMENT sector on
+        // Opportunity.sector, mirroring resolveLegacyTypeFilter.
+        if (legacy === 'government' && norm(opportunity.sector ?? '') !== 'government') return false;
     }
 
     if (filters.feedType) {
@@ -116,6 +120,13 @@ export function doesOpportunityMatchFilters(
  * Prisma where-builder for saved-search execution. Mirrors the predicate above
  * and the feed route's where-clause for the core dimensions, so execution,
  * counting, and alerting cannot drift apart.
+ *
+ * Superset contract: dimensions the predicate matches trim/case-insensitively
+ * on stored values (company, city, tag — tag also spans requiredSkills) have
+ * no faithful Prisma encoding (scalar-list has() is exact-match), so they are
+ * omitted here. Callers must post-filter with doesOpportunityMatchFilters
+ * whenever savedSearchNeedsPostFilter(filters) is true; omitting the
+ * post-filter silently widens results for those searches.
  */
 export function buildSavedSearchWhere(
     filters: SavedSearchFilters,
@@ -123,36 +134,65 @@ export function buildSavedSearchWhere(
 ): Prisma.OpportunityWhereInput {
     const andConditions: Prisma.OpportunityWhereInput[] = [];
 
+    // type and feedType are independent dimensions: the predicate ANDs
+    // them, so neither may suppress the other (no else-if chain).
     if (filters.type) {
-        const legacy = filters.type.trim().toLowerCase();
+        const legacy = norm(filters.type);
         if (legacy === 'job') andConditions.push({ category: 'EMPLOYMENT' as never });
         else if (legacy === 'internship') {
             andConditions.push({ category: 'EMPLOYMENT' as never });
             andConditions.push({ employmentTypes: { has: EmploymentType.INTERNSHIP } });
         } else if (legacy === 'walkin') {
             andConditions.push({ recruitmentMethod: RecruitmentMethod.WALK_IN });
+        } else if (legacy === 'government') {
+            // Sector, not category: OpportunityCategory has no GOVERNMENT
+            // member (schema.prisma enum OpportunityCategory vs Sector).
+            andConditions.push({ sector: Sector.GOVERNMENT });
         }
-    } else if (filters.feedType === 'walkins') {
-        andConditions.push({ recruitmentMethod: RecruitmentMethod.WALK_IN });
-    } else if (filters.feedType === 'internships') {
-        andConditions.push({ employmentTypes: { has: EmploymentType.INTERNSHIP } });
     }
 
-    if (filters.feedType === 'remote') andConditions.push({ workMode: 'REMOTE' as never });
-    if (filters.feedType === '2026') andConditions.push({ allowedPassoutYears: { has: 2026 } });
+    if (filters.feedType) {
+        const feed = norm(filters.feedType);
+        if (feed === 'walkins') andConditions.push({ recruitmentMethod: RecruitmentMethod.WALK_IN });
+        else if (feed === 'internships') andConditions.push({ employmentTypes: { has: EmploymentType.INTERNSHIP } });
+        else if (feed === 'remote') andConditions.push({ workMode: 'REMOTE' as never });
+        else if (feed === '2026') andConditions.push({ allowedPassoutYears: { has: 2026 } });
+    }
 
-    if (filters.city) andConditions.push({ locations: { has: filters.city } });
-    if (filters.tag) andConditions.push({ tags: { has: filters.tag } });
-    if (filters.company) andConditions.push({ company: { equals: filters.company, mode: 'insensitive' } });
-    if (filters.batch) andConditions.push({ allowedPassoutYears: { has: filters.batch } });
+    // company/city/tag are intentionally NOT emitted here. The predicate
+    // matches them trim/lower-normalised (and tag also against
+    // requiredSkills); Prisma scalar-list has() is exact-match and no
+    // where-clause trims stored values, so any DB condition for them
+    // would drop predicate-passing rows. This builder is therefore a
+    // superset for those dimensions: callers MUST post-filter candidates
+    // with doesOpportunityMatchFilters whenever
+    // savedSearchNeedsPostFilter(filters) is true.
+    if (filters.batch !== undefined) andConditions.push({ allowedPassoutYears: { has: filters.batch } });
     if (filters.minSalary != null) {
+        const minSalary = filters.minSalary;
+        // Predicate ceiling rule: pass iff salaryMax >= min, or salaryMax
+        // is null and (salaryMin >= min or salaryMin is null). Undisclosed
+        // salary never excludes; inverted ranges fail on salaryMax alone.
         andConditions.push({
-            OR: [{ salaryMin: { gte: filters.minSalary } }, { salaryMax: { gte: filters.minSalary } }],
+            OR: [
+                { salaryMax: { gte: minSalary } },
+                { AND: [{ salaryMax: null }, { salaryMin: { gte: minSalary } }] },
+                { AND: [{ salaryMax: null }, { salaryMin: null }] },
+            ],
         });
     }
-    if (filters.maxSalary != null) andConditions.push({ salaryMin: { lte: filters.maxSalary } });
+    if (filters.maxSalary != null) {
+        const maxSalary = filters.maxSalary;
+        // Predicate floor rule: undisclosed salaryMin never excludes.
+        andConditions.push({ OR: [{ salaryMin: { lte: maxSalary } }, { salaryMin: null }] });
+    }
     if (filters.closingSoon) {
-        andConditions.push({ expiresAt: { lte: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000) } });
+        // Predicate requires 0 < hoursLeft <= 72: bound both ends so
+        // already-expired published rows cannot pass.
+        const now = new Date();
+        andConditions.push({
+            expiresAt: { gt: now, lte: new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000) },
+        });
     }
 
     return {
@@ -161,6 +201,20 @@ export function buildSavedSearchWhere(
         ...(since ? { postedAt: { gte: since } } : {}),
         AND: andConditions,
     };
+}
+
+/**
+ * True when the builder where is only a superset and the caller must
+ * post-filter candidates with doesOpportunityMatchFilters for exact
+ * predicate semantics. Mirrors the predicate's length guards exactly:
+ * company applies up to 120 chars, city/tag up to 80; longer values are
+ * ignored by both halves.
+ */
+export function savedSearchNeedsPostFilter(filters: SavedSearchFilters): boolean {
+    if (filters.company && filters.company.length <= 120) return true;
+    if (filters.city && filters.city.length <= 80) return true;
+    if (filters.tag && filters.tag.length <= 80) return true;
+    return false;
 }
 
 /**

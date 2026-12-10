@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { browseWalkins, selectWalkins, walkinsQuerySchema } from '../application/opportunity/browseWalkins';
+import { browseWalkins, selectWalkins, walkinsQuerySchema, type WalkinBrowseRow, type WalkinDriveDetailsRow } from '../application/opportunity/browseWalkins';
 
-const row = (overrides: Record<string, unknown> = {}) => ({
+type FixtureRow = Omit<WalkinBrowseRow, 'driveDetails'> & { driveDetails: WalkinDriveDetailsRow };
+
+const row = (overrides: Partial<FixtureRow> = {}): FixtureRow => ({
     id: 'id-1',
     slug: 'drive-1',
     title: 'Graduate Engineer',
@@ -68,7 +70,8 @@ describe('browseWalkins', () => {
     });
 
     it('internal walkins route is mounted behind mcpSurfaceAuth', () => {
-        const source = readFileSync(resolve(__dirname, '../index.ts'), 'utf8');
+        // Route mounting moved from index.ts to routes/index.ts; assert there.
+        const source = readFileSync(resolve(__dirname, '../routes/index.ts'), 'utf8');
         expect(source).toContain("'/api/internal/mcp'");
         expect(source).toContain('mcpSurfaceAuth');
         expect(source).toContain('internalMcpWalkinsRoutes');
@@ -76,7 +79,9 @@ describe('browseWalkins', () => {
 
     it('desktop walk-in date filter offers next30Days', () => {
         const source = readFileSync(
-            resolve(__dirname, '../../../../apps/web/src/features/jobs/components/JobFilterBar.tsx'),
+            // JobFilterBar.tsx was deleted in the filter-bar dedup; the live
+            // component is JobsFilterBar.tsx.
+            resolve(__dirname, '../../../../apps/web/src/features/jobs/components/JobsFilterBar.tsx'),
             'utf8',
         );
         expect(source).toContain("value: 'next30Days'");

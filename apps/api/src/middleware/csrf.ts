@@ -27,8 +27,13 @@ export function csrfGate(req: Request, res: Response, next: NextFunction) {
         const authHeader = req.header('authorization') || '';
         const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
         const expectedToken = env.INGESTION_WORKER_TOKEN || '';
-        if (token && expectedToken && token === expectedToken) {
-            return next();
+        if (token && expectedToken) {
+            const presented = Buffer.from(token);
+            const expected = Buffer.from(expectedToken);
+            // timingSafeEqual throws on a length mismatch, so compare lengths first.
+            if (presented.length === expected.length && crypto.timingSafeEqual(presented, expected)) {
+                return next();
+            }
         }
     }
 
@@ -88,8 +93,9 @@ export function csrfGate(req: Request, res: Response, next: NextFunction) {
     //   - /oauth/revoke    takes the token to revoke in the body.
     // Deliberately NOT extended to:
     //   - /oauth/authorize (POST) — a browser form post carrying the session
-    //     cookie, so it must keep its own check; that check lives in the gate
-    //     below and in routes/oauth.ts.
+    //     cookie. This gate passes it unconditionally for the header checks
+    //     (§1.3 above); the authorize-request verification — the consent-form
+    //     HMAC over the exact parameters — is route-level in routes/oauth.ts.
     //   - /oauth/connections (DELETE) — cookie-authenticated user mutation.
     const OAUTH_MACHINE_PATHS = ['/oauth/register', '/oauth/token', '/oauth/revoke'];
     if (req.method === 'POST' && OAUTH_MACHINE_PATHS.includes(req.path)) {

@@ -1,11 +1,12 @@
 import prisma from '../../../infrastructure/database/prisma';
-import { LinkHealth } from '@fresherflow/database';
+import { LinkHealth, Prisma } from '@fresherflow/database';
 import { OpportunityStatus, Opportunity } from '@fresherflow/types';
 import { logger, env } from '@fresherflow/utils';
 import TelegramService from '../alerts/telegram.service';
 import { calculateTrendingScore } from '@fresherflow/utils';
 import { refreshFeedsAndAnnounce } from './feedRefresh';
 import { getPublicSiteUrl } from '../../../utils/runtimeConfig';
+import { isListingUrl } from '@fresherflow/pipeline/core/extractor';
 
 // ── Bot Configuration ─────────────────────────────────────────────────────────
 const MAX_HARD_FAILURES = 5;
@@ -30,6 +31,12 @@ function getVerificationUrl(opportunity: Opportunity): string | null {
     return sourceLink || null;
 }
 
+// Generic careers/jobs landing pages (company.com/careers, evidence.dev/jobs)
+// are not specific postings — a 200 from them must not mark a job HEALTHY.
+function isGenericLandingUrl(raw: string): boolean {
+    try { return isListingUrl(new URL(raw)); } catch { return false; }
+}
+
 // ── Main Run ──────────────────────────────────────────────────────────────────
 export async function runLinkVerification() {
     const startTime = Date.now();
@@ -46,8 +53,7 @@ export async function runLinkVerification() {
                 deletedAt: null,
                 OR: [
                     { lastVerifiedAt: { lt: verificationThreshold } },
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                    { lastVerifiedAt: null as any },
+                    { lastVerifiedAt: null as unknown as Prisma.DateTimeFilter<'Opportunity'> },
                     { linkHealth: LinkHealth.RETRYING }
                 ]
             },
@@ -66,7 +72,7 @@ export async function runLinkVerification() {
             const verificationUrl = getVerificationUrl(opp);
             if (!verificationUrl) continue;
 
-            const checkResult = await pingUrl(verificationUrl);
+            const checkResult = isGenericLandingUrl(verificationUrl) ? 'HARD_FAIL' : await pingUrl(verificationUrl);
             processed++;
 
             if (checkResult === 'HEALTHY') {

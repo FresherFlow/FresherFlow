@@ -1,14 +1,9 @@
-import { Router, Request, Response, NextFunction, RequestHandler } from 'express';
+import { Router, Request, Response } from 'express';
 import { optionalAuth } from '../../middleware/auth';
+import { asyncHandler } from './_helpers';
 import { communityReadLimiter, getUserActivity } from '../../infrastructure/services/community/community.service';
 
 const router = Router();
-
-const asyncHandler =
-    (handler: (req: Request, res: Response, next: NextFunction) => Promise<unknown>): RequestHandler =>
-        (req, res, next) => {
-            handler(req, res, next).catch(next);
-        };
 
 router.get(
     '/:username/activity',

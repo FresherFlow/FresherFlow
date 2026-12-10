@@ -106,7 +106,12 @@ function user(id: string) {
     return { id, fullName: `Name ${id}`, username: `user_${id}`, avatarUrl: null };
 }
 
+let buildSavedSearchWhere: (typeof import('../application/saved-search/matcher'))['buildSavedSearchWhere'];
+
 beforeAll(async () => {
+    // Dynamic import: a static matcher import would evaluate the
+    // '@fresherflow/database' mock factory before prismaMock exists.
+    buildSavedSearchWhere = (await import('../application/saved-search/matcher')).buildSavedSearchWhere;
     const fresherNeeds = await import('../routes/fresherNeeds');
     app = express();
     app.use(express.json());
@@ -149,7 +154,26 @@ describe('GET /api/saved-searches', () => {
                 updatedAt: new Date('2026-01-01'),
             },
         ]);
-        prismaMock.opportunity.count.mockResolvedValue(7);
+        // Fix: city filters are no longer DB-counted with an exact has();
+        // countMatchesForFilters fetches builder-superset candidates and
+        // post-filters with the predicate (case-insensitive city match).
+        prismaMock.opportunity.findMany.mockResolvedValue(
+            Array.from({ length: 7 }, (_, i) => ({
+                id: `opp-${i}`,
+                company: 'Acme',
+                locations: ['Bangalore'],
+                tags: [],
+                requiredSkills: [],
+                allowedPassoutYears: [],
+                salaryMin: null,
+                salaryMax: null,
+                expiresAt: null,
+                category: 'EMPLOYMENT',
+                employmentTypes: [],
+                recruitmentMethod: 'WALK_IN',
+                workMode: 'ONSITE',
+            }))
+        );
 
         const res = await request(app).get('/api/saved-searches').set(AUTH);
 
@@ -157,6 +181,83 @@ describe('GET /api/saved-searches', () => {
         expect(res.body.searches).toHaveLength(1);
         expect(res.body.searches[0].newMatchCount).toBe(7);
         expect(res.body.searches[0].filters.city).toBe('Bangalore');
+        expect(prismaMock.opportunity.count).not.toHaveBeenCalled();
+    });
+
+    // Fix: countMatchesForFilters used to duplicate the where-builder with
+    // a bogus raw legacy category ({ category: 'job' }). It now delegates
+    // to buildSavedSearchWhere, so count and execution share one shape.
+    it('counts typed filters through buildSavedSearchWhere', async () => {
+        const since = new Date('2026-02-01T00:00:00.000Z');
+        prismaMock.savedSearch.findMany.mockResolvedValue([
+            {
+                id: 'ss-1',
+                userId: 'user-1',
+                name: 'Job batch 2026',
+                filters: { type: 'job', batch: 2026 },
+                alertEnabled: true,
+                lastMatchedAt: null,
+                lastNotifiedAt: since,
+                createdAt: new Date('2026-01-01T00:00:00.000Z'),
+                updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+            },
+        ]);
+        prismaMock.opportunity.count.mockResolvedValue(3);
+
+        const res = await request(app).get('/api/saved-searches').set(AUTH);
+
+        expect(res.status).toBe(200);
+        expect(res.body.searches[0].newMatchCount).toBe(3);
+        expect(prismaMock.opportunity.count).toHaveBeenCalledWith({
+            where: buildSavedSearchWhere({ type: 'job', batch: 2026 }, since),
+        });
+    });
+});
+
+describe('GET /api/saved-searches/:id/matches', () => {
+    // Fix: executeSavedSearch had no predicate post-filter, so tag
+    // searches only matched the tags column (exact case). Candidates now
+    // come from the builder superset and are post-filtered, so a tag in
+    // requiredSkills matches exactly as the alert-delivery predicate does.
+    it('post-filters tag matches from requiredSkills with predicate semantics', async () => {
+        prismaMock.savedSearch.findFirst.mockResolvedValue({
+            id: 'ss-1',
+            userId: 'user-1',
+            name: 'TypeScript roles',
+            filters: { tag: 'typescript' },
+            institutions: [],
+        });
+        const baseRow = {
+            slug: 'role',
+            title: 'Role',
+            company: 'Acme',
+            locations: ['Bengaluru'],
+            salaryRange: null,
+            allowedPassoutYears: [2026],
+            postedAt: new Date('2026-02-01T00:00:00.000Z'),
+            expiresAt: null,
+            tags: [],
+            salaryMin: null,
+            salaryMax: null,
+            category: 'EMPLOYMENT',
+            employmentTypes: [],
+            recruitmentMethod: 'REGULAR',
+            workMode: 'ONSITE',
+        };
+        prismaMock.opportunity.findMany.mockResolvedValue([
+            { ...baseRow, id: 'opp-1', requiredSkills: ['TypeScript'] },
+            { ...baseRow, id: 'opp-2', requiredSkills: ['Python'] },
+        ]);
+
+        const res = await request(app).get('/api/saved-searches/ss-1/matches').set(AUTH);
+
+        expect(res.status).toBe(200);
+        expect(res.body.total).toBe(1);
+        expect(res.body.matches).toHaveLength(1);
+        expect(res.body.matches[0].id).toBe('opp-1');
+        expect(prismaMock.opportunity.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({ where: buildSavedSearchWhere({ tag: 'typescript' }) })
+        );
     });
 });
 

@@ -1,6 +1,9 @@
 import { Request } from 'express';
 import type { Prisma } from '@fresherflow/database';
 import { verifyAccessToken, env } from '@fresherflow/utils';
+import { OpportunityStatus } from '@fresherflow/types';
+import prisma from '../../../infrastructure/database/prisma';
+import { AppError } from '../../../middleware/errorHandler';
 import { createRateLimiter } from '../../../middleware/rateLimit';
 
 export type PublicSiteMode = 'private' | 'govt';
@@ -368,6 +371,27 @@ export function parseStrictPositiveInt(value: unknown): number | null {
 export function isSupportedDetailId(value: string) {
     if (!value || value.length > MAX_DETAIL_ID_LENGTH) return false;
     return /^[a-zA-Z0-9\-_.:/%]+$/.test(value);
+}
+
+/**
+ * Loads a published, non-deleted opportunity by id or slug. Throws the same
+ * 400/404 AppErrors both detail-adjacent routes (clicks, events) always used
+ * inline, so the validation and lookup cannot drift between them.
+ */
+export async function loadPublishedOpportunity(id: string) {
+    if (!id || !isSupportedDetailId(id)) throw new AppError('Opportunity id is invalid', 400);
+
+    const opportunity = await prisma.opportunity.findFirst({
+        where: {
+            OR: [{ id }, { slug: id }],
+            status: OpportunityStatus.PUBLISHED,
+            deletedAt: null
+        },
+        select: { id: true }
+    });
+
+    if (!opportunity) throw new AppError('Opportunity not found', 404);
+    return opportunity;
 }
 
 export function getFreshnessScore(

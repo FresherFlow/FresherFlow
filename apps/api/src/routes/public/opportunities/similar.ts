@@ -20,20 +20,15 @@ router.get('/:id/similar', publicDetailLimiter, async (req: Request, res: Respon
         const similar = await prisma.opportunity.findMany({
             where: {
                 status: 'PUBLISHED',
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                deletedAt: null as any,
+                deletedAt: null,
                 id: { not: id as string },
                 AND: [
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                    { category: (original as any).category, recruitmentMethod: (original as any).recruitmentMethod },
+                    { category: original.category, recruitmentMethod: original.recruitmentMethod },
                     {
                         OR: [
-                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                            { company: { contains: (original as any).company || '', mode: 'insensitive' } },
-                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                            { title: { contains: ((original as any).title || '').split(' ')[0], mode: 'insensitive' } },
-                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                            { tags: { hasSome: (original as any).tags || [] } }
+                            { company: { contains: original.company || '', mode: 'insensitive' } },
+                            { title: { contains: (original.title || '').split(' ')[0], mode: 'insensitive' } },
+                            { tags: { hasSome: original.tags || [] } }
                         ]
                     }
                 ]

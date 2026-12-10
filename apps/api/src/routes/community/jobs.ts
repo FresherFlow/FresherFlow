@@ -1,7 +1,8 @@
-import { Router, Request, Response, NextFunction, RequestHandler } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import type { CommentType, CommentVoteValue, JobSignalType, ReportReason } from '@fresherflow/database';
 import { optionalAuth, requireAuth } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
+import { asyncHandler } from './_helpers';
 import { AppError } from '../../middleware/errorHandler';
 import {
     commentCreateSchema,
@@ -44,12 +45,6 @@ function requireMember(req: Request, next: NextFunction): string | null {
     }
     return req.userId;
 }
-
-const asyncHandler =
-    (handler: (req: Request, res: Response, next: NextFunction) => Promise<unknown>): RequestHandler =>
-        (req, res, next) => {
-            handler(req, res, next).catch(next);
-        };
 
 // ========================================
 // Comments

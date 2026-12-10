@@ -1,8 +1,8 @@
-import { Router, Request, Response, NextFunction, RequestHandler } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import { CommunityPostCategory } from '@fresherflow/database';
 import { optionalAuth, requireAuth } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
-import { AppError } from '../../middleware/errorHandler';
+import { asyncHandler, requireMember } from './_helpers';
 import {
     communityReadLimiter,
     commentsWriteLimiter,
@@ -22,20 +22,6 @@ import { z } from 'zod';
 import { communityPostVoteSchema, communityPostCommentCreateSchema, communityPostCommentVoteSchema } from '../../utils/validation';
 
 const router = Router();
-
-const asyncHandler =
-    (handler: (req: Request, res: Response, next: NextFunction) => Promise<unknown>): RequestHandler =>
-        (req, res, next) => {
-            handler(req, res, next).catch(next);
-        };
-
-function requireMember(req: Request, next: NextFunction): string | null {
-    if (!req.userId || req.isAnonymous) {
-        next(new AppError('Sign in required', 401));
-        return null;
-    }
-    return req.userId;
-}
 
 const createCommunityPostSchema = z.object({
     title: z.string().min(1).max(200),

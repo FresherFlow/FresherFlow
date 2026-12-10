@@ -1,7 +1,12 @@
-import express from 'express';
-import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    authServiceMock,
+    buildAuthTestApp,
+    emailServiceMock,
+    firebaseMock,
+    refreshTokenCreate,
+} from './helpers/authFixtures';
 
 
 const refreshTokenMock = {
@@ -34,28 +39,11 @@ vi.mock('../infrastructure/database/prisma', () => ({
     default: prismaMock,
 }));
 
-vi.mock('../infrastructure/services/platform/auth.service', () => ({
-    AuthService: {
-        generateOtp: vi.fn(() => '123456'),
-        verifyOtp: vi.fn(),
-        verifyGoogleIdToken: vi.fn(),
-        handshake: vi.fn(),
-    },
-}));
+vi.mock('../infrastructure/services/platform/auth.service', () => authServiceMock);
 
-vi.mock('../infrastructure/services/alerts/email.service', () => ({
-    EmailService: {
-        sendOtp: vi.fn(),
-    },
-}));
+vi.mock('../infrastructure/services/alerts/email.service', () => emailServiceMock);
 
-vi.mock('../lib/firebase', () => ({
-    getFirebaseAuth: vi.fn().mockReturnValue({
-        createCustomToken: vi.fn().mockResolvedValue('mocked-firebase-custom-token'),
-        verifyIdToken: vi.fn(),
-    }),
-    getFirebaseApp: vi.fn().mockReturnValue({}),
-}));
+vi.mock('../lib/firebase', () => firebaseMock);
 
 function activeAccount() {
     return { status: 'ACTIVE', trustLevel: 'VERIFIED' };
@@ -65,12 +53,8 @@ async function buildApp() {
     const { generateAccessToken, generateRefreshToken } = await import('@fresherflow/utils');
     const authRoutes = (await import('../routes/auth')).default;
 
-    const app = express();
-    app.use(cookieParser());
-    app.use(express.json());
-    app.use('/api/auth', authRoutes);
-    app.use((err: Error & { statusCode?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-        res.status(err.statusCode || 500).json({ error: { message: err.message } });
+    const app = buildAuthTestApp((server) => {
+        server.use('/api/auth', authRoutes);
     });
 
     return { app, generateAccessToken, generateRefreshToken };
@@ -79,10 +63,7 @@ async function buildApp() {
 beforeEach(() => {
     vi.clearAllMocks();
     userMock.findUnique.mockResolvedValue(activeAccount());
-    refreshTokenMock.create.mockImplementation(async (args: { data: Record<string, unknown> }) => ({
-        id: 'rt-1',
-        ...args.data,
-    }));
+    refreshTokenMock.create.mockImplementation(refreshTokenCreate);
     refreshTokenMock.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.$transaction.mockImplementation(async (cb: (tx: typeof prismaMock) => Promise<unknown>) =>
         cb(prismaMock)

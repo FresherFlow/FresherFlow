@@ -60,14 +60,11 @@ export async function optionalAuth(req: express.Request, res: Response, next: Ne
     const token = req.cookies?.accessToken || bearerToken;
 
     if (token) {
-        try {
-            const userId = verifyAccessToken(token);
-            if (userId) {
-                req.userId = userId;
-                req.isAnonymous = false;
-            }
-        } catch {
-            // Ignore token verification errors for optional auth
+        // verifyAccessToken returns null (never throws) on invalid tokens.
+        const userId = verifyAccessToken(token);
+        if (userId) {
+            req.userId = userId;
+            req.isAnonymous = false;
         }
     }
 
@@ -93,15 +90,12 @@ export async function requireAuth(req: express.Request, res: Response, next: Nex
     const token = req.cookies?.accessToken || bearerToken;
 
     if (token) {
-        let userId: string | null = null;
-        try {
-            userId = verifyAccessToken(token);
-        } catch {
-            // Access token only — leave refreshToken/ff_logged_in intact so the
-            // client can still refresh. Clearing here kills valid 90-day sessions
-            // every time the 15-minute access token expires.
-            return next(new AppError('Invalid or expired token', 401));
-        }
+        // verifyAccessToken returns null (never throws) on an invalid/expired
+        // token, leaving userId null for the MCP-bearer, anonymous, and final
+        // 401 paths below. Do not clear refresh cookies here — the client
+        // refreshes with them (clearing kills valid 90-day sessions every
+        // time the 15-minute access token expires).
+        let userId: string | null = verifyAccessToken(token);
 
         // MCP clients hold an opaque OAuth bearer, not a JWT. The account tools
         // (get_my_profile, saved jobs, applications) call requireAuth routes, so
@@ -193,12 +187,7 @@ export async function requireAdmin(req: express.Request, res: Response, next: Ne
         return next(new AppError('No admin token provided', 401));
     }
 
-    let adminId: string | null = null;
-    try {
-        adminId = verifyAdminToken(token);
-    } catch {
-        return next(new AppError('Invalid admin token', 403));
-    }
+    const adminId = verifyAdminToken(token);
 
     if (!adminId) {
         return next(new AppError('Invalid admin token', 403));
@@ -249,13 +238,9 @@ export async function requireStaff(req: express.Request, res: Response, next: Ne
     // 1. Admin session (cookie or Bearer admin token).
     const adminToken = (req.cookies?.adminAccessToken as string | undefined) || bearerToken;
     if (adminToken) {
-        let adminId: string | null = null;
-        try {
-            adminId = verifyAdminToken(adminToken);
-        } catch {
-            // Not an admin token — fall through to the user-session path so a
-            // user Bearer token in Authorization is still honored.
-        }
+        // Null (not an admin token) falls through to the user-session path so a
+        // user Bearer token in Authorization is still honored.
+        const adminId = verifyAdminToken(adminToken);
         if (adminId) {
             try {
                 const user = await prisma.user.findUnique({ where: { id: adminId } });
@@ -285,23 +270,15 @@ export async function requireStaff(req: express.Request, res: Response, next: Ne
         // A Bearer token that is neither admin nor (checked below) user session
         // must not fall through to anonymous access on staff routes.
         if (bearerToken) {
-            try {
-                const userId = verifyAccessToken(bearerToken);
-                if (userId) {
-                    return authorizeStaffUser(req, next, userId);
-                }
-            } catch {
-                // Invalid/expired user token below.
+            const bearerUserId = verifyAccessToken(bearerToken);
+            if (bearerUserId) {
+                return authorizeStaffUser(req, next, bearerUserId);
             }
             const cookieToken = req.cookies?.accessToken as string | undefined;
             if (cookieToken) {
-                try {
-                    const userId = verifyAccessToken(cookieToken);
-                    if (userId) {
-                        return authorizeStaffUser(req, next, userId);
-                    }
-                } catch {
-                    // Handled below as unauthenticated.
+                const cookieUserId = verifyAccessToken(cookieToken);
+                if (cookieUserId) {
+                    return authorizeStaffUser(req, next, cookieUserId);
                 }
             }
             return next(new AppError('Invalid or expired token', 401));
@@ -313,12 +290,7 @@ export async function requireStaff(req: express.Request, res: Response, next: Ne
     if (!token) {
         return next(new AppError('Authentication required', 401));
     }
-    let userId: string | null = null;
-    try {
-        userId = verifyAccessToken(token);
-    } catch {
-        return next(new AppError('Invalid or expired token', 401));
-    }
+    const userId = verifyAccessToken(token);
     if (!userId) {
         return next(new AppError('Authentication required', 401));
     }
@@ -368,14 +340,17 @@ export function requireInternalApiKey(req: express.Request, res: Response, next:
         return next(new AppError('Unauthorized: Invalid or missing API Key', 401));
     }
 
-    const keyStr = String(apiKey);
-    const secretStr = String(secret);
+    const keyBuffer = Buffer.from(String(apiKey));
+    const secretBuffer = Buffer.from(String(secret));
 
-    if (keyStr.length !== secretStr.length) {
+    // timingSafeEqual throws on unequal byte lengths, and JS string length
+    // is not byte length (a multibyte char is 1 char but 2+ UTF-8 bytes).
+    // Compare byte lengths first so such keys get the same 401 as a wrong key.
+    if (keyBuffer.length !== secretBuffer.length) {
         return next(new AppError('Unauthorized: Invalid or missing API Key', 401));
     }
 
-    if (!crypto.timingSafeEqual(Buffer.from(keyStr), Buffer.from(secretStr))) {
+    if (!crypto.timingSafeEqual(keyBuffer, secretBuffer)) {
         return next(new AppError('Unauthorized: Invalid or missing API Key', 401));
     }
 
@@ -395,7 +370,7 @@ export function requireInternalApiKey(req: express.Request, res: Response, next:
  */
 export async function requireModerator(req: express.Request, res: Response, next: NextFunction) {
     // Admin session already passed requireStaff: admins can moderate.
-    if (req.adminId && !req.userId) {
+    if (req.adminId) {
         return next();
     }
 

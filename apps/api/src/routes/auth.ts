@@ -8,7 +8,7 @@ import {
     generateRefreshToken,
     verifyRefreshToken,
     hashRefreshToken,
-    logger, env } from '@fresherflow/utils';
+    logger } from '@fresherflow/utils';
 import { validate } from '../middleware/validate';
 import { sendOtpSchema, verifyOtpSchema, googleAuthSchema } from '../utils/validation';
 import { AppError, sendError, ErrorCode } from '../middleware/errorHandler';
@@ -17,7 +17,7 @@ import { AuthService } from '../infrastructure/services/platform/auth.service';
 import { EmailService } from '../infrastructure/services/alerts/email.service';
 import { eventService } from '../infrastructure/services/platform/event.service';
 import { createRateLimiter } from '../middleware/rateLimit';
-import { getCookieDomain } from '../utils/runtimeConfig';
+import { COOKIE_OPTIONS, clearCookieVariants } from './shared/cookies';
 import { calculateCompletion } from '@fresherflow/utils';
 import { Profile } from '@fresherflow/types';
 import { verifyFirebaseToken } from '../middleware/firebaseAuth';
@@ -81,35 +81,8 @@ const permissionsLimiter = createRateLimiter({
 
 const router: Router = express.Router();
 
-const COOKIE_DOMAIN = getCookieDomain();
-
-const COOKIE_OPTIONS = {
-    httpOnly: true,
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'lax' as 'lax' | 'strict' | 'none',
-    path: '/',
-    ...(COOKIE_DOMAIN ? { domain: COOKIE_DOMAIN } : {})
-};
-
 const ACCESS_TOKEN_MAX_AGE_MS = 15 * 60 * 1000;
 const REFRESH_TOKEN_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
-
-function clearCookieVariants(res: Response, name: string, httpOnly = true) {
-    const baseOptions = {
-        path: '/',
-        secure: env.NODE_ENV === 'production',
-        sameSite: 'lax' as 'lax' | 'strict' | 'none',
-        httpOnly,
-    };
-
-    res.clearCookie(name, baseOptions);
-
-    if (COOKIE_DOMAIN) {
-        const normalizedDomain = COOKIE_DOMAIN.replace(/^\./, '');
-        res.clearCookie(name, { ...baseOptions, domain: COOKIE_DOMAIN });
-        res.clearCookie(name, { ...baseOptions, domain: normalizedDomain });
-    }
-}
 
 function clearAuthCookieVariants(res: Response) {
     clearCookieVariants(res, 'accessToken');
@@ -235,7 +208,7 @@ router.post('/handshake', handshakeLimiter, verifyFirebaseToken, async (req: Req
                 fullName: user.fullName || null, 
                 username: (user as User).username || null,
                 role: (user as User).role,
-                memberships: (user as any).organizationMemberships || []
+                memberships: (user as User & { organizationMemberships?: unknown[] }).organizationMemberships || []
             },
             profile: (user as User).profile || null,
             ...tokens,

@@ -120,12 +120,11 @@ router.get(
         try {
             const requested = typeof req.query.trustLevel === 'string' ? req.query.trustLevel.toUpperCase() : 'FLAGGED';
             const allowed = ['UNVERIFIED', 'COMMUNITY_REPORTED', 'VERIFIED', 'FLAGGED', 'REJECTED'] as const;
-            const trustLevel = (allowed as readonly string[]).includes(requested) ? requested : 'FLAGGED';
+            const trustLevel: (typeof allowed)[number] = (allowed as readonly string[]).includes(requested) ? (requested as (typeof allowed)[number]) : 'FLAGGED';
             if (requested.length > 32) throw new AppError('trustLevel query too long', 400);
             const page = Math.max(Number(req.query.page) || 1, 1);
             const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 100);
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const where = { trustLevel: trustLevel as any, deletedAt: null };
+            const where = { trustLevel, deletedAt: null };
             const [listings, total] = await Promise.all([
                 prisma.opportunity.findMany({
                     where,

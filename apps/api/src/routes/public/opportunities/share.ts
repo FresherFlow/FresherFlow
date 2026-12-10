@@ -83,8 +83,7 @@ router.post('/share', requireAuth, shareLimiter, async (req: Request, res: Respo
                         source: 'mobile_share',
                         note: 'Immediate URL match'
                     }
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                } as any
+                }
             });
 
             // Update Engagement Counters (Item 161 in plan)
@@ -146,8 +145,7 @@ router.post('/share', requireAuth, shareLimiter, async (req: Request, res: Respo
                         parsedTitle: bodyTitle,
                         parsedCompany: bodyCompany
                     }
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                } as any
+                }
             });
 
             const title = bodyTitle || 'New Opportunity';

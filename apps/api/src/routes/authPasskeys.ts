@@ -20,25 +20,11 @@ import { logger, env } from '@fresherflow/utils';
 import { eventService } from '../infrastructure/services/platform/event.service';
 import { getPublicSiteUrl } from '../utils/runtimeConfig';
 import { setAuthCookies } from './auth';
+import { RP_ID, normalizeOrigin, setChallenge, clearChallenge } from './shared/passkeys';
 
 const router: Router = express.Router();
 
-const RP_ID = env.RP_ID || 'localhost';
 const RP_NAME = 'FresherFlow';
-
-function normalizeOrigin(value: string): string | null {
-    const trimmed = value.trim();
-    if (!trimmed) return null;
-    try {
-        return new URL(trimmed).origin;
-    } catch {
-        try {
-            return new URL(`https://${trimmed}`).origin;
-        } catch {
-            return null;
-        }
-    }
-}
 
 // User-facing origins (public web), not the admin host. Challenge keys are
 // prefixed `u*` so they can never collide with the admin `reg_`/`auth_` keys
@@ -58,7 +44,6 @@ function resolveUserExpectedOrigins(): string[] {
 }
 
 const EXPECTED_ORIGINS = resolveUserExpectedOrigins();
-const CHALLENGE_TTL_MS = 10 * 60 * 1000;
 
 const passkeyAuthLimiter = createRateLimiter({
     windowMs: 15 * 60 * 1000,
@@ -74,15 +59,6 @@ const passkeyManageLimiter = createRateLimiter({
     keyPrefix: 'rate:auth:passkey:manage'
 });
 
-async function setChallenge(key: string, userId: string, type: 'reg' | 'auth', challenge: string) {
-    const expiresAt = new Date(Date.now() + CHALLENGE_TTL_MS);
-    await prisma.webAuthnChallenge.upsert({
-        where: { key },
-        update: { challenge, type, expiresAt },
-        create: { key, userId, challenge, type, expiresAt }
-    });
-}
-
 async function getChallenge(key: string) {
     const record = await prisma.webAuthnChallenge.findUnique({ where: { key } });
     if (!record) return null;
@@ -91,10 +67,6 @@ async function getChallenge(key: string) {
         return null;
     }
     return record.challenge;
-}
-
-async function clearChallenge(key: string) {
-    await prisma.webAuthnChallenge.delete({ where: { key } }).catch(() => undefined);
 }
 
 function transportsOf(value: unknown): AuthenticatorTransportFuture[] | undefined {

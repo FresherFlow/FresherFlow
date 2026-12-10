@@ -6,7 +6,7 @@ import { NotificationType } from '@fresherflow/database';
 /**
  * Rejects an opportunity and penalizes the contributor.
  */
-export async function rejectOpportunity(opportunityId: string, adminId: string, reason: string, isSpam = false) {
+export async function rejectOpportunity(opportunityId: string, adminId: string, reason: string, isSpam = false, options?: { skipServiceAudit?: boolean }) {
   return await prisma.$transaction(async (tx) => {
     const opportunity = await tx.opportunity.findUnique({
       where: { id: opportunityId },
@@ -32,18 +32,28 @@ export async function rejectOpportunity(opportunityId: string, adminId: string, 
       data: { status: 'REJECTED' },
     });
     if (opportunity.postedByUserId) {
-      await tx.jobSubmission.updateMany({
+      const rejectionReason = reason || (isSpam ? 'Flagged as spam' : 'Rejected by moderator');
+      const submissions = await tx.jobSubmission.findMany({
         where: {
           opportunityId,
           submittedById: opportunity.postedByUserId,
           status: 'REJECTED',
         },
-        data: {
-          extractedData: {
-            rejectionReason: reason || (isSpam ? 'Flagged as spam' : 'Rejected by moderator'),
-          },
-        },
+        select: { id: true, extractedData: true },
       });
+      for (const submission of submissions) {
+        const existing = submission.extractedData;
+        const base =
+          existing && typeof existing === 'object' && !Array.isArray(existing)
+            ? (existing as Record<string, unknown>)
+            : {};
+        // Merge, do not replace: extractedData holds submittedVia/submittedById/
+        // guest/eligibility/guest-contact fields set at submission creation.
+        await tx.jobSubmission.update({
+          where: { id: submission.id },
+          data: { extractedData: { ...base, rejectionReason } },
+        });
+      }
     }
 
     // 2. Adjust User Reputation
@@ -70,8 +80,13 @@ export async function rejectOpportunity(opportunityId: string, adminId: string, 
       });
     }
 
-    // 3. Create Audit Log (only when a real UUID adminId is available; withAdminAudit middleware handles it otherwise)
-    const isRealAdmin = adminId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(adminId);
+    // 3. Create Audit Log (only when a real UUID adminId is available).
+    // Callers already wrapped in withAdminAudit (admin lifecycle reject/spam)
+    // pass skipServiceAudit: the middleware writes the row with the same
+    // verified actor, so writing one here too would duplicate it. Callers
+    // without that middleware (community submissions, MCP review queue)
+    // rely on this in-transaction row as the only audit record.
+    const isRealAdmin = !options?.skipServiceAudit && adminId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(adminId);
     if (isRealAdmin) {
       await tx.adminAudit.create({
         data: {

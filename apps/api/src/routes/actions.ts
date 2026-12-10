@@ -96,14 +96,12 @@ router.post('/:id/action', actionsWriteLimiter, requireAuth, validate(userAction
         if (opportunity.recruitmentMethod === 'WALK_IN' && (normalizedActionType === 'INTERVIEWED' || normalizedActionType === 'ATTENDED')) {
             const nowUTC = new Date();
 
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            if (!opportunity.driveDetails || !opportunity.driveDetails.dates || !(opportunity.driveDetails.dates as any).length) {
+            if (!opportunity.driveDetails || !opportunity.driveDetails.dates || !opportunity.driveDetails.dates.length) {
                 return next(new AppError('Walk-in dates not found', 400));
             }
 
             // Get EARLIEST date (event semantics)
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const dates = (opportunity.driveDetails.dates as any[]).map((d: any) => new Date(d));
+            const dates = opportunity.driveDetails.dates.map((d) => new Date(d));
             const earliestDate = dates.sort((a: Date, b: Date) => a.getTime() - b.getTime())[0];
 
             if (nowUTC < earliestDate) {

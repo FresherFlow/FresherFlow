@@ -9,26 +9,7 @@ import {
     clampTrustScore,
     trustScoreDelta,
 } from '../application/trust/trustState';
-import type { RawItem } from '../application/ingestion/types';
-
-function makeItem(overrides: Partial<RawItem> = {}): RawItem {
-    return {
-        sourceExternalId: 'job-1',
-        title: 'Backend Engineer',
-        company: 'Acme Corp',
-        sourceLink: 'https://acme.com/careers/backend',
-        applyLink: 'https://acme.com/apply/1',
-        description: 'Build things.',
-        locations: ['Bengaluru'],
-        requiredSkills: [],
-        allowedDegrees: [],
-        allowedCourses: [],
-        allowedSpecializations: [],
-        allowedPassoutYears: [],
-        raw: {},
-        ...overrides,
-    };
-}
+import { makeItem } from './helpers/ingestionFixtures';
 
 describe('mapCategoryFromText', () => {
     it('maps hackathon listings to COMPETITION', () => {

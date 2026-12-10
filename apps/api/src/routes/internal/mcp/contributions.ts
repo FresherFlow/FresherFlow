@@ -150,7 +150,7 @@ router.get(
             prisma.user.findUnique({
                 where: { id: userId },
                 select: {
-                    id: true, username: true, fullName: true, email: true,
+                    id: true, username: true, fullName: true, firstName: true, lastName: true, email: true,
                     role: true, trustLevel: true, status: true,
                 },
             }),

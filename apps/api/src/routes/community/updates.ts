@@ -1,8 +1,8 @@
-import { Router, Request, Response, NextFunction, RequestHandler } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { optionalAuth, requireAuth } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
-import { AppError } from '../../middleware/errorHandler';
+import { asyncHandler, requireMember } from './_helpers';
 import {
     communityReadLimiter,
     commentsWriteLimiter,
@@ -12,20 +12,6 @@ import {
 } from '../../infrastructure/services/community/community.service';
 
 const router = Router();
-
-const asyncHandler =
-    (handler: (req: Request, res: Response, next: NextFunction) => Promise<unknown>): RequestHandler =>
-        (req, res, next) => {
-            handler(req, res, next).catch(next);
-        };
-
-function requireMember(req: Request, next: NextFunction): string | null {
-    if (!req.userId || req.isAnonymous) {
-        next(new AppError('Sign in required', 401));
-        return null;
-    }
-    return req.userId;
-}
 
 const createUpdateSchema = z.object({
     opportunityId: z.string().min(1).max(120),

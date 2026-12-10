@@ -18,58 +18,32 @@
  * limiters use their in-memory store, cleared between cases.
  */
 
-import express from 'express';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    buildOAuthApp,
+    createOAuthPrismaMock,
+    oauthAuthMiddlewareMock,
+    resetOAuthTestState,
+    setOAuthTestEnv,
+    type OAuthTestModules,
+} from './helpers/oauthFixtures';
 
-process.env.API_URL = 'http://127.0.0.1:5000';
-process.env.PUBLIC_FRONTEND_URL = 'http://127.0.0.1:3000';
-process.env.APP_FRONTEND_URL = 'http://127.0.0.1:3000';
-process.env.MCP_PUBLIC_URL = 'http://127.0.0.1:8787';
+setOAuthTestEnv({
+    PUBLIC_FRONTEND_URL: 'http://127.0.0.1:3000',
+    APP_FRONTEND_URL: 'http://127.0.0.1:3000',
+});
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const prismaMock: any = {
-    oAuthClient: {
-        findUnique: vi.fn(),
-        create: vi.fn(),
-    },
-};
+const prismaMock = createOAuthPrismaMock();
 
 vi.mock('../infrastructure/database/prisma', () => ({
     default: prismaMock,
 }));
 
-vi.mock('../middleware/auth', () => ({
-    requireAuth: (_req: express.Request, _res: express.Response, next: () => void) => next(),
-    optionalAuth: (_req: express.Request, _res: express.Response, next: () => void) => next(),
-}));
+vi.mock('../middleware/auth', () => oauthAuthMiddlewareMock);
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let errorHandler: any;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let resetRateLimitStoreForTests: any;
-let oauthRoutes: express.Router;
-
-async function loadModules(): Promise<void> {
-    if (errorHandler && resetRateLimitStoreForTests && oauthRoutes) return;
-    const [ehMod, rlMod, oauthMod] = await Promise.all([
-        import('../middleware/errorHandler'),
-        import('../middleware/rateLimit'),
-        import('../routes/oauth'),
-    ]);
-    errorHandler = ehMod.errorHandler;
-    resetRateLimitStoreForTests = rlMod.resetRateLimitStoreForTests;
-    oauthRoutes = oauthMod.default;
-}
-
-function buildApp(): express.Application {
-    const app = express();
-    app.use(express.json());
-    app.use(express.urlencoded({ extended: true }));
-    app.use(oauthRoutes);
-    app.use(errorHandler);
-    return app;
-}
+let modules: OAuthTestModules;
+const buildApp = () => buildOAuthApp(modules);
 
 const VALID_AUTHORIZE =
     '/oauth/authorize?response_type=code'
@@ -81,9 +55,7 @@ const VALID_AUTHORIZE =
     + '&resource=http%3A%2F%2F127.0.0.1%3A8787%2Fmcp';
 
 beforeEach(async () => {
-    await loadModules();
-    vi.clearAllMocks();
-    resetRateLimitStoreForTests();
+    modules = await resetOAuthTestState();
     prismaMock.oAuthClient.findUnique.mockResolvedValue({
         clientId: 'ffc_loop',
         clientName: 'ChatGPT',

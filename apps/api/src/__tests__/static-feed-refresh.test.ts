@@ -124,7 +124,7 @@ describe('StaticFeedService.refresh — automatic publication', () => {
         expect(deleteFromR2).not.toHaveBeenCalledWith('jobs/opp-1.json');
     });
 
-    it('keeps swept and long-expired jobs out of the sitemap', async () => {
+    it('keeps swept and expired jobs out of the sitemap', async () => {
         const now = Date.now();
         const live = {
             ...governmentJob,
@@ -133,8 +133,8 @@ describe('StaticFeedService.refresh — automatic publication', () => {
             sector: 'PRIVATE',
             expiresAt: new Date(now + 7 * 24 * 60 * 60 * 1000),
         };
-        // Still inside the 45-day grace window: the page renders, so the
-        // sitemap may list it.
+        // Inside the 45-day grace window for the expired feed, but the
+        // sitemap lists live pages only, so it must drop this one too.
         const recentlyExpired = {
             ...governmentJob,
             id: 'grace-1',
@@ -173,7 +173,7 @@ describe('StaticFeedService.refresh — automatic publication', () => {
         const xml = String(sitemapCall?.[1]);
 
         expect(xml).toContain('/jobs/live-software-engineer');
-        expect(xml).toContain('/jobs/grace-database-admin');
+        expect(xml).not.toContain('/jobs/grace-database-admin');
         expect(xml).not.toContain('/jobs/swept-old-analyst');
         expect(xml).not.toContain('/jobs/old-data-entry');
     });

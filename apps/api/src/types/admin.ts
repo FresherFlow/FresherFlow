@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { OpportunityStatus, EducationLevel, WorkMode, SalaryPeriod, Availability } from '@fresherflow/types';
 import type {
     GovernmentApplicationFee,
@@ -7,6 +6,22 @@ import type {
     GovernmentRequiredDocument,
     GovernmentVacancy,
 } from '@fresherflow/types';
+
+/**
+ * A JSON-serializable value.
+ *
+ * The free-form government fields below are `z.any()` in `opportunitySchema`
+ * and are stored in Prisma `Json` columns, so the real contract is "whatever
+ * JSON the request body carried". `AdminJsonValue` states that contract
+ * without `any`: consumers must narrow (or explicitly cast) before use.
+ */
+export type AdminJsonValue =
+    | string
+    | number
+    | boolean
+    | null
+    | AdminJsonValue[]
+    | { [key: string]: AdminJsonValue };
 
 export interface AdminOpportunityRequest {
     startDate?: string;
@@ -83,15 +98,16 @@ export interface AdminOpportunityRequest {
         requiredDocumentDetails?: GovernmentRequiredDocument[];
         seoTags?: string[];
         examCenters?: string[];
-        examPattern?: any;
-        skillTests?: any;
-        examStages?: any;
-        importantDates?: any;
-        qualificationDetails?: any;
-        physicalStandards?: any;
-        extraMetadata?: any;
-        feeBreakdown?: any;
-        ageRelaxationRules?: any;
+        examPattern?: AdminJsonValue;
+        skillTests?: AdminJsonValue;
+        examStages?: AdminJsonValue;
+        importantDates?: AdminJsonValue;
+        /** Per-post qualification entries; consumers index it as an array. */
+        qualificationDetails?: unknown[];
+        physicalStandards?: AdminJsonValue;
+        extraMetadata?: AdminJsonValue;
+        feeBreakdown?: AdminJsonValue;
+        ageRelaxationRules?: AdminJsonValue;
         governmentLevel?: string;
         vacancyNature?: string;
         applicationStatus?: string;
@@ -104,14 +120,14 @@ export interface AdminOpportunityRequest {
         answerKeyUrl?: string;
         syllabusUrl?: string;
         previousPapersUrl?: string;
-        vacancyBreakdown?: any;
-        categoryVacancies?: any;
-        cadreDetails?: any;
-        postPreferences?: any;
-        serviceBond?: any;
-        reservationDetails?: any;
-        referenceLinks?: any;
-        cutOffMarks?: any;
+        vacancyBreakdown?: AdminJsonValue;
+        categoryVacancies?: AdminJsonValue;
+        cadreDetails?: AdminJsonValue;
+        postPreferences?: AdminJsonValue;
+        serviceBond?: AdminJsonValue;
+        reservationDetails?: AdminJsonValue;
+        referenceLinks?: AdminJsonValue;
+        cutOffMarks?: AdminJsonValue;
         officialSourceVerified?: boolean;
         sourceLastCheckedAt?: string;
         extractionConfidence?: number;

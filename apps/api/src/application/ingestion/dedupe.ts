@@ -74,11 +74,17 @@ export function contentKey(title: string, company: string, location: string | nu
  *
  * Pass `seenInRun` so two identical listings inside one fetched batch do not
  * both get created, which a per-item database check alone would miss.
+ *
+ * Pass `excludeRawId` when the caller's own raw row is already stored (retry
+ * replays the row being checked; `processItem` stores the row before
+ * deduping). Without it, step 2 below matches that row against itself and
+ * reports a self-duplicate.
  */
 export async function checkDuplicate(
     sourceId: string,
     draft: NormalizedDraft,
-    seenInRun: Set<string> = new Set()
+    seenInRun: Set<string> = new Set(),
+    excludeRawId?: string
 ): Promise<DedupeVerdict> {
     // 1. Within this same batch.
     const batchKeys = [
@@ -102,7 +108,11 @@ export async function checkDuplicate(
     //    is the common re-ingestion case; the unique index would also catch it.
     if (draft.sourceExternalId) {
         const prior = await prisma.rawOpportunity.findFirst({
-            where: { sourceId, sourceExternalId: draft.sourceExternalId },
+            where: {
+                sourceId,
+                sourceExternalId: draft.sourceExternalId,
+                ...(excludeRawId ? { id: { not: excludeRawId } } : {}),
+            },
             select: { mappedOpportunityId: true, status: true },
         });
         if (prior) {

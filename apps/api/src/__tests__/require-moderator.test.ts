@@ -1,7 +1,8 @@
-import express, { Request, Response, NextFunction, Router } from 'express';
+import { Router } from 'express';
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateAccessToken, generateAdminToken } from '@fresherflow/utils';
+import { buildAdminTestApp, createAccountStore } from './helpers/adminRouteFixtures';
 
 // Secrets/env for user + admin tokens, redis-free rate limiting
 
@@ -13,20 +14,13 @@ type AccountState = {
     isModerator: boolean;
 };
 
-const accounts = new Map<string, AccountState>();
-
-function account(id: string, patch?: Partial<AccountState>): AccountState {
-    const base: AccountState = {
-        id,
-        role: 'USER',
-        status: 'ACTIVE',
-        trustLevel: 'VERIFIED',
-        isModerator: false,
-    };
-    const next = { ...base, ...patch };
-    accounts.set(id, next);
-    return next;
-}
+const { accounts, account } = createAccountStore<AccountState>((id) => ({
+    id,
+    role: 'USER',
+    status: 'ACTIVE',
+    trustLevel: 'VERIFIED',
+    isModerator: false,
+}));
 
 const prismaMock = {
     user: { findUnique: vi.fn() },
@@ -63,11 +57,8 @@ let adminAuth: Record<string, string>;
 beforeAll(async () => {
     const moderation = await import('../routes/admin/moderation');
 
-    app = express();
-    app.use(express.json());
-    app.use('/api/admin/moderation', moderation.default as Router);
-    app.use((err: Error & { statusCode?: number }, _req: Request, res: Response, _next: NextFunction) => {
-        res.status(err.statusCode || 500).json({ error: { message: err.message, statusCode: err.statusCode || 500 } });
+    app = buildAdminTestApp((server) => {
+        server.use('/api/admin/moderation', moderation.default as Router);
     });
 
     account('user-1');

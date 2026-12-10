@@ -107,12 +107,34 @@ const namespaces: Record<string, Namespace> = {
     [HTTP_NAMESPACE]: createNamespace()
 };
 
+/**
+ * Encode one label key/value for the internal series key. The ',' and '='
+ * separators must not be confusable with characters inside a key or value, so
+ * both parts are percent-encoded; ordinary values decode back losslessly in
+ * parseKeyLabels, leaving snapshots and rendered output unchanged.
+ */
+function encodeLabelPart(value: string): string {
+    try {
+        return encodeURIComponent(value);
+    } catch {
+        return value.replace(/%/g, '%25').replace(/,/g, '%2C').replace(/=/g, '%3D');
+    }
+}
+
+function decodeLabelPart(value: string): string {
+    try {
+        return decodeURIComponent(value);
+    } catch {
+        return value;
+    }
+}
+
 /** Canonical, order-independent key for a label set. */
 function labelKey(labels?: Record<string, string>): string {
     if (!labels) return '';
     const keys = Object.keys(labels).sort();
     if (!keys.length) return '';
-    return keys.map((k) => `${k}=${labels[k] ?? ''}`).join(',');
+    return keys.map((k) => `${encodeLabelPart(k)}=${encodeLabelPart(labels[k] ?? '')}`).join(',');
 }
 
 function recordHelp(ns: Namespace, name: string, help: string): void {
@@ -153,10 +175,17 @@ function observe(ns: Namespace, name: string, help: string, valueMs: number, lab
 
     const key = labelKey(labels);
     let state = series.get(key);
-    if (!state && series.size >= MAX_SERIES_PER_METRIC) state = series.get(OVERFLOW_KEY);
+    let storeKey = key;
+    let storeLabels = labels;
+    if (!state && series.size >= MAX_SERIES_PER_METRIC) {
+        // EVICTION: fold into the reserved overflow series, mirroring bumpCounter.
+        storeKey = OVERFLOW_KEY;
+        storeLabels = { ...OVERFLOW_LABELS };
+        state = series.get(OVERFLOW_KEY);
+    }
     if (!state) {
-        state = { help, labels, count: 0, sumMs: 0, maxMs: 0, bucketCounts: LATENCY_BUCKETS_MS.map(() => 0) };
-        series.set(key, state);
+        state = { help, labels: storeLabels, count: 0, sumMs: 0, maxMs: 0, bucketCounts: LATENCY_BUCKETS_MS.map(() => 0) };
+        series.set(storeKey, state);
     }
 
     state.count += 1;
@@ -177,7 +206,7 @@ function parseKeyLabels(key: string): Record<string, string> | undefined {
     for (const part of key.split(',')) {
         const idx = part.indexOf('=');
         if (idx <= 0) continue;
-        out[part.slice(0, idx)] = part.slice(idx + 1);
+        out[decodeLabelPart(part.slice(0, idx))] = decodeLabelPart(part.slice(idx + 1));
     }
     return out;
 }
@@ -299,7 +328,7 @@ export function renderPrometheusText(toRender: MetricsSnapshot, constLabels?: Re
             lines.push(`# HELP ${name} ${escapeHelp(counter.help || name)}`);
             lines.push(`# TYPE ${name} counter`);
         }
-        lines.push(`${name}${formatLabels({ ...base, ...(counter.labels ?? {}) })} ${formatValue(counter.value)}`);
+        lines.push(`${name}${formatLabels({ ...base, ...sanitizeLabels(counter.labels) })} ${formatValue(counter.value)}`);
     }
 
     // Histograms. The snapshot already stores cumulative bucket counts, so each bucket is emitted
@@ -307,7 +336,7 @@ export function renderPrometheusText(toRender: MetricsSnapshot, constLabels?: Re
     const seenHistograms = new Set<string>();
     for (const histogram of toRender.histograms) {
         const name = sanitizeMetricName(histogram.name);
-        const seriesLabels = { ...base, ...(histogram.labels ?? {}) };
+        const seriesLabels = { ...base, ...sanitizeLabels(histogram.labels) };
         if (!seenHistograms.has(name)) {
             seenHistograms.add(name);
             lines.push(`# HELP ${name} ${escapeHelp(histogram.help || name)}`);

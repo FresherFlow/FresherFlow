@@ -34,7 +34,7 @@ export function startFeedWorker(connection: ConnectionOptions): Worker {
                     return;
                 }
 
-                await StaticFeedService.uploadSingleJob(listing as unknown as Record<string, unknown>);
+                await StaticFeedService.uploadSingleJob(listing);
                 if (appendMetadata) {
                     await MetadataService.appendOpportunityMetadata(listing as never);
                 }

@@ -86,6 +86,8 @@ export const googleAuthSchema = z.object({
 // Profile Schemas
 export const profileUpdateSchema = z.object({
     fullName: z.string().optional(),
+    firstName: z.string().trim().min(1).max(120).optional(),
+    lastName: z.string().trim().min(1).max(120).optional(),
     expectedCtc: z.number().int().min(0).max(200, 'CTC expectation must be between 0 and 200 LPA').nullable().optional(),
     resumeUrl: z.string().url().max(2000).nullable().optional().or(z.literal('')),
     willingToRelocate: z.boolean().nullable().optional(),
@@ -113,6 +115,7 @@ export const profileUpdateSchema = z.object({
     pgYear: z.number().int().optional(),
     interestedIn: z.array(z.nativeEnum(OpportunityCategory)).optional(),
     preferredCities: z.array(z.string()).optional(),
+    currentCity: z.string().trim().max(120).nullable().optional(),
     workModes: z.array(z.nativeEnum(WorkMode)).optional(),
     availability: z.nativeEnum(Availability).optional(),
     skills: z.array(z.string()).max(10, 'Maximum 10 skills allowed').optional(),

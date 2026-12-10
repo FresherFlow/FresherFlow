@@ -93,42 +93,37 @@ export async function searchOpportunitiesQuery(
     filters: OpportunityFilters,
     options: SearchOptions = {}
 ): Promise<SearchResult> {
-    const {
-        limit = filters.limit ?? 20,
-        offset = filters.offset ?? 0,
-        cursor,
-        includeTotal = false,
-        statuses = ['PUBLISHED'],
-        includeDeleted = false,
-        includeExpired = false,
-    } = options;
-
-    // Single contract: pagination and sorting always come from the validated
-    // filter set, so the public route cannot silently drop ?page/?limit/?sort.
-    const effectiveLimit = filters?.limit ?? limit;
-    const effectiveOffset = filters?.offset ?? offset;
-    const orderFragment: Sql | undefined = filters
-        ? buildOpportunityOrderSql(filters)
-        : undefined;
-    const query = filters.query;
-
+    // Fix: the `filters` dereferences below must stay inside the try so a
+    // null/undefined filters value surfaces the generic 'Search failed'
+    // (cause logged, not leaked) instead of a raw TypeError.
     try {
+        const {
+            limit = filters.limit ?? 20,
+            offset = filters.offset ?? 0,
+            cursor,
+            includeTotal = false,
+            statuses = ['PUBLISHED'],
+            includeDeleted = false,
+            includeExpired = false,
+        } = options;
+
+        // Single contract: pagination and sorting always come from the validated
+        // filter set, so the public route cannot silently drop ?page/?limit/?sort.
+        const effectiveLimit = filters.limit ?? limit;
+        const effectiveOffset = filters.offset ?? offset;
+        const orderFragment = buildOpportunityOrderSql(filters);
+        const query = filters.query;
+
         // baseConditions: stable filters used for count queries (no cursor).
         // Every public filter dimension is built in one place (`./filters.ts`)
         // so search, feed, and the Phase 7 saved-search matcher cannot drift.
         // (filters.ts also owns the govt partition and taxonomy dimensions,
         // so no legacy per-dimension branches are needed here.)
-        const baseConditions: Sql[] = filters
-            ? buildOpportunityFilterSql(filters, {
-                statuses,
-                includeDeleted,
-                includeExpired,
-            })
-            : [
-                ...(!includeDeleted ? [sql`"deletedAt" IS NULL`] : []),
-                ...(!includeExpired ? [sql`"expiredAt" IS NULL`] : []),
-                ...(statuses.length > 0 ? [sql`status::text = ANY(${statuses})`] : []),
-            ];
+        const baseConditions: Sql[] = buildOpportunityFilterSql(filters, {
+            statuses,
+            includeDeleted,
+            includeExpired,
+        });
 
         // pageConditions: adds cursor for keyset pagination
         const pageConditions: Sql[] = [...baseConditions];
@@ -196,16 +191,7 @@ export async function searchOpportunitiesQuery(
             FROM "Opportunity"
             ${whereClause}
             ORDER BY
-                ${orderFragment ?? sql`exact_title_match DESC,
-                exact_company_match DESC,
-                title_prefix_match DESC,
-                company_prefix_match DESC,
-                title_similarity DESC,
-                company_similarity DESC,
-                title_phrase_match DESC,
-                company_phrase_match DESC,
-                rank DESC,
-                "postedAt" DESC`},
+                ${orderFragment},
                 -- Stable tiebreaker: without a unique column, rows with equal rank
                 -- and postedAt can be returned in a different order per page, which
                 -- duplicates some rows and drops others while paging.

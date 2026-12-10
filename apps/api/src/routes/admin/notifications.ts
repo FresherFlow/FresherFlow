@@ -1,6 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
-import prisma from '../../infrastructure/database/prisma';
+import prisma, { Prisma } from '../../infrastructure/database/prisma';
 import { actorId, requirePermission, requireStaff } from '../../middleware/auth';
 import { adminRateLimit } from '../../middleware/adminRateLimit';
 import { withAdminAudit } from '../../middleware/adminAudit';
@@ -47,11 +47,10 @@ router.get(
                 throw new AppError(parsed.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', '), 400);
             }
             const { status, kind, channel, page, limit } = parsed.data;
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const where: any = {};
+            const where: Prisma.AlertDispatchLogWhereInput = {};
             if (status) where.status = status;
             if (channel) where.channel = channel;
-            if (kind && kind.length <= 64) where.kind = kind;
+            if (kind && kind.length <= 64) where.kind = kind as Prisma.EnumAlertKindFilter<'AlertDispatchLog'>;
             const [dispatches, total, failed, skipped] = await Promise.all([
                 prisma.alertDispatchLog.findMany({
                     where,
@@ -95,10 +94,8 @@ router.get(
             const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 100);
             const status = typeof req.query.status === 'string' ? req.query.status.toUpperCase() : undefined;
             if (status && status.length > 32) throw new AppError('status query too long', 400);
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const socialWhere: any = status ? { status: status as any } : {};
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const telegramWhere: any = status ? { status: status as any } : {};
+            const socialWhere: Prisma.SocialPostWhereInput = status ? { status: status as Prisma.EnumSocialPostStatusFilter<'SocialPost'> } : {};
+            const telegramWhere: Prisma.TelegramBroadcastWhereInput = status ? { status: status as Prisma.EnumTelegramBroadcastStatusFilter<'TelegramBroadcast'> } : {};
             const [socialPosts, socialTotal, broadcasts, broadcastTotal] = await Promise.all([
                 prisma.socialPost.findMany({
                     where: socialWhere,

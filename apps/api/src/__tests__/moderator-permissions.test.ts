@@ -1,7 +1,8 @@
-import express, { Request, Response, NextFunction, Router } from 'express';
+import { Router } from 'express';
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateAccessToken, generateAdminToken } from '@fresherflow/utils';
+import { buildAdminTestApp, createAccountStore } from './helpers/adminRouteFixtures';
 
 // Secrets/env for user + admin tokens, redis-free rate limiting
 
@@ -27,22 +28,15 @@ const MODERATOR_PERMS = [
     'user.manage',
 ];
 
-const accounts = new Map<string, AccountState>();
-
-function account(id: string, patch?: Partial<AccountState>): AccountState {
-    const base: AccountState = {
-        id,
-        role: 'USER',
-        status: 'ACTIVE',
-        trustLevel: 'VERIFIED',
-        isAnonymous: false,
-        perms: [],
-        isModerator: false,
-    };
-    const next = { ...base, ...patch };
-    accounts.set(id, next);
-    return next;
-}
+const { accounts, account } = createAccountStore<AccountState>((id) => ({
+    id,
+    role: 'USER',
+    status: 'ACTIVE',
+    trustLevel: 'VERIFIED',
+    isAnonymous: false,
+    perms: [],
+    isModerator: false,
+}));
 
 const txMock = {
     // The admin status route runs its user write and its session revocation
@@ -110,16 +104,13 @@ beforeAll(async () => {
             import('../routes/admin/opportunities/index'),
         ]);
 
-    app = express();
-    app.use(express.json());
-    app.use('/api/admin/reports', reports.default as Router);
-    app.use('/api/admin/community', community.default as Router);
-    app.use('/api/admin/moderators', moderators.default as Router);
-    app.use('/api/admin/users', users.default as Router);
-    app.use('/api/admin/audit', audit.default as Router);
-    app.use('/api/admin/opportunities', opportunities.default as Router);
-    app.use((err: Error & { statusCode?: number }, _req: Request, res: Response, _next: NextFunction) => {
-        res.status(err.statusCode || 500).json({ error: { message: err.message, statusCode: err.statusCode || 500 } });
+    app = buildAdminTestApp((server) => {
+        server.use('/api/admin/reports', reports.default as Router);
+        server.use('/api/admin/community', community.default as Router);
+        server.use('/api/admin/moderators', moderators.default as Router);
+        server.use('/api/admin/users', users.default as Router);
+        server.use('/api/admin/audit', audit.default as Router);
+        server.use('/api/admin/opportunities', opportunities.default as Router);
     });
 
     account('user-1');

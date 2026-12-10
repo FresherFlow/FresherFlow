@@ -15,7 +15,6 @@
 import prisma from '../../infrastructure/database/prisma';
 import { normalizeRawItem } from './normalize';
 import { checkDuplicate } from './dedupe';
-import { mapCategoryFromText } from './categoryMap';
 import { logger, generateSlug } from '@fresherflow/utils';
 import { OpportunityCategory } from '@fresherflow/database';
 import type { RawItem } from './types';
@@ -90,14 +89,10 @@ export async function retryRawItem(rawId: string): Promise<{ outcome: RetryOutco
         return { outcome: 'REJECTED', mappedOpportunityId: null };
     }
 
-    // A feed that omitted its category on first pass gets a second chance
-    // from the keyword mapper before the draft is written.
-    if (normalized.draft.category === OpportunityCategory.EMPLOYMENT) {
-        const inferred = mapCategoryFromText(normalized.draft.title, normalized.draft.description);
-        if (inferred) normalized.draft.category = inferred;
-    }
-
-    const verdict = await checkDuplicate(raw.sourceId, normalized.draft, new Set());
+    // Captured const so the transaction closure below keeps the narrowed
+    // non-null draft (property narrowing does not survive into callbacks).
+    const draft = normalized.draft;
+    const verdict = await checkDuplicate(raw.sourceId, draft, new Set(), raw.id);
     if (verdict.isDuplicate) {
         await prisma.rawOpportunity.update({
             where: { id: raw.id },
@@ -113,31 +108,38 @@ export async function retryRawItem(rawId: string): Promise<{ outcome: RetryOutco
 
     try {
         const id = crypto.randomUUID();
-        const slug = generateSlug(normalized.draft.title, normalized.draft.company, id);
-        const opportunity = await prisma.opportunity.create({
-            data: {
-                id,
-                slug,
-                title: normalized.draft.title,
-                company: normalized.draft.company,
-                description: normalized.draft.description,
-                sourceLink: normalized.draft.sourceLink,
-                applyLink: normalized.draft.applyLink,
-                locations: normalized.draft.locations,
-                category: normalized.draft.category,
-                status: 'DRAFT',
-                sourceKind: 'SCRAPED',
-            },
-            select: { id: true },
-        });
-        await prisma.rawOpportunity.update({
-            where: { id: raw.id },
-            data: { status: 'DRAFT_CREATED', mappedOpportunityId: opportunity.id, reasonFlags: normalized.reasonFlags, errorMessage: null },
+        const slug = generateSlug(draft.title, draft.company, id);
+        // Draft create and the raw DRAFT_CREATED marking commit together: if
+        // the update fails, the transaction rolls back and no orphan DRAFT is
+        // left behind. The catch-path ERROR marking below is a separate write
+        // outside the failed transaction, so it is not rolled back with it.
+        const opportunity = await prisma.$transaction(async (tx) => {
+            const created = await tx.opportunity.create({
+                data: {
+                    id,
+                    slug,
+                    title: draft.title,
+                    company: draft.company,
+                    description: draft.description,
+                    sourceLink: draft.sourceLink,
+                    applyLink: draft.applyLink,
+                    locations: draft.locations,
+                    category: draft.category,
+                    status: 'DRAFT',
+                    sourceKind: 'SCRAPED',
+                },
+                select: { id: true },
+            });
+            await tx.rawOpportunity.update({
+                where: { id: raw.id },
+                data: { status: 'DRAFT_CREATED', mappedOpportunityId: created.id, reasonFlags: normalized.reasonFlags, errorMessage: null },
+            });
+            return created;
         });
         return { outcome: 'DRAFT_CREATED', mappedOpportunityId: opportunity.id };
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        logger.error('Raw retry create failed', { rawId });
+        logger.error('Raw retry create failed', { rawId, error: message });
         await prisma.rawOpportunity.update({
             where: { id: raw.id },
             data: { status: 'ERROR', errorMessage: message.slice(0, 500) },

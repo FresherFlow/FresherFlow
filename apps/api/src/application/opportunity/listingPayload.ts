@@ -25,7 +25,8 @@ export function normalizeTypeParam(raw?: string):
       }
     | undefined {
     if (!raw) return undefined;
-    const value = raw.toLowerCase();
+    const value = raw.trim().toLowerCase();
+    if (!value) return undefined;
     if (value === 'job' || value === 'jobs') return { category: 'EMPLOYMENT' };
     if (value === 'internship' || value === 'internships') return { category: 'EMPLOYMENT', employmentType: 'INTERNSHIP' };
     if (value === 'walk-in' || value === 'walkin' || value === 'walkins' || value === 'walk-ins') {
@@ -40,7 +41,8 @@ export function normalizeTypeParam(raw?: string):
 
 export function parseAdminStatusFilter(raw?: string): AdminStatusFilter | undefined {
     if (!raw) return undefined;
-    const normalized = raw.toUpperCase();
+    const normalized = raw.trim().toUpperCase();
+    if (!normalized) return undefined;
     if (normalized === 'EXPIRED') return 'EXPIRED';
     if (normalized === 'DELETED') return 'DELETED';
     if (normalized === 'LIVE') return 'LIVE';
@@ -53,7 +55,7 @@ export function parseAdminStatusFilter(raw?: string): AdminStatusFilter | undefi
 export function parseEventType(raw?: string): OpportunityEventType {
     const fallback = OpportunityEventType.OTHER;
     if (!raw) return fallback;
-    const normalized = raw.toUpperCase();
+    const normalized = raw.trim().toUpperCase();
     return Object.values(OpportunityEventType).includes(normalized as OpportunityEventType)
         ? (normalized as OpportunityEventType)
         : fallback;
@@ -84,7 +86,8 @@ export function toDateOrNull(value: unknown): Date | null {
 export function normalizeWalkInDates(data: AdminOpportunityRequest): Date[] {
     const driveDetails = data?.driveDetails || {};
     const rawDates: string[] = [];
-    if (Array.isArray(driveDetails.dates)) rawDates.push(...driveDetails.dates);
+    // Fix: an empty dates array must not block the singular date fallback.
+    if (Array.isArray(driveDetails.dates) && driveDetails.dates.length > 0) rawDates.push(...driveDetails.dates);
     else if (typeof driveDetails.date === 'string') rawDates.push(driveDetails.date);
     if (typeof data?.startDate === 'string') rawDates.push(data.startDate);
     if (typeof data?.endDate === 'string') rawDates.push(data.endDate);
@@ -208,6 +211,9 @@ export function buildWalkInUpsert(data: AdminOpportunityRequest) {
     const dates = normalizeWalkInDates(data);
     const venueAddress = driveDetails.venueAddress || driveDetails.venue;
     const reportingTime = driveDetails.reportingTime || driveDetails.startTime;
+    // Fix: mirror buildWalkInCreate's venue guard — no venue, no upsert row
+    // (previously this built a row with an undefined venueAddress).
+    if (!venueAddress) return undefined;
     const fields = {
         dates,
         dateRange: driveDetails.dateRange,
@@ -240,6 +246,26 @@ function compactStringArray(values: unknown) {
     return Array.from(new Set(values.map((value) => String(value || '').trim()).filter(Boolean)));
 }
 
+/**
+ * Whether a raw input value counts as meaningful presence, checked BEFORE any
+ * defaults are applied. Blank/whitespace strings, empty arrays/objects and
+ * null/undefined are not meaningful; numbers (including 0/NaN-filtered),
+ * booleans (including false — an explicit choice), Dates and non-blank
+ * strings are. Arrays/objects are meaningful iff a nested value is.
+ */
+function hasMeaningfulValue(value: unknown): boolean {
+    if (value === null || value === undefined) return false;
+    if (typeof value === 'string') return value.trim().length > 0;
+    if (typeof value === 'number') return Number.isFinite(value);
+    if (typeof value === 'boolean') return true;
+    if (value instanceof Date) return !Number.isNaN(value.getTime());
+    if (Array.isArray(value)) return value.some((entry) => hasMeaningfulValue(entry));
+    if (typeof value === 'object') {
+        return Object.values(value as Record<string, unknown>).some((entry) => hasMeaningfulValue(entry));
+    }
+    return true;
+}
+
 export function buildGovernmentTags(data: AdminOpportunityRequest) {
     const explicitTags = compactStringArray(data.tags);
     const details = data.governmentJobDetails;
@@ -247,20 +273,53 @@ export function buildGovernmentTags(data: AdminOpportunityRequest) {
     
     const detailTags = compactStringArray(details?.seoTags || []);
     
+    // Fix: derive the level tag from the actual governmentLevel (validated
+    // against the enum, CENTRAL fallback) instead of hardcoding 'CENTRAL'.
+    // Trim recruitingBody/applicationModes first so whitespace-only values do
+    // not block the organization fallback or suppress ONLINE/later modes.
+    const levelRaw = typeof details?.governmentLevel === 'string'
+        ? details.governmentLevel.trim().toUpperCase()
+        : '';
+    const levelTag = levelRaw && Object.values(GovernmentLevel).includes(levelRaw as GovernmentLevel)
+        ? levelRaw
+        : 'CENTRAL';
+    const applicationMode = compactStringArray(details?.applicationModes || [])[0] || 'ONLINE';
+
     const autoTags = compactStringArray([
         'Government Job',
-        details?.recruitingBody || details?.organization,
-        'CENTRAL',
-        details?.applicationModes?.[0] || 'ONLINE',
+        compactString(details?.recruitingBody) || compactString(details?.organization),
+        levelTag,
+        applicationMode,
         data.jobFunction,
     ]);
 
     return Array.from(new Set([...explicitTags, ...detailTags, ...autoTags]));
 }
 
+function parseBasicPay(value: unknown): number | undefined {
+    if (typeof value === 'number') {
+        return Number.isFinite(value) ? value : undefined;
+    }
+    if (!value) return undefined;
+    const parsed = parseInt(String(value).trim().replace(/,/g, ''), 10);
+    return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function parseSourceLastCheckedAt(value: unknown): Date | undefined {
+    if (!value) return undefined;
+    const parsed = new Date(value as string);
+    return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
+
 export function buildGovernmentJobDetailsCreate(data: AdminOpportunityRequest) {
     const details = data.governmentJobDetails;
-    if (!details) return undefined;
+    if (!details || typeof details !== 'object') return undefined;
+    // Fix: guard on meaningful INPUT before enum defaults, the constructed
+    // importantDates object and extraMetadata are applied — those made the
+    // old payload-level hasValue check always true, so {} built a
+    // defaults-only row. Empty/blank input now yields no row (callers in
+    // listingWrite already spread this conditionally).
+    if (!Object.values(details).some((value) => hasMeaningfulValue(value))) return undefined;
 
     // Map legacy payload fields to new Prisma schema
     const payload = {
@@ -309,7 +368,7 @@ export function buildGovernmentJobDetailsCreate(data: AdminOpportunityRequest) {
             : compactStringArray(details.selectionStages),
         skillTests: details.skillTests ? (details.skillTests as unknown as Prisma.InputJsonValue) : undefined,
         examPattern: details.examPattern ? (details.examPattern as unknown as Prisma.InputJsonValue) : undefined,
-        basicPay: typeof details.basicPay === 'number' ? details.basicPay : (details.basicPay ? parseInt(String(details.basicPay), 10) : undefined),
+        basicPay: parseBasicPay(details.basicPay),
         payLevel: compactString(details.payLevel),
         allowances: compactStringArray(details.allowances),
         examCenters: compactStringArray(details.examCenters),
@@ -342,12 +401,11 @@ export function buildGovernmentJobDetailsCreate(data: AdminOpportunityRequest) {
                 seoTags: details.seoTags,
             }) as unknown as Prisma.InputJsonValue,
         officialSourceVerified: typeof details.officialSourceVerified === 'boolean' ? details.officialSourceVerified : undefined,
-        sourceLastCheckedAt: details.sourceLastCheckedAt ? new Date(details.sourceLastCheckedAt) : undefined,
+        sourceLastCheckedAt: parseSourceLastCheckedAt(details.sourceLastCheckedAt),
         extractionConfidence: typeof details.extractionConfidence === 'number' ? details.extractionConfidence : undefined,
     };
 
-    const hasValue = Object.values(payload).some((value) => Array.isArray(value) ? value.length > 0 : value !== undefined);
-    return hasValue ? { create: payload } : undefined;
+    return { create: payload };
 }
 
 export function buildGovernmentJobDetailsUpsert(data: AdminOpportunityRequest) {
@@ -402,10 +460,15 @@ export function parseOrganizationId(raw: unknown): string | undefined {
 export function parseInstitutionIds(raw: unknown): string[] {
     const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : [];
     const out: string[] = [];
+    // Fix: dedupe case-insensitively (UUID casing varies by source), keeping
+    // the first occurrence's casing.
+    const seen = new Set<string>();
     for (const entry of list) {
         if (typeof entry !== 'string') continue;
         const trimmed = entry.trim();
-        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed) && !out.includes(trimmed)) {
+        const key = trimmed.toLowerCase();
+        if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed) && !seen.has(key)) {
+            seen.add(key);
             out.push(trimmed);
         }
         if (out.length >= 25) break;
@@ -453,10 +516,22 @@ function compactDate(value: unknown): Date | undefined {
     return Number.isNaN(parsed.getTime()) ? undefined : parsed;
 }
 
+const EVENT_INPUT_FIELDS = [
+    'prizeAmount', 'prizeCurrency', 'teamSizeMin', 'teamSizeMax', 'isTeamEvent',
+    'participantLimit', 'tracks', 'eligibilityNotes', 'rulesUrl', 'registrationUrl',
+    'platformUrl', 'supportEmail', 'resultAnnouncementDate', 'organizerName',
+] as const;
+
 /** Nested create for EventDetails (competitions, hackathons, workshops). */
 export function buildEventDetailsCreate(raw: unknown) {
     if (!raw || typeof raw !== 'object') return undefined;
     const d = raw as Record<string, unknown>;
+    // Fix: guard on meaningful INPUT fields before the isTeamEvent default
+    // (false) is synthesised — that always-defined field made the old
+    // payload-level hasValue check unfireable, so {} built a nulls row.
+    // An explicitly supplied isTeamEvent (even false / a non-boolean that
+    // parses to false) counts as meaningful input and keeps the row.
+    if (!EVENT_INPUT_FIELDS.some((field) => hasMeaningfulValue(d[field]))) return undefined;
     const prizeAmount = toFiniteNumber(d.prizeAmount);
     const teamSizeMin = toFiniteNumber(d.teamSizeMin);
     const teamSizeMax = toFiniteNumber(d.teamSizeMax);
@@ -476,8 +551,7 @@ export function buildEventDetailsCreate(raw: unknown) {
         resultAnnouncementDate: compactDate(d.resultAnnouncementDate),
         organizerName: typeof d.organizerName === 'string' ? d.organizerName.trim().slice(0, 200) || undefined : undefined,
     };
-    const hasValue = Object.values(payload).some((v) => v !== undefined && (!Array.isArray(v) || v.length > 0));
-    return hasValue ? { create: payload } : undefined;
+    return { create: payload };
 }
 
 export function buildEventDetailsUpsert(raw: unknown) {

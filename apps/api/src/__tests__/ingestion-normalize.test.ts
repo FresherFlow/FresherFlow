@@ -12,26 +12,7 @@ import {
     canonicalizeLink,
     contentKey,
 } from '../application/ingestion/dedupe';
-import type { RawItem } from '../application/ingestion/types';
-
-function makeItem(overrides: Partial<RawItem> = {}): RawItem {
-    return {
-        sourceExternalId: 'job-1',
-        title: 'Backend Engineer',
-        company: 'Acme Corp',
-        sourceLink: 'https://acme.com/careers/backend',
-        applyLink: 'https://acme.com/apply/1',
-        description: 'Build things.',
-        locations: ['Bengaluru'],
-        requiredSkills: [],
-        allowedDegrees: [],
-        allowedCourses: [],
-        allowedSpecializations: [],
-        allowedPassoutYears: [],
-        raw: {},
-        ...overrides,
-    };
-}
+import { makeItem } from './helpers/ingestionFixtures';
 
 describe('parseSalaryToAnnualInr', () => {
     const cases: Array<[string, number | null]> = [

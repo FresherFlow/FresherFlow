@@ -232,26 +232,16 @@ router.get('/feed', alertsReadLimiter, requireAuth, async (req: Request, res: Re
 
         const summary = {
             total: normalizedDeliveries.length,
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            dailyDigest: normalizedDeliveries.filter((item: any) => (item.kind as string) === 'DAILY_DIGEST').length,
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            closingSoon: normalizedDeliveries.filter((item: any) => (item.kind as string) === 'CLOSING_SOON').length,
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            highlight: normalizedDeliveries.filter((item: any) => (item.kind as string) === 'HIGHLIGHT').length,
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            appUpdate: normalizedDeliveries.filter((item: any) => (item.kind as string) === 'APP_UPDATE').length,
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            newJob: normalizedDeliveries.filter((item: any) => (item.kind as string) === 'NEW_JOB').length,
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            eventReminder: normalizedDeliveries.filter((item: any) => (item.kind as string) === 'EVENT_REMINDER').length,
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            campusDrive: normalizedDeliveries.filter((item: any) => (item.kind as string) === 'CAMPUS_DRIVE').length,
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            registrationOpen: normalizedDeliveries.filter((item: any) => (item.kind as string) === 'REGISTRATION_OPEN').length,
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            registrationClosing: normalizedDeliveries.filter((item: any) => (item.kind as string) === 'REGISTRATION_CLOSING').length,
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            applicationUpdate: normalizedDeliveries.filter((item: any) => (item.kind as string) === 'APPLICATION_UPDATE').length,
+            dailyDigest: normalizedDeliveries.filter((item) => item.kind === 'DAILY_DIGEST').length,
+            closingSoon: normalizedDeliveries.filter((item) => item.kind === 'CLOSING_SOON').length,
+            highlight: normalizedDeliveries.filter((item) => item.kind === 'HIGHLIGHT').length,
+            appUpdate: normalizedDeliveries.filter((item) => item.kind === 'APP_UPDATE').length,
+            newJob: normalizedDeliveries.filter((item) => item.kind === 'NEW_JOB').length,
+            eventReminder: normalizedDeliveries.filter((item) => item.kind === 'EVENT_REMINDER').length,
+            campusDrive: normalizedDeliveries.filter((item) => item.kind === 'CAMPUS_DRIVE').length,
+            registrationOpen: normalizedDeliveries.filter((item) => item.kind === 'REGISTRATION_OPEN').length,
+            registrationClosing: normalizedDeliveries.filter((item) => item.kind === 'REGISTRATION_CLOSING').length,
+            applicationUpdate: normalizedDeliveries.filter((item) => item.kind === 'APPLICATION_UPDATE').length,
         };
 
         const unreadCount = await countVisibleUnreadAlerts(userId, profile as Profile | null);

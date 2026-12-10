@@ -92,23 +92,23 @@ export async function updateSource(id: string, input: Partial<SourceInput>) {
 
     // Validate the merged result, so a partial update cannot leave a source in
     // an invalid state (e.g. changing the endpoint to a private IP alone).
-    if (input.name !== undefined || input.sourceType !== undefined || input.endpoint !== undefined) {
-        const merged = {
-            name: input.name ?? '',
-            sourceType: input.sourceType ?? ('JSON_FEED' as IngestionSourceType),
-            endpoint: input.endpoint ?? '',
-        };
+    if (
+        input.name !== undefined ||
+        input.sourceType !== undefined ||
+        input.endpoint !== undefined ||
+        input.runFrequencyMinutes !== undefined
+    ) {
         const current = await prisma.ingestionSource.findUnique({
             where: { id },
             select: { name: true, sourceType: true, endpoint: true, runFrequencyMinutes: true },
         });
+        if (!current) return null;
         validate({
-            name: input.name ?? current?.name,
-            sourceType: input.sourceType ?? current?.sourceType,
-            endpoint: input.endpoint ?? current?.endpoint,
-            runFrequencyMinutes: input.runFrequencyMinutes ?? current?.runFrequencyMinutes,
+            name: input.name ?? current.name,
+            sourceType: input.sourceType ?? current.sourceType,
+            endpoint: input.endpoint ?? current.endpoint,
+            runFrequencyMinutes: input.runFrequencyMinutes ?? current.runFrequencyMinutes,
         });
-        void merged;
     }
 
     const data: Prisma.IngestionSourceUpdateInput = {};

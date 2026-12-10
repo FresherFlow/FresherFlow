@@ -211,7 +211,9 @@ async function processItem(
         return 'REJECTED';
     }
 
-    const verdict = await checkDuplicate(source.id, normalized.draft, seenInRun);
+    // excludeRawId: storeRaw above already persisted this item's row, so an
+    // unexcluded step-2 lookup would match the item against itself.
+    const verdict = await checkDuplicate(source.id, normalized.draft, seenInRun, raw.id);
     if (verdict.isDuplicate) {
         await prisma.rawOpportunity.update({
             where: { id: raw.id },

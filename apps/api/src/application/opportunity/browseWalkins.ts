@@ -7,7 +7,7 @@ import type { WalkinDriveSummary } from '@fresherflow/types';
 import { rankWalkins, type WalkinProfileInput } from '@fresherflow/utils';
 import { prisma } from '@fresherflow/database';
 import { liveDriveOpportunityWhere, liveOpportunityWhere } from '../../utils/liveWhere';
-import { LISTING_INCLUDE } from './listingWrite';
+import { LISTING_INCLUDE, type ListingRecord } from './listingWrite';
 
 const hasBothOrNeither = <T extends { latitude?: number; longitude?: number }>(value: T): boolean =>
     (value.latitude === undefined) === (value.longitude === undefined);
@@ -42,6 +42,53 @@ export interface WalkinBrowseResult {
     hasMore: boolean;
 }
 
+/**
+ * The drive fields browseWalkins reads, picked from the Prisma row loaded
+ * with LISTING_INCLUDE so their types track the schema. techCluster is not
+ * a Prisma column: older rows may carry it as an alias of clusterName, and
+ * toSummary still falls back to it.
+ */
+export type WalkinDriveDetailsRow = Pick<
+    NonNullable<ListingRecord['driveDetails']>,
+    | 'dates'
+    | 'dateRange'
+    | 'timeRange'
+    | 'reportingTime'
+    | 'venueAddress'
+    | 'venueLink'
+    | 'city'
+    | 'landmark'
+    | 'clusterName'
+    | 'latitude'
+    | 'longitude'
+    | 'transitInfo'
+    | 'requiredDocuments'
+    | 'contactPerson'
+    | 'contactPhone'
+    | 'selectionProcess'
+> & {
+    techCluster?: string | null;
+};
+
+/**
+ * A walk-in row as read by toSummary/selectWalkins: the ListingRecord fields
+ * those functions use. The ranking inputs (allowedDegrees,
+ * allowedPassoutYears, requiredSkills) stay optional because selectWalkins
+ * substitutes null when a row does not carry them.
+ */
+export interface WalkinBrowseRow {
+    id: ListingRecord['id'];
+    slug: ListingRecord['slug'];
+    title: ListingRecord['title'];
+    company: ListingRecord['company'];
+    locations: ListingRecord['locations'];
+    recruitmentMethod: ListingRecord['recruitmentMethod'];
+    allowedDegrees?: ListingRecord['allowedDegrees'] | null;
+    allowedPassoutYears?: ListingRecord['allowedPassoutYears'] | null;
+    requiredSkills?: ListingRecord['requiredSkills'] | null;
+    driveDetails: WalkinDriveDetailsRow | null;
+}
+
 interface BrowseDeps {
     findMany: (args: {
         where: Record<string, unknown>;
@@ -49,12 +96,12 @@ interface BrowseDeps {
         skip: number;
         take: number;
         orderBy: Record<string, string>;
-    }) => Promise<Array<Record<string, any>>>;
+    }) => Promise<WalkinBrowseRow[]>;
     count?: (args: { where: Record<string, unknown> }) => Promise<number>;
 }
 
-function toSummary(row: Record<string, any>, ranked: ReturnType<typeof rankWalkins>[number]): WalkinDriveSummary {
-    const drive = row.driveDetails ?? {};
+function toSummary(row: WalkinBrowseRow, ranked: ReturnType<typeof rankWalkins>[number]): WalkinDriveSummary {
+    const drive: Partial<WalkinDriveDetailsRow> = row.driveDetails ?? {};
     const dates = (drive.dates ?? []).map((value: unknown) =>
         value instanceof Date ? value.toISOString() : String(value),
     );
@@ -90,12 +137,12 @@ function toSummary(row: Record<string, any>, ranked: ReturnType<typeof rankWalki
 
 /** Pure ranking + projection. Used by browseWalkins and by its tests. */
 export function selectWalkins(
-    rows: Array<Record<string, any>>,
+    rows: WalkinBrowseRow[],
     signal: { city?: string; latitude?: number; longitude?: number; radiusKm?: number },
     profile?: WalkinProfileInput,
 ): WalkinDriveSummary[] {
     const candidates = rows.map((row) => {
-        const drive = row.driveDetails ?? {};
+        const drive: Partial<WalkinDriveDetailsRow> = row.driveDetails ?? {};
         return {
             source: row,
             latitude: drive.latitude ?? null,
@@ -165,7 +212,7 @@ export async function browseWalkins(
 
     const finalWhere = { AND: [liveOpportunityWhere(now), liveDriveOpportunityWhere(now), where] };
     const findMany = deps?.findMany ?? ((args: Parameters<BrowseDeps['findMany']>[0]) =>
-        prisma.opportunity.findMany(args) as Promise<Array<Record<string, any>>>);
+        prisma.opportunity.findMany(args) as Promise<WalkinBrowseRow[]>);
     const rows = await findMany({
         where: finalWhere,
         include: LISTING_INCLUDE,

@@ -59,8 +59,7 @@ router.get('/', requirePermission('opportunity.review'), async (req: Request, re
             where.expiredAt = null;
             andFilters.push({ OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] });
         } else if (statusFilter) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            where.status = statusFilter as any;
+            where.status = statusFilter as unknown as DbOpportunityStatus;
             where.deletedAt = null;
         } else {
             where.deletedAt = null;
@@ -126,10 +125,9 @@ router.get('/', requirePermission('opportunity.review'), async (req: Request, re
             });
 
             // Hydrate the raw search hits with full Prisma relations
-            let fullOpportunities: any[] = [];
-            if (searchResults.hits.length > 0) {
-                const hitIds = searchResults.hits.map(h => h.id);
-                const fetchedOpportunities = await prisma.opportunity.findMany({
+            const hitIds = searchResults.hits.map(h => h.id);
+            const fetchedOpportunities = hitIds.length > 0
+                ? await prisma.opportunity.findMany({
                     where: { id: { in: hitIds } },
                     include: {
                         ...(shouldIncludeWalkInDetails ? { driveDetails: true } : {}),
@@ -137,12 +135,12 @@ router.get('/', requirePermission('opportunity.review'), async (req: Request, re
                         ...(shouldIncludeCounts ? { _count: { select: { actions: true, feedback: true } } } : {}),
                         socialPosts: true,
                     }
-                });
-                // Restore the original search ranking order
-                fullOpportunities = hitIds
-                    .map(id => fetchedOpportunities.find(o => o.id === id))
-                    .filter(Boolean);
-            }
+                })
+                : [];
+            // Restore the original search ranking order
+            const fullOpportunities = hitIds
+                .map(id => fetchedOpportunities.find(o => o.id === id))
+                .filter((o): o is (typeof fetchedOpportunities)[number] => o !== undefined);
 
             return res.json({
                 opportunities: fullOpportunities,

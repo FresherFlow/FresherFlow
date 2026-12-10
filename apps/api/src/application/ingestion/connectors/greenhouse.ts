@@ -58,10 +58,19 @@ export const greenhouseConnector: Connector = {
             fetchImpl: ctx.fetchImpl,
         });
 
-        const jobs =
+        // Fix: non-array jobs coalesces to [] (like every other wrong-type
+        // payload here), and null/non-object elements are skipped so one
+        // bad job cannot kill the whole fetch.
+        const rawJobs =
             typeof payload === 'object' && payload !== null
-                ? ((payload as { jobs?: GreenhouseJob[] }).jobs ?? [])
+                ? (payload as { jobs?: unknown }).jobs
                 : [];
+        const jobs: GreenhouseJob[] = Array.isArray(rawJobs)
+            ? rawJobs.filter(
+                  (job): job is GreenhouseJob =>
+                      typeof job === 'object' && job !== null,
+              )
+            : [];
 
         return jobs.map((job) => {
             const content = typeof job.content === 'string' ? job.content : '';

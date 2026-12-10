@@ -118,13 +118,17 @@ export function toJsonInput(
  * if either link of either row points at the other, regardless of which field
  * the incoming payload used.
  */
+// Fix: applyLink is always present here. normalizeOpportunityLinks mirrors
+// sourceLink into applyLink, and findDuplicate (the only caller) returns
+// early when applyLink is absent, so the applyLink-falsy branch was dead.
+// Require applyLink at the type level instead of re-checking it per filter.
 function buildDuplicateFilters(
-    applyLink: string | null | undefined,
+    applyLink: string,
     sourceLink: string | null | undefined,
 ): Prisma.OpportunityWhereInput[] {
     return [
-        applyLink ? { applyLink } : null,
-        applyLink ? { sourceLink: applyLink } : null,
+        { applyLink },
+        { sourceLink: applyLink },
         sourceLink ? { sourceLink } : null,
         sourceLink ? { applyLink: sourceLink } : null,
     ].filter(Boolean) as Prisma.OpportunityWhereInput[];
@@ -134,7 +138,9 @@ async function findDuplicate(
     applyLink: string | null | undefined,
     sourceLink: string | null | undefined,
 ) {
-    if (!applyLink && !sourceLink) return null;
+    // After normalization a present sourceLink implies a present applyLink,
+    // so this covers the old both-falsy guard.
+    if (!applyLink) return null;
     return prisma.opportunity.findFirst({
         where: { deletedAt: null, OR: buildDuplicateFilters(applyLink, sourceLink) },
         select: { id: true, slug: true, status: true, title: true },
@@ -203,8 +209,19 @@ async function resolveUpdateSlug(
     return generateSlug(data.title, data.company, existing.id);
 }
 
+// Fix: one blank-id check for contributor lookup and both tx link-backs.
+// A whitespace-only id must be skipped everywhere: issuing the link-back
+// update against a real DB would fail (P2025) and roll back the listing.
+// Returns the String()-coerced id untrimmed, preserving the existing
+// non-string coercion path (e.g. numeric 42 -> '42') for valid ids.
+function rawOpportunityLinkId(rawOpportunityId: unknown): string | undefined {
+    if (!rawOpportunityId) return undefined;
+    const id = String(rawOpportunityId);
+    return id.trim() ? id : undefined;
+}
+
 async function resolveContributorId(rawOpportunityId: unknown): Promise<string | undefined> {
-    if (typeof rawOpportunityId !== 'string' || !rawOpportunityId.trim()) return undefined;
+    if (typeof rawOpportunityId !== 'string' || !rawOpportunityLinkId(rawOpportunityId)) return undefined;
     const raw = await prisma.rawOpportunity.findUnique({
         where: { id: rawOpportunityId },
         select: { createdByUserId: true },
@@ -342,7 +359,8 @@ export async function createListing(
                 locations, workMode: data.workMode,
                 salaryRange: data.salaryRange, stipend: data.stipend,
                 employmentTypes,
-                salaryMin: data.salaryMin || (data.salaryRange ? parseInt(data.salaryRange) : undefined),
+                // Fix: nullish, not logical-or, so an explicit salaryMin of 0 wins.
+                salaryMin: data.salaryMin ?? (data.salaryRange ? parseInt(data.salaryRange) : undefined),
                 salaryMax: data.salaryMax,
                 // Defence in depth: the column is non-nullable with a YEARLY
                 // default, so a caller that bypasses `opportunitySchema` still
@@ -384,9 +402,10 @@ export async function createListing(
             include: LISTING_INCLUDE,
         });
 
-        if (data.rawOpportunityId) {
+        const rawLinkId = rawOpportunityLinkId(data.rawOpportunityId);
+        if (rawLinkId) {
             await tx.rawOpportunity.update({
-                where: { id: String(data.rawOpportunityId) },
+                where: { id: rawLinkId },
                 data: {
                     status: 'DRAFT_CREATED',
                     mappedOpportunityId: created.id as string,
@@ -529,7 +548,11 @@ export async function updateListing(
     const listing = await prisma.$transaction(async (tx) => {
         // Delete-then-upsert rather than nested upsert so a row that no longer
         // applies (drive dropped, category changed) cannot trip Prisma P2025.
-        if (!isWalkIn) {
+        // Fix: a walk-in edit with no venue builds no walkInCreate, so delete
+        // the stale drive row here too. Discovery columns are only spread
+        // alongside a walkInCreate upsert in updateData, so they stay
+        // consistent (only set when a drive row exists).
+        if (!isWalkIn || !walkInCreate) {
             await tx.driveDetails.deleteMany({ where: { opportunityId: existing.id } });
         }
         if (data.governmentJobDetails === null) {
@@ -557,9 +580,10 @@ export async function updateListing(
             include: LISTING_INCLUDE,
         });
 
-        if (data.rawOpportunityId) {
+        const rawLinkId = rawOpportunityLinkId(data.rawOpportunityId);
+        if (rawLinkId) {
             await tx.rawOpportunity.update({
-                where: { id: String(data.rawOpportunityId) },
+                where: { id: rawLinkId },
                 data: {
                     status: 'DRAFT_CREATED',
                     mappedOpportunityId: updated.id as string,

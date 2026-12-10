@@ -19,31 +19,18 @@ import { generateAdminToken, verifyAdminToken, logger, env } from '@fresherflow/
 import { AppError } from '../../middleware/errorHandler';
 import { requireAdmin } from '../../middleware/auth';
 import rateLimit from 'express-rate-limit';
-import { getAdminSiteUrl, getCookieDomain } from '../../utils/runtimeConfig';
+import { getAdminSiteUrl } from '../../utils/runtimeConfig';
+import { RP_ID, normalizeOrigin, setChallenge, clearChallenge } from '../shared/passkeys';
+import { COOKIE_OPTIONS, clearCookieVariants } from '../shared/cookies';
 
 const router: Router = express.Router();
 
 
-const RP_ID = env.RP_ID || 'localhost';
 function getAdminEmail(): string {
     if (!env.ADMIN_EMAIL) {
         throw new Error('FATAL: ADMIN_EMAIL environment variable is required for admin authentication.');
     }
     return env.ADMIN_EMAIL.toLowerCase();
-}
-
-function normalizeOrigin(value: string): string | null {
-    const trimmed = value.trim();
-    if (!trimmed) return null;
-    try {
-        return new URL(trimmed).origin;
-    } catch {
-        try {
-            return new URL(`https://${trimmed}`).origin;
-        } catch {
-            return null;
-        }
-    }
 }
 
 function resolveExpectedOrigins(): string[] {
@@ -63,36 +50,10 @@ function resolveExpectedOrigins(): string[] {
 
 const EXPECTED_ORIGINS = resolveExpectedOrigins();
 
-const COOKIE_DOMAIN = getCookieDomain();
-
-const COOKIE_OPTIONS = {
-    httpOnly: true,
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'lax' as 'lax' | 'strict' | 'none',
-    path: '/',
-    ...(COOKIE_DOMAIN ? { domain: COOKIE_DOMAIN } : {})
-};
 const ADMIN_SESSION_MARKER_OPTIONS = {
     ...COOKIE_OPTIONS,
     httpOnly: false,
 };
-
-function clearCookieVariants(res: Response, name: string, httpOnly = true) {
-    const baseOptions = {
-        path: '/',
-        secure: env.NODE_ENV === 'production',
-        sameSite: 'lax' as 'lax' | 'strict' | 'none',
-        httpOnly,
-    };
-
-    res.clearCookie(name, baseOptions);
-
-    if (COOKIE_DOMAIN) {
-        const normalizedDomain = COOKIE_DOMAIN.replace(/^\./, '');
-        res.clearCookie(name, { ...baseOptions, domain: COOKIE_DOMAIN });
-        res.clearCookie(name, { ...baseOptions, domain: normalizedDomain });
-    }
-}
 
 function clearAdminCookieVariants(res: Response) {
     clearCookieVariants(res, 'adminAccessToken');
@@ -135,17 +96,6 @@ function getAdminCookieMaxAgeMs(): number {
     return parseDurationToMs(tokenExpiry) || (7 * 24 * 60 * 60 * 1000);
 }
 
-const CHALLENGE_TTL_MS = 10 * 60 * 1000;
-
-async function setChallenge(key: string, userId: string, type: 'reg' | 'auth', challenge: string) {
-    const expiresAt = new Date(Date.now() + CHALLENGE_TTL_MS);
-    await prisma.webAuthnChallenge.upsert({
-        where: { key },
-        update: { challenge, type, expiresAt },
-        create: { key, userId, challenge, type, expiresAt }
-    });
-}
-
 async function getChallenge(key: string) {
     const record = await prisma.webAuthnChallenge.findUnique({ where: { key } });
     if (!record) return null;
@@ -154,10 +104,6 @@ async function getChallenge(key: string) {
         return null;
     }
     return record.challenge;
-}
-
-async function clearChallenge(key: string) {
-    await prisma.webAuthnChallenge.delete({ where: { key } }).catch(() => { });
 }
 
 // Rate limiting

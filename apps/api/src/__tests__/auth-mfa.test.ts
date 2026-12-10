@@ -1,8 +1,13 @@
-import express from 'express';
-import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { generate as generateTotp } from 'otplib';
+import {
+    authServiceMock,
+    buildAuthTestApp,
+    emailServiceMock,
+    firebaseMock,
+    refreshTokenCreate,
+} from './helpers/authFixtures';
 
 
 const totpState = { secret: null as string | null, enabled: false };
@@ -42,32 +47,15 @@ vi.mock('../infrastructure/database/prisma', () => ({
     default: prismaMock,
 }));
 
-vi.mock('../infrastructure/services/platform/auth.service', () => ({
-    AuthService: {
-        generateOtp: vi.fn(() => '123456'),
-        verifyOtp: vi.fn(),
-        verifyGoogleIdToken: vi.fn(),
-        handshake: vi.fn(),
-    },
-}));
+vi.mock('../infrastructure/services/platform/auth.service', () => authServiceMock);
 
-vi.mock('../infrastructure/services/alerts/email.service', () => ({
-    EmailService: {
-        sendOtp: vi.fn(),
-    },
-}));
+vi.mock('../infrastructure/services/alerts/email.service', () => emailServiceMock);
 
 vi.mock('../infrastructure/services/platform/event.service', () => ({
     eventService: { track: vi.fn() },
 }));
 
-vi.mock('../lib/firebase', () => ({
-    getFirebaseAuth: vi.fn().mockReturnValue({
-        createCustomToken: vi.fn().mockResolvedValue('mocked-firebase-custom-token'),
-        verifyIdToken: vi.fn(),
-    }),
-    getFirebaseApp: vi.fn().mockReturnValue({}),
-}));
+vi.mock('../lib/firebase', () => firebaseMock);
 
 vi.mock('@simplewebauthn/server', () => ({
     generateRegistrationOptions: vi.fn(async () => ({ challenge: 'reg-challenge' })),
@@ -91,13 +79,9 @@ async function buildApp() {
     const twoFactorRoutes = (await import('../routes/authTwoFactor')).default;
     const passkeyRoutes = (await import('../routes/authPasskeys')).default;
 
-    const app = express();
-    app.use(cookieParser());
-    app.use(express.json());
-    app.use('/api/auth/2fa', twoFactorRoutes);
-    app.use('/api/auth/passkeys', passkeyRoutes);
-    app.use((err: Error & { statusCode?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-        res.status(err.statusCode || 500).json({ error: { message: err.message } });
+    const app = buildAuthTestApp((server) => {
+        server.use('/api/auth/2fa', twoFactorRoutes);
+        server.use('/api/auth/passkeys', passkeyRoutes);
     });
 
     return { app, auth: { Authorization: `Bearer ${generateAccessToken('u1')}` } };
@@ -138,10 +122,7 @@ beforeEach(() => {
     });
     challengeMock.delete.mockResolvedValue({});
 
-    refreshTokenMock.create.mockImplementation(async (args: { data: Record<string, unknown> }) => ({
-        id: 'rt-1',
-        ...args.data,
-    }));
+    refreshTokenMock.create.mockImplementation(refreshTokenCreate);
 });
 
 describe('user TOTP/2FA (PHASE 3)', () => {

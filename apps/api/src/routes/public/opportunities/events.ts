@@ -1,10 +1,8 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { OpportunityStatus } from '@fresherflow/types';
 import prisma from '../../../infrastructure/database/prisma';
-import { AppError } from '../../../middleware/errorHandler';
 import {
     isLikelyBotTraffic, publicDetailLimiter, publicDetailBotLimiter,
-    isSupportedDetailId
+    loadPublishedOpportunity
 } from './_helpers';
 
 const router: Router = Router();
@@ -16,19 +14,7 @@ function adaptiveDetailLimiter(req: Request, res: Response, next: NextFunction) 
 
 router.get('/:id/events', adaptiveDetailLimiter, async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const id = String(req.params.id || '');
-        if (!id || !isSupportedDetailId(id)) throw new AppError('Opportunity id is invalid', 400);
-
-        const opportunity = await prisma.opportunity.findFirst({
-            where: {
-                OR: [{ id }, { slug: id }],
-                status: OpportunityStatus.PUBLISHED,
-                deletedAt: null
-            },
-            select: { id: true }
-        });
-
-        if (!opportunity) throw new AppError('Opportunity not found', 404);
+        const opportunity = await loadPublishedOpportunity(String(req.params.id || ''));
 
         const events = await prisma.opportunityEvent.findMany({
             where: { opportunityId: opportunity.id },

@@ -36,7 +36,7 @@ import {
     parseOpportunityTypeFilter,
 } from '../routes/public/opportunities/_helpers';
 import { normaliseEmploymentTypes } from '../infrastructure/services/community/community.service';
-import { buildOpportunityUpdateData } from '../infrastructure/services/opportunity/opportunity.service';
+import { buildOpportunityUpdateData, buildOpportunityCreateData } from '../infrastructure/services/opportunity/opportunity.service';
 import { normalizeOpportunityLinks } from '../utils/opportunityLinks';
 import { generateSlug, resolveUniqueSlug } from '@fresherflow/utils';
 import { Prisma } from '@fresherflow/database';
@@ -119,6 +119,40 @@ describe('path 3: org-owned listing', () => {
         expect(update.organizationId).toBe(ORG_ID);
         expect(update).not.toHaveProperty('savesCount');
         expect(update).not.toHaveProperty('deletedAt');
+    });
+
+    // Fix: status removed from the update allowlist so an edit cannot
+    // bypass publishOpportunity's DRAFT-only/owner checks. Admin
+    // status changes go through listingWrite (PUT/PATCH routes).
+    it('update allowlist drops caller-supplied status', () => {
+        const update = buildOpportunityUpdateData(
+            { title: 'T', status: 'PUBLISHED' } as Record<string, unknown>,
+            { id: 'id-1', title: 'Old', company: 'Acme' }
+        ) as Record<string, unknown>;
+        expect(update.title).toBe('T');
+        expect(update).not.toHaveProperty('status');
+    });
+
+    // Fix: create payload picks allowlisted fields only; counters,
+    // deletedAt, trust fields and status are stripped (status is
+    // resolved server-side in createOpportunity).
+    it('create picker strips counters, deletedAt, trustLevel and status but keeps editable fields', () => {
+        const created = buildOpportunityCreateData({
+            title: 'T',
+            applyLink: 'https://acme.example/jobs/1',
+            status: 'DRAFT',
+            savesCount: 999,
+            clicksCount: 5,
+            trendingScore: 42,
+            trustLevel: 'VERIFIED',
+            deletedAt: new Date(),
+            id: 'attacker-id',
+        } as Record<string, unknown>) as Record<string, unknown>;
+        expect(created.title).toBe('T');
+        expect(created.applyLink).toBe('https://acme.example/jobs/1');
+        for (const key of ['status', 'savesCount', 'clicksCount', 'trendingScore', 'trustLevel', 'deletedAt', 'id']) {
+            expect(created).not.toHaveProperty(key);
+        }
     });
 });
 

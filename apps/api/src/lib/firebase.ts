@@ -1,7 +1,9 @@
 import { logger, env } from '@fresherflow/utils';
+import type { App } from 'firebase-admin/app';
+import type { Auth } from 'firebase-admin/auth';
 
-let appInstance: any = null;
-let authInstance: any = null;
+let appInstance: App | null = null;
+let authInstance: Auth | null = null;
 
 export const initializeFirebase = async () => {
     if (appInstance) return;

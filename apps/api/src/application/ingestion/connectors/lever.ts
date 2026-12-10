@@ -67,7 +67,15 @@ export const leverConnector: Connector = {
             fetchImpl: ctx.fetchImpl,
         });
 
-        const postings = Array.isArray(payload) ? (payload as LeverPosting[]) : [];
+        // Fix: null/undefined elements are skipped so one bad posting
+        // cannot kill the whole fetch reading `descriptionPlain`. The
+        // guard is deliberately null/undefined-only, not objects-only:
+        // string/number/boolean elements box harmlessly today and map to
+        // mostly-empty RawItems, and that outcome must not change.
+        const rawPostings: unknown[] = Array.isArray(payload) ? payload : [];
+        const postings = rawPostings.filter(
+            (posting) => posting !== null && posting !== undefined,
+        ) as LeverPosting[];
 
         return postings.map((posting) => {
             const description =

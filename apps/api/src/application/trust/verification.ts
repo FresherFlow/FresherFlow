@@ -22,6 +22,7 @@
  * verdict so upstream URL shapes never leak into admin UI strings.
  */
 
+import { lookup } from 'node:dns/promises';
 import prisma from '../../infrastructure/database/prisma';
 import { logger } from '@fresherflow/utils';
 import { domainTierForLink, hostnameForLog } from './domainReputation';
@@ -46,7 +47,121 @@ function isPrivateIpv4(hostname: string): boolean {
     return false;
 }
 
-function assertSafeVerifyTarget(rawUrl: string): URL {
+// Fix: Bug 1 — shared-validator check. The shared ingestion guard is
+// assertSafeEndpoint in application/ingestion/safeFetch.ts (used by
+// ingestion/sources.ts; it is not in @fresherflow/utils). Its coverage differs
+// from what verification needs, so it is not imported here:
+//   - it requires https (http only for loopback outside production), while
+//     link verification has always allowed http and https — importing it would
+//     change outcomes for currently-allowed http targets;
+//   - its isPrivateIpv6 is prefix-based: fe80* only (misses fe80::/10 edges
+//     such as febf::), /^f[cd]/ for unique-local, no ff00::/8 multicast, and
+//     IPv4-mapped only in dotted form /^::ffff:a.b.c.d$/ (misses the hex form
+//     ::ffff:7f00:1 that Node URL normalisation produces, and expanded forms);
+//   - it performs no DNS resolution, so a public name resolving to a private
+//     address passes.
+// The missing parts are implemented below in this guard: proper IPv6 group
+// expansion, the full listed ranges, and DNS-resolution validation.
+
+// Fix: Bug 2 — empty/whitespace-only strings count as absent when selecting a
+// link. Null/undefined keep the old fallback behaviour; a non-string,
+// non-nullish value is returned as-is exactly as the old ?? selection did.
+function firstNonBlankLink(...values: unknown[]): string | null {
+    for (const value of values) {
+        if (typeof value === 'string') {
+            if (value.trim()) return value;
+            continue;
+        }
+        if (value === null || value === undefined) continue;
+        return value as string;
+    }
+    return null;
+}
+
+export type ResolveAddresses = (hostname: string) => Promise<string[]>;
+
+async function defaultResolveAddresses(hostname: string): Promise<string[]> {
+    const records = await lookup(hostname, { all: true });
+    return records.map((record) => record.address);
+}
+
+function parseIpv6Groups(rawHost: string): number[] | null {
+    let host = rawHost.trim().toLowerCase();
+    if (host.startsWith('[') && host.endsWith(']')) host = host.slice(1, -1);
+    const zoneIndex = host.indexOf('%');
+    if (zoneIndex !== -1) host = host.slice(0, zoneIndex);
+    if (!host.includes(':') || host.length > 64) return null;
+    if (host.includes('.')) {
+        const lastColon = host.lastIndexOf(':');
+        const ipv4Part = host.slice(lastColon + 1);
+        const octets = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ipv4Part);
+        if (!octets) return null;
+        const [w, x, y, z] = [Number(octets[1]), Number(octets[2]), Number(octets[3]), Number(octets[4])];
+        if (w > 255 || x > 255 || y > 255 || z > 255) return null;
+        host = `${host.slice(0, lastColon + 1)}${((w << 8) | x).toString(16)}:${((y << 8) | z).toString(16)}`;
+    }
+    const parseSide = (side: string): number[] | null => {
+        if (!side) return [];
+        const groups: number[] = [];
+        for (const part of side.split(':')) {
+            if (!/^[0-9a-f]{1,4}$/.test(part)) return null;
+            groups.push(Number.parseInt(part, 16));
+        }
+        return groups;
+    };
+    const halves = host.split('::');
+    if (halves.length === 1) {
+        const groups = parseSide(halves[0]);
+        return groups && groups.length === 8 ? groups : null;
+    }
+    if (halves.length !== 2) return null;
+    const left = parseSide(halves[0]);
+    const right = parseSide(halves[1]);
+    if (!left || !right) return null;
+    const missing = 8 - (left.length + right.length);
+    if (missing < 1) return null;
+    return [...left, ...Array<number>(missing).fill(0), ...right];
+}
+
+function isPrivateIpv6(hostname: string): boolean {
+    const groups = parseIpv6Groups(hostname);
+    // Fail closed on an unparseable colon-bearing literal from a resolver/URL.
+    if (!groups) return hostname.includes(':');
+    if (groups.every((group) => group === 0)) return true; // :: unspecified
+    if (groups.slice(0, 7).every((group) => group === 0) && groups[7] === 1) return true; // ::1
+    if ((groups[0] & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+    if ((groups[0] & 0xfe00) === 0xfc00) return true; // fc00::/7 unique-local
+    if ((groups[0] & 0xff00) === 0xff00) return true; // ff00::/8 multicast
+    // IPv4-mapped ::ffff:a.b.c.d (and hex/expanded equivalents): delegate to IPv4 ranges.
+    if (groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff) {
+        const ipv4 = `${groups[6] >> 8}.${groups[6] & 0xff}.${groups[7] >> 8}.${groups[7] & 0xff}`;
+        return isPrivateIpv4(ipv4);
+    }
+    return false;
+}
+
+function isIpLiteral(hostname: string): boolean {
+    const host = hostname.trim().toLowerCase();
+    if (host.startsWith('[') && host.endsWith(']')) return true;
+    if (host.includes(':')) return true;
+    return /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(host);
+}
+
+function isValidIpAddress(address: string): boolean {
+    const trimmed = address.trim();
+    if (trimmed.includes(':')) return parseIpv6Groups(trimmed) !== null;
+    const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(trimmed);
+    if (!match) return false;
+    return match.slice(1).every((octet) => Number(octet) <= 255);
+}
+
+function isPrivateAddress(address: string): boolean {
+    const trimmed = address.trim().toLowerCase();
+    if (trimmed.includes(':')) return isPrivateIpv6(trimmed);
+    return isPrivateIpv4(trimmed);
+}
+
+async function assertSafeVerifyTarget(rawUrl: string, resolveAddresses: ResolveAddresses): Promise<URL> {
     let url: URL;
     try {
         url = new URL(rawUrl.trim());
@@ -60,10 +175,30 @@ function assertSafeVerifyTarget(rawUrl: string): URL {
     if (hostname === 'localhost' || hostname.endsWith('.local') || hostname.endsWith('.internal')) {
         throw new Error('Listing link resolves to a blocked host');
     }
-    if (isPrivateIpv4(hostname) || hostname === '[::1]') {
+    if (isPrivateIpv4(hostname) || isPrivateIpv6(hostname)) {
         throw new Error('Listing link resolves to a private address');
     }
     if (url.username || url.password) throw new Error('Listing link must not contain credentials');
+    // Fix: Bug 1 — DNS names are resolved and EVERY address must be public.
+    // IP literals skip DNS (already checked above). Resolution failure / an
+    // empty or invalid result throws like any other blocked target, so
+    // verifyLink keeps its existing RETRYING-with-failures-unchanged outcome.
+    if (!isIpLiteral(hostname)) {
+        let addresses: string[];
+        try {
+            addresses = await resolveAddresses(hostname);
+        } catch {
+            throw new Error('Listing link resolves to a blocked host');
+        }
+        if (!addresses || addresses.length === 0) {
+            throw new Error('Listing link resolves to a blocked host');
+        }
+        for (const address of addresses) {
+            if (typeof address !== 'string' || !isValidIpAddress(address) || isPrivateAddress(address)) {
+                throw new Error('Listing link resolves to a private address');
+            }
+        }
+    }
     return url;
 }
 
@@ -71,11 +206,13 @@ export type LinkVerdict = 'HEALTHY' | 'BROKEN' | 'RETRYING' | 'SKIPPED';
 
 async function pingTarget(
     rawUrl: string,
-    fetchImpl: typeof fetch = fetch
+    fetchImpl: typeof fetch = fetch,
+    resolveAddresses: ResolveAddresses = defaultResolveAddresses
 ): Promise<'HEALTHY' | 'SOFT_FAIL' | 'HARD_FAIL'> {
     let current = rawUrl;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
-        const url = assertSafeVerifyTarget(current);
+        // Fix: Bug 1 — re-validates every hop (incl. redirect targets) with the async DNS-aware guard.
+        const url = await assertSafeVerifyTarget(current, resolveAddresses);
         const timeout = AbortSignal.timeout(VERIFY_TIMEOUT_MS);
         let response: Response;
         try {
@@ -104,7 +241,7 @@ async function pingTarget(
 
 export async function verifyLink(
     opportunityId: string,
-    options: { fetchImpl?: typeof fetch } = {}
+    options: { fetchImpl?: typeof fetch; resolveAddresses?: ResolveAddresses } = {}
 ): Promise<{ verdict: LinkVerdict; failures: number }> {
     const opportunity = await prisma.opportunity.findUnique({
         where: { id: opportunityId },
@@ -112,7 +249,8 @@ export async function verifyLink(
     });
     if (!opportunity) throw new Error('Opportunity not found');
 
-    const target = (opportunity.applyLink as string | null) ?? (opportunity.sourceLink as string | null);
+    // Fix: Bug 2 — empty/whitespace applyLink no longer shadows a valid sourceLink.
+    const target = firstNonBlankLink(opportunity.applyLink, opportunity.sourceLink);
     if (!target) {
         await prisma.opportunity.update({
             where: { id: opportunityId },
@@ -123,7 +261,7 @@ export async function verifyLink(
 
     let result: 'HEALTHY' | 'SOFT_FAIL' | 'HARD_FAIL';
     try {
-        result = await pingTarget(target, options.fetchImpl ?? fetch);
+        result = await pingTarget(target, options.fetchImpl ?? fetch, options.resolveAddresses ?? defaultResolveAddresses);
     } catch (error) {
         logger.error('Trust link verification blocked', { host: hostnameForLog(target) });
         void error;
@@ -163,23 +301,43 @@ export async function verifyLink(
 export async function verifyOfficialSource(opportunityId: string): Promise<{ official: boolean; tier: string }> {
     const opportunity = await prisma.opportunity.findUnique({
         where: { id: opportunityId },
-        select: { id: true, applyLink: true, sourceLink: true, trustScore: true, governmentJobDetails: { select: { opportunityId: true } } },
+        select: { id: true, applyLink: true, sourceLink: true, trustScore: true, trustLevel: true, governmentJobDetails: { select: { opportunityId: true } } },
     });
     if (!opportunity) throw new Error('Opportunity not found');
 
-    const tier = domainTierForLink((opportunity.applyLink as string | null) ?? (opportunity.sourceLink as string | null));
+    // Fix: Bug 2 — empty/whitespace applyLink no longer shadows a valid sourceLink.
+    const tier = domainTierForLink(firstNonBlankLink(opportunity.applyLink, opportunity.sourceLink));
     const official = tier === 'official_ats';
 
     if (official) {
-        const nextScore = clampTrustScore((opportunity.trustScore ?? 50) + trustScoreDelta('official_verified'));
-        await prisma.opportunity.update({
-            where: { id: opportunityId },
-            data: { trustScore: nextScore, lastVerifiedAt: new Date(), lastVerified: new Date() },
-        });
+        // Fix: Bug 3a — do not re-apply +25 when the listing is already VERIFIED.
+        // Guard choice: trustLevel === 'VERIFIED' is the only existing state that
+        // signals "official delta already applied / verified". This path never
+        // writes trustLevel (moderatorReview is the only path to VERIFIED per
+        // routes/admin/trust.ts), so no new column/flag is invented here.
+        // Timestamps and the govt stamp below still update exactly as today.
+        const alreadyVerified = opportunity.trustLevel === 'VERIFIED';
+        const nextScore = alreadyVerified
+            ? clampTrustScore(opportunity.trustScore ?? 50)
+            : clampTrustScore((opportunity.trustScore ?? 50) + trustScoreDelta('official_verified'));
         if (opportunity.governmentJobDetails) {
-            await prisma.governmentJobDetails.update({
-                where: { opportunityId },
-                data: { officialSourceVerified: true, sourceLastCheckedAt: new Date() },
+            // Fix: Bug 3c — the two govt-path writes run in one transaction so a
+            // failure of the second cannot leave the +25 persisted; a retry after
+            // rollback then cannot double-count. Error propagates as today.
+            await prisma.$transaction(async (tx) => {
+                await tx.opportunity.update({
+                    where: { id: opportunityId },
+                    data: { trustScore: nextScore, lastVerifiedAt: new Date(), lastVerified: new Date() },
+                });
+                await tx.governmentJobDetails.update({
+                    where: { opportunityId },
+                    data: { officialSourceVerified: true, sourceLastCheckedAt: new Date() },
+                });
+            });
+        } else {
+            await prisma.opportunity.update({
+                where: { id: opportunityId },
+                data: { trustScore: nextScore, lastVerifiedAt: new Date(), lastVerified: new Date() },
             });
         }
     } else if (opportunity.governmentJobDetails) {
@@ -242,14 +400,18 @@ export async function moderatorReview(
         throw new Error(`Cannot transition listing trust from ${opportunity.trustLevel} to ${level}`);
     }
 
+    // Fix: Bug 3b — same-level review is a score no-op (delta 0); canTransitionTrust
+    // still allows from===to, and reviewer/timestamp writes below are preserved as today.
     const delta =
-        level === 'VERIFIED'
-            ? trustScoreDelta('moderator_verified')
-            : level === 'REJECTED'
-              ? trustScoreDelta('rejected')
-              : level === 'FLAGGED'
-                ? trustScoreDelta('suspicious')
-                : 0;
+        level === (opportunity.trustLevel as ListingTrust)
+            ? 0
+            : level === 'VERIFIED'
+              ? trustScoreDelta('moderator_verified')
+              : level === 'REJECTED'
+                ? trustScoreDelta('rejected')
+                : level === 'FLAGGED'
+                  ? trustScoreDelta('suspicious')
+                  : 0;
     const updated = await prisma.opportunity.update({
         where: { id: opportunityId },
         data: {
