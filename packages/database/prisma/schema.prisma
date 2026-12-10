@@ -381,6 +381,8 @@ model User {
   usernameUpdatedAt DateTime?
   email            String?        @unique
   fullName         String?
+  firstName        String?
+  lastName         String?
   role             Role           @default(USER)
   referralCode     String?        @unique
   referredByUserId String?
@@ -647,6 +649,9 @@ model Profile {
 
   // Opportunity Preferences (40% weight)
   interestedIn    OpportunityCategory[] @default([EMPLOYMENT])
+  // Where the candidate lives now. Deliberately separate from preferredCities
+  // (where they want to work): matching and commute logic need both.
+  currentCity     String?
   preferredCities String[] // max 5
   workModes       WorkMode[]
 
