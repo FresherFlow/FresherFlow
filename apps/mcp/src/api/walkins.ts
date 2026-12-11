@@ -1,4 +1,9 @@
-import { getApiBaseUrl, apiFetch } from '../http/client.js';
+import { getApiBaseUrl, apiFetch, ApiHttpError, ApiUnavailableError, toSafeApiError } from '../http/client.js';
+import { readBoundedText } from '../http/readBoundedText.js';
+import { buildQueryString } from '../http/queryString.js';
+import { buildApiUrl, defaultApiHeaders } from '../http/request.js';
+import { createTimeoutSignal } from '../http/timeoutSignal.js';
+import { logger } from '../logger.js';
 import type { ConnectionIdentity } from '../identity.js';
 
 export interface FindWalkinsInput {
@@ -30,21 +35,18 @@ export function setDemoWalkins(rows: readonly unknown[] | null): void {
   demoWalkins = rows;
 }
 
-function toSearchParams(input: FindWalkinsInput): URLSearchParams {
-  const params = new URLSearchParams();
-  const add = (key: string, value: string | number | undefined) => {
-    if (value !== undefined) params.set(key, String(value));
-  };
-  add('city', input.city);
-  add('q', input.q);
-  add('latitude', input.latitude);
-  add('longitude', input.longitude);
-  add('radiusKm', input.radiusKm);
-  add('withinDays', input.withinDays);
-  add('skills', input.skills);
-  add('page', input.page);
-  add('limit', input.limit);
-  return params;
+function toQueryString(input: FindWalkinsInput): string {
+  return buildQueryString([
+    ['city', input.city],
+    ['q', input.q],
+    ['latitude', input.latitude],
+    ['longitude', input.longitude],
+    ['radiusKm', input.radiusKm],
+    ['withinDays', input.withinDays],
+    ['skills', input.skills],
+    ['page', input.page],
+    ['limit', input.limit],
+  ]);
 }
 
 /**
@@ -69,29 +71,45 @@ export async function findWalkins(
     };
   }
 
-  const query = toSearchParams(input).toString();
+  const query = toQueryString(input);
   if (identity) {
-    return apiFetch<FindWalkinsResult>(`/api/internal/mcp/walkins${query ? `?${query}` : ''}`);
+    return apiFetch<FindWalkinsResult>(`/api/internal/mcp/walkins${query}`);
   }
 
-  const base = getApiBaseUrl();
-  if (!base) throw new Error('FresherFlow API URL is not configured');
-  const url = new URL('/api/public/walkins', base);
+  const url = buildApiUrl(getApiBaseUrl(), '/api/public/walkins');
   url.search = query;
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 10_000);
+  // Anonymous branch: apiFetch cannot be reused here — it requires the
+  // caller's token and maps 401/403/404 with signed-in wording. Request
+  // building is shared with apiFetch via http/request.ts, but this branch
+  // deliberately uses only the default headers (no Authorization), keeps
+  // manual redirect and the 10s timeout, stays 200-only below, and mirrors
+  // apiFetch's bounded-read / safe-error handling locally.
+  const { signal, clear } = createTimeoutSignal(10_000);
   try {
     const response = await fetch(url, {
-      headers: { Accept: 'application/json', 'X-Requested-From': 'fresherflow-client' },
+      headers: defaultApiHeaders(),
       redirect: 'manual',
-      signal: controller.signal,
+      signal,
     });
     if (response.status !== 200) {
-      throw new Error(`FresherFlow walk-in discovery is temporarily unavailable (${response.status}).`);
+      logger.error('FresherFlow API request failed', { path: '/api/public/walkins', status: response.status });
+      const safe = await toSafeApiError(response);
+      throw new ApiHttpError(safe.message, response.status, safe.details);
     }
-    return (await response.json()) as FindWalkinsResult;
+    try {
+      const contentType = response.headers.get('content-type') ?? '';
+      if (!contentType.includes('application/json')) throw new Error('Unexpected content type');
+      return JSON.parse(await readBoundedText(response, 5_242_880)) as FindWalkinsResult;
+    } catch {
+      logger.error('FresherFlow API returned an invalid or oversized JSON response', { path: '/api/public/walkins' });
+      throw new ApiUnavailableError();
+    }
+  } catch (error) {
+    if (error instanceof ApiHttpError || error instanceof ApiUnavailableError) throw error;
+    logger.error('FresherFlow API unreachable or timed out', { path: '/api/public/walkins', error });
+    throw new ApiUnavailableError();
   } finally {
-    clearTimeout(timeoutId);
+    clear();
   }
 }

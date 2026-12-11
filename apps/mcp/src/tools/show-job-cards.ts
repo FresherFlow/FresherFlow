@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { JOB_CARDS_URI } from '../widget/job-cards-resource.js';
 import { JOB_SUMMARY_SHAPE } from './get-jobs.js';
+import { DISPLAYED_TRUE_SCHEMA, WIDGET_DISPLAY_ANNOTATIONS, WIDGET_UI_META } from './widget-shared.js';
 
 const inputSchema = z.object({
   jobs: z
@@ -10,7 +10,7 @@ const inputSchema = z.object({
 });
 
 const outputSchema = z.object({
-  displayed: z.literal(true),
+  displayed: DISPLAYED_TRUE_SCHEMA,
   count: z.number().int().nonnegative(),
 });
 
@@ -29,12 +29,8 @@ export function registerShowJobCards(server: McpServer): void {
       description: 'Call get_jobs first and pass jobs; fetches nothing; skip when plain text is enough.',
       inputSchema,
       outputSchema,
-      annotations: {
-        readOnlyHint: true,
-        openWorldHint: false,
-        destructiveHint: false,
-      },
-      _meta: { ui: { resourceUri: JOB_CARDS_URI } },
+      annotations: WIDGET_DISPLAY_ANNOTATIONS,
+      _meta: WIDGET_UI_META,
     },
     async ({ jobs }: Args) => ({
       structuredContent: { displayed: true, count: jobs.length },

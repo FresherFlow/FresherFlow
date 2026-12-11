@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from 'zod';
-import { getJobs } from '../cdn/jobs.js';
+import { getJobs, type JobsQuery } from '../cdn/jobs.js';
 import { logger } from '../logger.js';
 
 export const JOB_SUMMARY_SHAPE = {
@@ -23,8 +23,50 @@ export const JOB_SUMMARY_SHAPE = {
     companyLogoUrl: z.string().nullable(),
     requiredSkills: z.array(z.string()),
     allowedDegrees: z.array(z.string()),
+    allowedPassoutYears: z.array(z.number()),
+    updatedAt: z.string().nullable().optional(),
+    publishedAt: z.string().nullable().optional(),
+    jobFunction: z.string().nullable().optional(),
+    applicationStatus: z.enum(['OPEN', 'CLOSED']).optional(),
+    fresherEligible: z.boolean().nullable().optional(),
+    roleFamily: z.string().nullable().optional(),
+    lastCheckedAt: z.string().nullable().optional(),
     url: z.string().nullable(),
 };
+
+/** Tool-input fields buildJobsQuery reads: the JobsQuery dimensions plus
+ * response_format, which selects text rendering only and is never forwarded. */
+export type GetJobsQueryInput = JobsQuery & { response_format?: 'markdown' | 'json' };
+
+/**
+ * Pure JobsQuery construction for get_jobs, lifted verbatim from the handler.
+ * Most fields are truthiness-guarded, so '', 0 and false omit the key
+ * entirely; passoutYear and maxExperienceYears use !== undefined, so 0
+ * survives. fresherOnly forwards the literal true, never the input value.
+ */
+export function buildJobsQuery(input: GetJobsQueryInput): JobsQuery {
+    return {
+        ...(input.q ? { q: input.q } : {}),
+        ...(input.city ? { city: input.city } : {}),
+        ...(input.company ? { company: input.company } : {}),
+        ...(input.type ? { type: input.type } : {}),
+        ...(input.category ? { category: input.category } : {}),
+        ...(input.employmentType ? { employmentType: input.employmentType } : {}),
+        ...(input.recruitmentMethod ? { recruitmentMethod: input.recruitmentMethod } : {}),
+        ...(input.degree ? { degree: input.degree } : {}),
+        ...(input.passoutYear !== undefined ? { passoutYear: input.passoutYear } : {}),
+        ...(input.roleFamily ? { roleFamily: input.roleFamily } : {}),
+        ...(input.fresherOnly ? { fresherOnly: true } : {}),
+        ...(input.maxExperienceYears !== undefined ? { maxExperienceYears: input.maxExperienceYears } : {}),
+        ...(input.skill ? { skill: input.skill } : {}),
+        ...(input.workMode ? { workMode: input.workMode } : {}),
+        ...(input.postedWithinDays ? { postedWithinDays: input.postedWithinDays } : {}),
+        ...(input.closesWithinDays ? { closesWithinDays: input.closesWithinDays } : {}),
+        ...(input.sort ? { sort: input.sort } : {}),
+        ...(input.page ? { page: input.page } : {}),
+        ...(input.limit ? { limit: input.limit } : {}),
+    };
+}
 
 /**
  * Read tool: browse the live FresherFlow listings.
@@ -60,9 +102,12 @@ export function registerGetJobs(server: McpServer, catalogBaseUrl: string, siteU
                 + 'Freelance is an employment type and has no dedicated hub. '
                 + 'Eligibility filters: `degree` matches the listing\'s allowed level buckets '
                 + '(TENTH, INTER, DIPLOMA, DEGREE, PG), `skill` matches required skills by substring, '
+                + '`passoutYear` matches the allowed graduation years when a listing specifies them; '
+                + 'listings with no year restriction still match. '
                 + '`workMode` is ONSITE, HYBRID or REMOTE, `postedWithinDays` bounds the posting date, '
                 + 'and `closesWithinDays` returns only listings whose deadline falls inside that window. '
                 + 'A listing with no degree buckets is open to every level, so it still matches. '
+                + 'Make ONE call for a natural-language ask like "latest IT jobs": put the role words in `q` — synonyms expand (software is about developer, engineer and programmer), required skills are matched too, and results are relevance-ranked (title hits first, then skills, then company) unless you pass `sort` explicitly. Do not fan out one search per keyword and merge them yourself. `roleFamily` narrows to software-development, data, qa-testing, cloud-devops, cybersecurity, it-support or government (other means unclassified). `fresherOnly` keeps only listings that explicitly require 0 years; `maxExperienceYears` bounds the stated minimum while listings with unspecified experience still match. Every result carries postedAt, publishedAt and updatedAt (FresherFlow listing timestamps), applicationStatus derived from known deadlines (OPEN/CLOSED), fresherEligible (true, false, or null when unknown) and roleFamily. FresherFlow does not re-check employer application pages, so lastCheckedAt is currently null — never present OPEN as independently verified. '
                 + 'Results are paginated (default 20, max 50) and sorted by `sort`: `newest` (default) or '
                 + '`closing-soon`. Every result carries the canonical FresherFlow listing URL, the apply '
                 + 'link, required skills and allowed degree buckets, so one search answers "where do I '
@@ -76,7 +121,7 @@ export function registerGetJobs(server: McpServer, catalogBaseUrl: string, siteU
                                 .trim()
                                 .max(100)
                                 .optional()
-                                .describe('Free text matched against the job title and company name'),
+                                .describe('Natural-language search words, e.g. "python developer", "latest IT jobs" or "react intern". Synonyms expand (software ≈ developer ≈ engineer), required skills match too, and results are relevance-ranked unless sort is given'),
                             city: z
                                 .string()
                                 .trim()
@@ -109,6 +154,27 @@ export function registerGetJobs(server: McpServer, catalogBaseUrl: string, siteU
                                 .enum(['TENTH', 'INTER', 'DIPLOMA', 'DEGREE', 'PG'])
                                 .optional()
                                 .describe('Education level the listing must accept, e.g. DEGREE or PG'),
+                            passoutYear: z
+                                .number()
+                                .int()
+                                .min(1950)
+                                .max(2100)
+                                .optional()
+                                .describe('Graduation year the listing must accept, e.g. 2026. Listings with no year restrictions still match.'),
+                            roleFamily: z
+                                .enum(['software-development', 'data', 'qa-testing', 'cloud-devops', 'cybersecurity', 'it-support', 'government', 'other'])
+                                .optional()
+                                .describe('Derived role family. software-development, data, qa-testing, cloud-devops, cybersecurity, it-support, government, or other (unclassified)'),
+                            fresherOnly: z
+                                .boolean()
+                                .optional()
+                                .describe('Only listings that explicitly require 0 years of experience (fresherEligible true); unknown experience is excluded'),
+                            maxExperienceYears: z
+                                .number()
+                                .min(0)
+                                .max(50)
+                                .optional()
+                                .describe('Only listings whose stated minimum experience is at most this many years; listings with unspecified experience still match'),
                             skill: z
                                 .string()
                                 .trim()
@@ -172,23 +238,7 @@ export function registerGetJobs(server: McpServer, catalogBaseUrl: string, siteU
         async (input) => {
             let result;
             try {
-                result = await getJobs({
-                    ...(input.q ? { q: input.q } : {}),
-                    ...(input.city ? { city: input.city } : {}),
-                    ...(input.company ? { company: input.company } : {}),
-                    ...(input.type ? { type: input.type } : {}),
-                    ...(input.category ? { category: input.category } : {}),
-                    ...(input.employmentType ? { employmentType: input.employmentType } : {}),
-                    ...(input.recruitmentMethod ? { recruitmentMethod: input.recruitmentMethod } : {}),
-                    ...(input.degree ? { degree: input.degree } : {}),
-                    ...(input.skill ? { skill: input.skill } : {}),
-                    ...(input.workMode ? { workMode: input.workMode } : {}),
-                    ...(input.postedWithinDays ? { postedWithinDays: input.postedWithinDays } : {}),
-                    ...(input.closesWithinDays ? { closesWithinDays: input.closesWithinDays } : {}),
-                    ...(input.sort ? { sort: input.sort } : {}),
-                    ...(input.page ? { page: input.page } : {}),
-                    ...(input.limit ? { limit: input.limit } : {}),
-                }, catalogBaseUrl, siteUrl);
+                result = await getJobs(buildJobsQuery(input), catalogBaseUrl, siteUrl);
             } catch (error) {
                 logger.error('Public MCP job search failed', { error });
                 return {

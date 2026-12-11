@@ -6,23 +6,23 @@
  * module; it comes from `src/api/`, which costs an API call and is authoritative.
  */
 
+import { validatePlainOrigin } from '../http/origin.js';
+import { createTimeoutSignal } from '../http/timeoutSignal.js';
+import { readBoundedText } from '../http/readBoundedText.js';
+
 const DEFAULT_MAX_BYTES = 12 * 1024 * 1024;
 
 /** Resolve the catalog origin from configuration; there is no code default. */
 export function resolveCatalogBase(baseUrl: string | undefined): URL {
-    let base: URL;
-    try {
-        base = new URL((baseUrl ?? '').trim());
-    } catch {
-        throw new Error('Public catalog is not configured.');
+    const result = validatePlainOrigin((baseUrl ?? '').trim());
+    if (!result.ok) {
+        throw new Error(
+            result.reason === 'malformed'
+                ? 'Public catalog is not configured.'
+                : 'Public catalog configuration is invalid.',
+        );
     }
-    const localHttp = base.protocol === 'http:'
-        && ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname);
-    if ((base.protocol !== 'https:' && !localHttp)
-        || base.username || base.password || base.pathname !== '/' || base.search || base.hash) {
-        throw new Error('Public catalog configuration is invalid.');
-    }
-    return base;
+    return result.url;
 }
 
 export async function readCatalogJson(response: Response, maxBytes = DEFAULT_MAX_BYTES): Promise<unknown> {
@@ -36,21 +36,12 @@ export async function readCatalogJson(response: Response, maxBytes = DEFAULT_MAX
         throw new Error('Public catalog response is too large');
     }
     if (!response.body) throw new Error('Public catalog response is empty');
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    const chunks: string[] = [];
-    let bytes = 0;
-    try {
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            bytes += value.byteLength;
-            if (bytes > maxBytes) { await reader.cancel(); throw new Error('Public catalog response is too large'); }
-            chunks.push(decoder.decode(value, { stream: true }));
-        }
-    } finally { reader.releaseLock(); }
-    chunks.push(decoder.decode());
-    return JSON.parse(chunks.join('')) as unknown;
+    const text = await readBoundedText(
+        response,
+        maxBytes,
+        () => new Error('Public catalog response is too large'),
+    );
+    return JSON.parse(text) as unknown;
 }
 
 export type CatalogFetchOptions = {
@@ -65,11 +56,10 @@ export async function fetchCatalogJson(
     base: URL,
     { maxBytes = DEFAULT_MAX_BYTES, timeoutMs = 10_000, optional = false }: CatalogFetchOptions = {},
 ): Promise<unknown | null> {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    const { signal, clear } = createTimeoutSignal(timeoutMs);
     try {
         const response = await fetch(new URL(path, base), {
-            signal: controller.signal,
+            signal,
             redirect: 'manual',
             headers: { Accept: 'application/json' },
         });
@@ -86,6 +76,6 @@ export async function fetchCatalogJson(
         if (error instanceof Error && error.name === 'AbortError') throw new Error('Public catalog request timed out.');
         throw error;
     } finally {
-        clearTimeout(timeout);
+        clear();
     }
 }

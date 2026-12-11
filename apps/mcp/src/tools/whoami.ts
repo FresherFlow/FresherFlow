@@ -55,10 +55,11 @@ export function registerWhoami(server: McpServer): void {
         async () => {
             const identity = await whoami();
             const { user } = identity;
-            const handle = user.username ? `@${user.username}` : user.fullName ?? user.id;
+            const displayName = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.fullName;
+            const handle = user.username ? `@${user.username}` : displayName ?? user.id;
             const profile = {
                 id: user.id,
-                ...(user.fullName ? { name: user.fullName } : {}),
+                ...(displayName ? { name: displayName } : {}),
                 ...(user.email ? { email: user.email } : {}),
                 nickname: `${handle} — ${identity.mcpRole}`,
             };

@@ -39,7 +39,9 @@ export function registerApproveSubmission(server: McpServer): void {
             outputSchema: OUTPUT_SCHEMA,
             annotations: {
                 readOnlyHint: false,
-                openWorldHint: true,
+                // Bounded to FresherFlow's own service: publishing a submission
+                // touches only this workspace, never the public internet.
+                openWorldHint: false,
                 // Claude asks only for destructiveHint: true tools, and approval
                 // publishes a listing and notifies the submitter.
                 destructiveHint: true,

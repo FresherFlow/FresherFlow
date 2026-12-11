@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ApiHttpError } from '../http/client.js';
 import { getMyProfile, type MyProfile } from '../api/account.js';
 
-const PROFILE_SHAPE = z.object({
+export const PROFILE_SHAPE = z.object({
     completionPercentage: z.number(),
     educationLevel: z.string().nullable(),
     gradCourse: z.string().nullable(),
@@ -20,6 +20,20 @@ const PROFILE_SHAPE = z.object({
     availability: z.string().nullable(),
     skills: z.array(z.string()),
     headline: z.string().nullable(),
+    about: z.string().nullable(),
+    githubUrl: z.string().nullable(),
+    linkedinUrl: z.string().nullable(),
+    portfolioUrl: z.string().nullable(),
+    expectedCtc: z.number().nullable(),
+    openToRecruiters: z.boolean().nullable(),
+    collegeName: z.string().nullable(),
+    collegeState: z.string().nullable(),
+    collegeId: z.string().nullable(),
+    currentCity: z.string().nullable(),
+    firstName: z.string().nullable(),
+    lastName: z.string().nullable(),
+    avatarUrl: z.string().nullable(),
+    profilePublishedAt: z.string().nullable(),
     resumeUrl: z.string().nullable(),
     willingToRelocate: z.boolean().nullable(),
 });

@@ -105,6 +105,11 @@ export function registerFindWalkins(server: McpServer, identity: ConnectionIdent
         };
       }
 
+      // Deliberately NOT the canonical coerce helpers (../coerce.js): String(...)
+      // preserves non-string upstream values (42 -> '42', list null -> 'null') and
+      // the typeof-number checks pass NaN/Infinity, where asText/asTextList drop
+      // them and asNumber rejects non-finite. Swapping would change malformed-
+      // payload output, not just deduplicate, so all 25 fields stay inline.
       const walkins = result.walkins.map((row) => {
         const summary = row as Record<string, unknown>;
         return {

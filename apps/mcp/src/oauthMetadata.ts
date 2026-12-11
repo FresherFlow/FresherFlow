@@ -99,10 +99,19 @@ export function withOAuthToolMetadata(
         name: string,
         config: ToolRegistration['config'],
         handler: ToolRegistration['handler'],
-    ) => registerTool(
+    ) => {
+        // A read-only tool called again with the same arguments has no extra
+        // effect, so declare idempotentHint for it in the same place the
+        // securitySchemes policy lives. An explicit hint in the tool file wins.
+        const annotations = config.annotations as Record<string, unknown> | undefined;
+        const withIdempotentHint = annotations?.readOnlyHint === true && annotations.idempotentHint === undefined
+            ? { ...annotations, idempotentHint: true }
+            : annotations;
+        return registerTool(
         name,
         {
             ...config,
+            ...(withIdempotentHint ? { annotations: withIdempotentHint } : {}),
             _meta: { ...(config._meta ?? {}), securitySchemes },
         },
         async (args: never, extra: never) => {
@@ -124,7 +133,8 @@ export function withOAuthToolMetadata(
                 };
             }
         },
-    )) as unknown as McpServer['registerTool'];
+        );
+    }) as unknown as McpServer['registerTool'];
 
     return server;
 }

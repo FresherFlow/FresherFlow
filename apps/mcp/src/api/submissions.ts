@@ -1,4 +1,6 @@
 import { apiFetch, ApiHttpError, jsonHeaders } from '../http/client.js';
+import { asNonBlankText } from '../coerce.js';
+import { buildQueryString } from '../http/queryString.js';
 import { SubmitOpportunityInput, SubmitOpportunityOutput } from '../schemas.js';
 
 /**
@@ -97,6 +99,60 @@ export type SubmissionListResponse = {
     status: string;
 };
 
+// Unknown narrowing (asNonBlankText) lives in ../coerce.js, the canonical text
+// helper the account mappers use: whitespace-only -> null, survivors untrimmed.
+
+/** A record field, or null when the value is missing or not a record (arrays included). */
+function asRecord(value: unknown): Record<string, unknown> | null {
+    return value !== null && typeof value === 'object' && !Array.isArray(value)
+        ? value as Record<string, unknown>
+        : null;
+}
+
+/** The object rows of a submissions payload; a non-array payload is an empty list. */
+function asSubmissionRows(rows: unknown): Record<string, unknown>[] {
+    return Array.isArray(rows)
+        ? rows.filter((row): row is Record<string, unknown> => asRecord(row) !== null)
+        : [];
+}
+
+/** One own-submission row as the tools return it; keys outside the own-submission shape are dropped. */
+export function toOwnSubmission(row: Record<string, unknown>): OwnSubmission {
+    const opportunity = asRecord(row.opportunity);
+    return {
+        id: String(row.id ?? ''),
+        title: asNonBlankText(row.title),
+        company: asNonBlankText(row.company),
+        sourceUrl: asNonBlankText(row.sourceUrl),
+        applyUrl: asNonBlankText(row.applyUrl),
+        status: asNonBlankText(row.status) ?? '',
+        createdAt: asNonBlankText(row.createdAt) ?? '',
+        opportunityId: asNonBlankText(row.opportunityId),
+        extractedData: asRecord(row.extractedData),
+        opportunity: opportunity ? {
+            id: String(opportunity.id ?? ''),
+            slug: asNonBlankText(opportunity.slug),
+            status: asNonBlankText(opportunity.status) ?? '',
+            deletedAt: asNonBlankText(opportunity.deletedAt),
+            deletionReason: asNonBlankText(opportunity.deletionReason),
+        } : null,
+    };
+}
+
+/** One own-submissions page as the tools return it; a missing total falls back to the row count. */
+export function toSubmissionListResponse(data: {
+    submissions?: unknown;
+    total?: unknown;
+    status?: unknown;
+}): SubmissionListResponse {
+    const rows = asSubmissionRows(data.submissions);
+    return {
+        submissions: rows.map(toOwnSubmission),
+        total: typeof data.total === 'number' ? data.total : rows.length,
+        status: asNonBlankText(data.status) ?? '',
+    };
+}
+
 /** A 404 from the authoritative lookup: no record to display. */
 export class SubmissionLookupError extends Error {
   constructor(message = 'Submission not found') {
@@ -128,8 +184,13 @@ export async function getMySubmission(id: string): Promise<SubmissionLookup> {
 
 /** The caller's own submission history, newest first. */
 export async function listMySubmissions(status?: string): Promise<SubmissionListResponse> {
-    const query = status ? `?status=${encodeURIComponent(status)}` : '';
-    return apiFetch<SubmissionListResponse>(`/api/internal/mcp/submissions${query}`);
+    const query = buildQueryString([['status', status || undefined]]);
+    const data = await apiFetch<{
+        submissions?: unknown;
+        total?: unknown;
+        status?: unknown;
+    }>(`/api/internal/mcp/submissions${query}`);
+    return toSubmissionListResponse(data);
 }
 
 export type WithdrawResponse = {
@@ -139,20 +200,53 @@ export type WithdrawResponse = {
     message: string;
 };
 
+/**
+ * Shared authenticated POST for the three submission actions: withdraw
+ * (own submission) and approve/reject (moderation queue). The wire shape is
+ * preserved per action: withdraw and approve send no body and no
+ * Content-Type header, while reject always sends a JSON body ({} when no
+ * reason is given, { reason } otherwise). Errors propagate unchanged from
+ * apiFetch.
+ */
+async function moderateSubmission<T>(
+    action: 'withdraw' | 'approve' | 'reject',
+    submissionId: string,
+    body?: Record<string, unknown>,
+): Promise<T> {
+    const basePath = action === 'withdraw'
+        ? '/api/internal/mcp/submissions'
+        : '/api/internal/mcp/review-queue';
+    return apiFetch<T>(basePath + '/' + encodeURIComponent(submissionId) + '/' + action, {
+        method: 'POST',
+        ...(body !== undefined
+            ? { headers: jsonHeaders(), body: JSON.stringify(body) }
+            : {}),
+    });
+}
+
 /** Take back a submission that is still awaiting review. */
 export async function withdrawSubmission(submissionId: string): Promise<WithdrawResponse> {
-    return apiFetch<WithdrawResponse>(
-        `/api/internal/mcp/submissions/${encodeURIComponent(submissionId)}/withdraw`,
-        { method: 'POST' },
-    );
+    return moderateSubmission<WithdrawResponse>('withdraw', submissionId);
 }
 
 // ─── moderation ──────────────────────────────────────────────────────────────
 
-/** A review-queue row, which is moderator-visible and includes the submitter. */
-export type ReviewSubmission = OwnSubmission & {
+/**
+ * A review-queue row, which is moderator-visible and includes the submitter.
+ * Its opportunity is the queue shape (title, no deletionReason), unlike the
+ * own-history shape above — the backend queue select and the review-queue
+ * tool's row shape agree on that.
+ */
+export type ReviewSubmission = Omit<OwnSubmission, 'opportunity'> & {
     description: string | null;
     submittedBy?: { id: string; username: string | null; fullName: string | null } | null;
+    opportunity?: {
+        id: string;
+        slug: string | null;
+        title: string | null;
+        status: string;
+        deletedAt: string | null;
+    } | null;
 };
 
 export type ReviewQueueResponse = {
@@ -161,10 +255,60 @@ export type ReviewQueueResponse = {
     status: string;
 };
 
+/** One review-queue row as the tools return it; keys outside the queue row shape are dropped. */
+export function toReviewSubmission(row: Record<string, unknown>): ReviewSubmission {
+    const opportunity = asRecord(row.opportunity);
+    const submittedBy = asRecord(row.submittedBy);
+    return {
+        id: String(row.id ?? ''),
+        title: asNonBlankText(row.title),
+        company: asNonBlankText(row.company),
+        sourceUrl: asNonBlankText(row.sourceUrl),
+        applyUrl: asNonBlankText(row.applyUrl),
+        description: asNonBlankText(row.description),
+        status: asNonBlankText(row.status) ?? '',
+        createdAt: asNonBlankText(row.createdAt) ?? '',
+        opportunityId: asNonBlankText(row.opportunityId),
+        extractedData: asRecord(row.extractedData),
+        submittedBy: submittedBy ? {
+            id: String(submittedBy.id ?? ''),
+            username: asNonBlankText(submittedBy.username),
+            fullName: asNonBlankText(submittedBy.fullName),
+        } : null,
+        opportunity: opportunity ? {
+            id: String(opportunity.id ?? ''),
+            slug: asNonBlankText(opportunity.slug),
+            title: asNonBlankText(opportunity.title),
+            status: asNonBlankText(opportunity.status) ?? '',
+            deletedAt: asNonBlankText(opportunity.deletedAt),
+        } : null,
+    };
+}
+
+/** One review-queue page as the tools return it; a missing pendingCount falls back to the row count. */
+export function toReviewQueueResponse(data: {
+    submissions?: unknown;
+    pendingCount?: unknown;
+    status?: unknown;
+}): ReviewQueueResponse {
+    const rows = asSubmissionRows(data.submissions);
+    return {
+        submissions: rows.map(toReviewSubmission),
+        pendingCount: typeof data.pendingCount === 'number' ? data.pendingCount : rows.length,
+        status: asNonBlankText(data.status) ?? '',
+    };
+}
+
 /** The moderation queue. Requires the opportunity.review permission. */
 export async function getReviewQueue(status?: string): Promise<ReviewQueueResponse> {
-    const query = status ? `?submissionStatus=${encodeURIComponent(status)}` : '';
-    return apiFetch<ReviewQueueResponse>(`/api/internal/mcp/review-queue${query}`);
+    // The backend reads ?submissionStatus= here, unlike ?status= above — intentional, keep both.
+    const query = buildQueryString([['submissionStatus', status || undefined]]);
+    const data = await apiFetch<{
+        submissions?: unknown;
+        pendingCount?: unknown;
+        status?: unknown;
+    }>(`/api/internal/mcp/review-queue${query}`);
+    return toReviewQueueResponse(data);
 }
 
 export type ModerationResult = {
@@ -178,10 +322,7 @@ export type ModerationResult = {
 
 /** Publish the linked listing. Requires opportunity.publish. */
 export async function approveSubmissionTool(submissionId: string): Promise<ModerationResult> {
-    return apiFetch<ModerationResult>(
-        `/api/internal/mcp/review-queue/${encodeURIComponent(submissionId)}/approve`,
-        { method: 'POST' },
-    );
+    return moderateSubmission<ModerationResult>('approve', submissionId);
 }
 
 /** Reject the linked listing with an optional reason. Requires opportunity.review. */
@@ -189,12 +330,7 @@ export async function rejectSubmissionTool(
     submissionId: string,
     reason?: string,
 ): Promise<ModerationResult> {
-    return apiFetch<ModerationResult>(
-        `/api/internal/mcp/review-queue/${encodeURIComponent(submissionId)}/reject`,
-        {
-            method: 'POST',
-            headers: jsonHeaders(),
-            body: JSON.stringify({ ...(reason ? { reason } : {}) }),
-        },
-    );
+    return moderateSubmission<ModerationResult>('reject', submissionId, {
+        ...(reason ? { reason } : {}),
+    });
 }

@@ -1,7 +1,7 @@
 import { App } from '@modelcontextprotocol/ext-apps';
 import { safeHttpsUrl } from './guards.js';
 import { asJobs, parseWidgetMessage, type WidgetMessage } from './widget-data.js';
-import { renderCards, renderCompany, renderDetail, renderFallback, renderSubmission } from './render/index.js';
+import { renderCards, renderCompany, renderDetail, renderFallback, renderProfileForm, renderSubmission } from './render/index.js';
 
 const app = new App({ name: 'FresherFlow job cards', version: '1.0.0' }, {});
 const root = document.getElementById('root');
@@ -70,6 +70,7 @@ function dispatch(message: WidgetMessage): HTMLElement {
   }
   if (view === 'detail') return renderDetail(data, open);
   if (view === 'company') return renderCompany(data);
+  if (view === 'profile-form') return renderProfileForm(data, canAsk ? ask : undefined);
   if (kind === 'error') return renderSubmission(data, open, canAsk ? ask : undefined);
   return renderSubmission(data, open, canAsk ? ask : undefined);
 }
@@ -108,7 +109,7 @@ app.addEventListener('toolcancelled', () => {
   setStatus('That request was cancelled.');
 });
 
-if (root) {
+if (root && root.childElementCount === 0) {
   const waiting = document.createElement('p');
   waiting.className = 'empty';
   waiting.textContent = 'Waiting for results…';

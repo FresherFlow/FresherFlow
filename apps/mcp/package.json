@@ -9,7 +9,6 @@
     "build": "tsc --noEmit",
     "check:widget-tokens": "node scripts/check-widget-tokens.mjs",
     "build:widget": "pnpm check:widget-tokens && node scripts/build-widget.mjs",
-    "smoke:local": "node scripts/smoke-local.mjs",
     "deploy": "wrangler deploy",
     "lint": "eslint \"src/**/*.ts\" \"widget-src/**/*.ts\"",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.widget.json",

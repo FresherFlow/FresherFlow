@@ -158,7 +158,15 @@ const css = `
     /* Actions stay content-width on mobile too — never a full-width Apply. */
     .actions, .card-footer { justify-content: flex-start; }
   }
-`;
+  .profile-form { display: flex; flex-direction: column; gap: 8px; }
+  .form-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .form-label { font-size: .75rem; font-weight: 600; color: var(--ff-ink); }
+  .form-input { font: inherit; font-size: .875rem; padding: 8px; border: 1px solid var(--ff-border-strong); border-radius: 6px; background: var(--ff-card); color: var(--ff-ink); width: 100%; box-sizing: border-box; }
+  textarea.form-input { min-height: 64px; resize: vertical; }
+  .form-check { display: inline-flex; gap: 6px; align-items: center; font-size: .75rem; color: var(--ff-ink); }
+  .form-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .form-hint { font-size: .75rem; color: var(--ff-muted-ink); margin: 0; }
+  .form-section summary { font-weight: 600; font-size: .875rem; color: var(--ff-ink); cursor: pointer; padding: 4px 0; }`;
 
 const bundled = await build({
   entryPoints: [entry],
@@ -175,7 +183,7 @@ if (!script.trim()) throw new Error('Widget build produced no JavaScript');
 
 // The closing sequences must not appear literally inside the HTML: a script or
 // style block would end early and break out of the sandbox document.
-const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FresherFlow job cards</title><style>${css.replaceAll('</style', '<\\/style')}</style></head><body><main><p id="status"></p><div id="root"></div></main><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`;
+const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FresherFlow job cards</title><style>${css.replaceAll('</style', '<\\/style')}</style></head><body><main><p id="status"></p><div id="root"><p class="empty" aria-busy="true">Waiting for results…</p></div></main><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`;
 
 await mkdir(path.dirname(output), { recursive: true });
 await writeFile(

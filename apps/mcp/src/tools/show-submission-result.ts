@@ -1,7 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { JOB_CARDS_URI } from '../widget/job-cards-resource.js';
 import { getMySubmission, SubmissionLookupError } from '../api/submissions.js';
+import { DISPLAYED_TRUE_SCHEMA, WIDGET_DISPLAY_ANNOTATIONS, WIDGET_UI_META } from './widget-shared.js';
+import { asText, asTextList } from '../coerce.js';
 
 const inputSchema = z.object({
   submissionId: z
@@ -16,14 +17,13 @@ const inputSchema = z.object({
 });
 
 const outputSchema = z.object({
-  displayed: z.literal(true),
+  displayed: DISPLAYED_TRUE_SCHEMA,
   view: z.literal('submission'),
   kind: z.enum(['submission-record', 'public-listing']),
 });
 
 /** Pure normalization so the truth boundary can be unit tested. */
 export function normalizeSubmissionRecord(kind: 'submission-record' | 'public-listing', raw: Record<string, unknown>) {
-  const text = (value: unknown) => (typeof value === 'string' ? value : '');
   const opportunity =
     raw.opportunity && typeof raw.opportunity === 'object'
       ? (raw.opportunity as Record<string, unknown>)
@@ -35,17 +35,17 @@ export function normalizeSubmissionRecord(kind: 'submission-record' | 'public-li
 
   if (kind === 'public-listing') {
     // Public fields only. No submission id, no private state, no apply URL.
-    const status = text(raw.status);
+    const status = asText(raw.status);
     const live =
       status === 'PUBLISHED'
       && raw.deletedAt == null
-      && (raw.expiresAt == null || Date.parse(text(raw.expiresAt)) > Date.now());
+      && (raw.expiresAt == null || Date.parse(asText(raw.expiresAt)) > Date.now());
     return {
       id: undefined as string | undefined,
-      title: text(raw.title),
-      company: text(raw.company),
+      title: asText(raw.title),
+      company: asText(raw.company),
       status,
-      slug: live ? text(raw.slug) || undefined : undefined,
+      slug: live ? asText(raw.slug) || undefined : undefined,
       published: live,
       stale: false,
       missingFields: [] as string[],
@@ -55,34 +55,32 @@ export function normalizeSubmissionRecord(kind: 'submission-record' | 'public-li
     };
   }
 
-  const submissionStatus = text(raw.status);
-  const opportunityStatus = text(opportunity.status);
+  const submissionStatus = asText(raw.status);
+  const opportunityStatus = asText(opportunity.status);
   const targetPublished =
     opportunityStatus === 'PUBLISHED'
     && opportunity.deletedAt == null
-    && (opportunity.expiresAt == null || Date.parse(text(opportunity.expiresAt)) > Date.now());
+    && (opportunity.expiresAt == null || Date.parse(asText(opportunity.expiresAt)) > Date.now());
   const live =
     submissionStatus === 'PUBLISHED'
     && opportunityStatus === 'PUBLISHED'
     && opportunity.deletedAt == null
-    && (opportunity.expiresAt == null || Date.parse(text(opportunity.expiresAt)) > Date.now());
-  const missingFields = Array.isArray(extracted.missingFields)
-    ? extracted.missingFields.filter((v): v is string => typeof v === 'string')
-    : [];
+    && (opportunity.expiresAt == null || Date.parse(asText(opportunity.expiresAt)) > Date.now());
+  const missingFields = asTextList(extracted.missingFields);
   return {
-    id: text(raw.id),
-    title: text(raw.title),
-    company: text(raw.company),
+    id: asText(raw.id),
+    title: asText(raw.title),
+    company: asText(raw.company),
     status: submissionStatus,
-    slug: targetPublished ? text(opportunity.slug) || undefined : undefined,
+    slug: targetPublished ? asText(opportunity.slug) || undefined : undefined,
     targetPublished,
     published: live,
     stale: submissionStatus === 'PUBLISHED' && !live,
     missingFields,
     rejectionReason:
-      text(opportunity.deletionReason) || text(extracted.rejectionReason) || text(extracted.withdrawalReason) || undefined,
+      asText(opportunity.deletionReason) || asText(extracted.rejectionReason) || asText(extracted.withdrawalReason) || undefined,
     extractedData: undefined,
-    applyUrl: text(raw.applyUrl) || undefined,
+    applyUrl: asText(raw.applyUrl) || undefined,
   };
 }
 
@@ -97,8 +95,8 @@ export function registerShowSubmissionResult(server: McpServer): void {
         + 'Use after submitting and whenever the user asks whether their submission is live, pending, merged or rejected.',
       inputSchema,
       outputSchema,
-      annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
-      _meta: { ui: { resourceUri: JOB_CARDS_URI } },
+      annotations: WIDGET_DISPLAY_ANNOTATIONS,
+      _meta: WIDGET_UI_META,
     },
     async ({ submissionId }: z.infer<typeof inputSchema>) => {
       try {

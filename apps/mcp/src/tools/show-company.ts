@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { JOB_CARDS_URI } from '../widget/job-cards-resource.js';
 import { JOB_SUMMARY_SHAPE } from './get-jobs.js';
+import { DISPLAYED_TRUE_SCHEMA, WIDGET_DISPLAY_ANNOTATIONS, WIDGET_UI_META } from './widget-shared.js';
 
 const inputSchema = z.object({
   found: z.boolean(),
@@ -17,7 +17,7 @@ const inputSchema = z.object({
 }).describe('The complete result of get_company_jobs, passed unchanged. Fetches nothing.');
 
 const outputSchema = z.object({
-  displayed: z.literal(true),
+  displayed: DISPLAYED_TRUE_SCHEMA,
   view: z.literal('company'),
 });
 
@@ -32,8 +32,8 @@ export function registerShowCompany(server: McpServer): void {
         + 'Fetches nothing. Skip it when plain text is enough. Do not restate the widget contents in text.',
       inputSchema,
       outputSchema,
-      annotations: { readOnlyHint: true, openWorldHint: false, destructiveHint: false },
-      _meta: { ui: { resourceUri: JOB_CARDS_URI } },
+      annotations: WIDGET_DISPLAY_ANNOTATIONS,
+      _meta: WIDGET_UI_META,
     },
     async (args: z.infer<typeof inputSchema>) => ({
       structuredContent: { displayed: true as const, view: 'company' as const },

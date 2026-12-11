@@ -7,7 +7,7 @@ installDomStub();
 
 const { cardsFixture, detailFixture, companyFixture, submissionFixtures } =
   await loadWidgetModule('fixtures.ts');
-const { renderCards, renderDetail, renderCompany, renderSubmission, renderFallback } =
+const { renderCards, renderDetail, renderCompany, renderSubmission, renderFallback, renderProfileForm } =
   await loadWidgetModule('render/index.ts');
 
 test('rejected submission without reason says no reason was supplied', () => {
@@ -103,4 +103,36 @@ test('company with no logo emits no img and truncation copy is consistent', () =
 
 test('fallback names the failure without showing a blank widget', () => {
   assert.match(renderFallback('Could not read result').textContent, /Couldn't display this result/);
+});
+test('profile form prefills fields, suggestion chips fill username, submit sends collected values to chat', async () => {
+  let sent = '';
+  const view = renderProfileForm(
+    { firstName: 'Asha', skills: ['React'], usernameMissing: true, usernameSuggestions: ['asha_dev', 'asha.codes'] },
+    (message) => { sent = message; },
+  );
+  assert.ok(view.querySelectorAll('details').length >= 4, 'form groups fields into collapsed sections, not one dump');
+  const inputs = view.querySelectorAll('input');
+  const byField = (f) => inputs.find((el) => el.attributes['data-field'] === f);
+  assert.ok(byField('firstName'));
+  assert.equal(byField('firstName').value, 'Asha');
+
+  const chip = view.querySelectorAll('.skill').find((el) => el.textContent === 'asha_dev');
+  assert.ok(chip);
+  await chip.click();
+  assert.equal(byField('desiredUsername').value, 'asha_dev');
+
+  byField('skills').value = 'React, Python';
+  const submit = view.querySelector('.apply');
+  assert.ok(submit);
+  await submit.click();
+  assert.match(sent, /"desiredUsername":"asha_dev"/);
+  assert.match(sent, /"skills":\["React","Python"\]/);
+  assert.match(sent, /"firstName":"Asha"/);
+  assert.match(sent, /Preview first/);
+});
+
+test('profile form without host messaging shows a hint and no submit button', () => {
+  const html = renderProfileForm({ firstName: 'Asha' }).outerHTML;
+  assert.match(html, /Open this form in ChatGPT/);
+  assert.doesNotMatch(html, /Submit profile/);
 });

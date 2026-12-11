@@ -1,10 +1,10 @@
 /** Narrow validation of the tool-result envelope. No SDK import, no DOM. */
 
-export type View = 'cards' | 'detail' | 'company' | 'submission';
+export type View = 'cards' | 'detail' | 'company' | 'submission' | 'profile-form';
 export type Kind = 'tool-result' | 'submission-record' | 'public-listing' | 'error';
 export type WidgetMessage = { view: View; kind: Kind; data: Record<string, unknown> };
 
-const VIEWS: View[] = ['cards', 'detail', 'company', 'submission'];
+const VIEWS: View[] = ['cards', 'detail', 'company', 'submission', 'profile-form'];
 const KINDS: Kind[] = ['tool-result', 'submission-record', 'public-listing', 'error'];
 
 function record(value: unknown): Record<string, unknown> | undefined {
