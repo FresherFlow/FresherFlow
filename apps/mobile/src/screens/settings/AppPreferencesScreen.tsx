@@ -1,4 +1,4 @@
-import React, { useCallback, memo, useState, useEffect } from 'react';
+import React, { memo } from 'react';
 import {
   StyleSheet,
   Text,
@@ -10,8 +10,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Globe from 'lucide-react-native/dist/esm/icons/globe';
 import LayoutGrid from 'lucide-react-native/dist/esm/icons/layout-grid';
 import Settings from 'lucide-react-native/dist/esm/icons/settings';
-import * as Haptics from 'expo-haptics';
-
 import { useTheme } from '@/contexts/ThemeContext';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/types';
@@ -21,7 +19,7 @@ import { MenuRow } from '@/screens/profile/SettingsScreen';
 import { mScale } from '@/system/constants/dimensions';
 import { TYPOGRAPHY } from '@/system/constants/typography';
 import { Screen } from '@/system/layout/Layout';
-import { SecondaryHeader, PremiumToggle, SurfaceCard } from '@/system/components/PremiumPrimitives';
+import { SecondaryHeader, SurfaceCard } from '@/system/components/PremiumPrimitives';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AppPreferences'>;
 
@@ -113,7 +111,8 @@ const styles = StyleSheet.create({
   groupCard: {
       padding: 0,
       borderRadius: 16,
-      paddingVertical: 8,
+      paddingVertical: 0,
+      overflow: 'hidden',
   },
   infoBox: {
     flexDirection: 'row',

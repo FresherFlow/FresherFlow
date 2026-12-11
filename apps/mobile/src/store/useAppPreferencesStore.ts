@@ -13,7 +13,7 @@ export interface CustomFeedTab {
 /** Bump this whenever TabId or FeedTabId values are renamed/added/removed.
  *  A version mismatch on hydration will reset prefs to defaults, preventing
  *  hidden-tab bugs caused by stale string IDs from old app versions. */
-const PREFS_VERSION = '5';
+const PREFS_VERSION = '6';
 
 interface AppPreferencesState {
   hiddenTabs: TabId[];
@@ -21,7 +21,9 @@ interface AppPreferencesState {
   feedTabsOrder: FeedTabId[];
   customFeedTabs: CustomFeedTab[];
   bottomNavStyle: 'classic' | 'floating';
-  feedCardStyle: 'classic' | 'twitter';
+  /** Retired feed-card style: classic JobCard is the only style. Kept as a
+   *  legacy field so persisted values hydrate inertly (see hydrate). */
+  feedCardStyle: 'classic';
   hasHydrated: boolean;
   toggleTabVisibility: (tabId: TabId) => void;
   toggleFeedTabVisibility: (tabId: FeedTabId) => void;
@@ -29,7 +31,7 @@ interface AppPreferencesState {
   addCustomFeedTab: (tab: CustomFeedTab) => void;
   removeCustomFeedTab: (id: string) => void;
   setBottomNavStyle: (style: 'classic' | 'floating') => void;
-  setFeedCardStyle: (style: 'classic' | 'twitter') => void;
+  setFeedCardStyle: (style: 'classic') => void;
   hydrate: () => void;
 }
 
@@ -38,7 +40,7 @@ export const useAppPreferencesStore = create<AppPreferencesState>((set, get) => 
   hiddenFeedTabs: ['walkins'],
   feedTabsOrder: [],
   customFeedTabs: [],
-  bottomNavStyle: 'classic',
+  bottomNavStyle: 'floating',
   feedCardStyle: 'classic',
   hasHydrated: false,
 
@@ -96,8 +98,12 @@ export const useAppPreferencesStore = create<AppPreferencesState>((set, get) => 
   },
 
   setFeedCardStyle: (style) => {
-    setString('feed_card_style_pref', style);
-    set({ feedCardStyle: style });
+    // Only 'classic' exists anymore; the value is kept for persistence
+    // compatibility and always stored/read back as 'classic'.
+    const normalized = 'classic' as const;
+    void style;
+    setString('feed_card_style_pref', normalized);
+    set({ feedCardStyle: normalized });
   },
 
   hydrate: () => {
@@ -111,9 +117,9 @@ export const useAppPreferencesStore = create<AppPreferencesState>((set, get) => 
         setString('hidden_feed_tabs_pref', JSON.stringify(['walkins']));
         setString('feed_tabs_order_pref', JSON.stringify([]));
         setString('custom_feed_tabs_pref', JSON.stringify([]));
-        setString('bottom_nav_style_pref', 'classic');
+        setString('bottom_nav_style_pref', 'floating');
         setString('feed_card_style_pref', 'classic');
-        set({ hiddenTabs: [], hiddenFeedTabs: ['walkins'], feedTabsOrder: [], customFeedTabs: [], bottomNavStyle: 'classic', feedCardStyle: 'classic', hasHydrated: true });
+        set({ hiddenTabs: [], hiddenFeedTabs: ['walkins'], feedTabsOrder: [], customFeedTabs: [], bottomNavStyle: 'floating', feedCardStyle: 'classic', hasHydrated: true });
         return;
       }
 
@@ -130,10 +136,16 @@ export const useAppPreferencesStore = create<AppPreferencesState>((set, get) => 
       const parsedCustomTabs = storedCustomTabs ? JSON.parse(storedCustomTabs) : [];
 
       const storedBottomNavStyle = getString('bottom_nav_style_pref');
-      const parsedBottomNavStyle = (storedBottomNavStyle === 'classic' || storedBottomNavStyle === 'floating') ? storedBottomNavStyle : 'classic';
+      const parsedBottomNavStyle = (storedBottomNavStyle === 'classic' || storedBottomNavStyle === 'floating') ? storedBottomNavStyle : 'floating';
 
       const storedFeedCardStyle = getString('feed_card_style_pref');
-      const parsedFeedCardStyle = (storedFeedCardStyle === 'classic' || storedFeedCardStyle === 'twitter') ? storedFeedCardStyle : 'classic';
+      // Legacy stored values (including the retired alternate style) are
+      // inert: classic is the only feed card style, so coerce without
+      // crashing and rewrite the stored value once.
+      const parsedFeedCardStyle = 'classic' as const;
+      if (storedFeedCardStyle && storedFeedCardStyle !== 'classic') {
+        setString('feed_card_style_pref', 'classic');
+      }
 
       set({
         hiddenTabs: Array.isArray(parsedTabs) ? parsedTabs : [],
@@ -145,7 +157,7 @@ export const useAppPreferencesStore = create<AppPreferencesState>((set, get) => 
         hasHydrated: true,
       });
     } catch {
-      set({ hiddenTabs: [], hiddenFeedTabs: ['walkins'], feedTabsOrder: [], customFeedTabs: [], bottomNavStyle: 'classic', feedCardStyle: 'classic', hasHydrated: true });
+      set({ hiddenTabs: [], hiddenFeedTabs: ['walkins'], feedTabsOrder: [], customFeedTabs: [], bottomNavStyle: 'floating', feedCardStyle: 'classic', hasHydrated: true });
     }
   },
 }));

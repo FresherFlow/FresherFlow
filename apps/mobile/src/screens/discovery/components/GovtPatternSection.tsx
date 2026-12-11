@@ -10,8 +10,49 @@ import { SurfaceCard } from '@/system/components/PremiumPrimitives';
 import { GovtGenericTable } from './GovtGenericTable';
 import * as Haptics from 'expo-haptics';
 
+// Precise shapes for the JSON fields read by this section, mirroring the
+// web GovernmentJobDetailView shapes. GovernmentJobDetails types these
+// loosely in @fresherflow/types, so narrow to the fields actually rendered
+// here; syllabusTable stays unknown because GovtGenericTable parses it.
+interface SelectionStageItem {
+  name?: string;
+  qualifying?: boolean;
+  description?: string;
+  notes?: string;
+}
+
+type SelectionStage = string | SelectionStageItem;
+
+interface ExamPatternSubject {
+  name?: string;
+  questions?: number | string;
+  marks?: number | string;
+  syllabus?: string[];
+}
+
+interface ExamPatternTier {
+  name?: string;
+  mode?: string;
+  durationMinutes?: number | string;
+  totalQuestions?: number | string;
+  totalMarks?: number | string;
+  negativeMarking?: number | string | null;
+  notes?: string;
+  subjects?: ExamPatternSubject[];
+}
+
+interface GovtPatternData {
+  selectionStages?: SelectionStage[];
+  examPattern?: {
+    tiers?: ExamPatternTier[];
+  };
+  extraMetadata?: {
+    syllabusTable?: unknown;
+  };
+}
+
 interface Props {
-  govtData: any;
+  govtData: GovtPatternData;
   expandedSubjects: Record<string, boolean>;
   setExpandedSubjects: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
 }
@@ -29,7 +70,7 @@ export const GovtPatternSection: React.FC<Props> = memo(({ govtData, expandedSub
       {selectionStages.length > 0 && (
         <Section title="Selection Stages">
           <SurfaceCard style={{ padding: 20 }}>
-            {selectionStages.map((stage: any, idx: number) => {
+            {selectionStages.map((stage, idx: number) => {
               const stageName = typeof stage === 'string' ? stage : stage.name || `Stage ${idx + 1}`;
               const stageQualifying = typeof stage === 'string' ? undefined : stage.qualifying;
               const stageDesc = typeof stage === 'string' ? undefined : (stage.description || stage.notes);
@@ -92,7 +133,7 @@ export const GovtPatternSection: React.FC<Props> = memo(({ govtData, expandedSub
       {tiers.length > 0 && (
         <Section title="Exam Pattern & Syllabus">
           <View style={{ gap: 16 }}>
-            {tiers.map((tier: any, tierIdx: number) => (
+            {tiers.map((tier, tierIdx: number) => (
               <SurfaceCard key={tierIdx} style={styles.tierCard}>
                 <View style={styles.tierHeader}>
                   <View style={{ flex: 1 }}>
@@ -140,7 +181,7 @@ export const GovtPatternSection: React.FC<Props> = memo(({ govtData, expandedSub
                       Subjects Syllabus
                     </Text>
                     <View style={{ gap: 8 }}>
-                      {tier.subjects.map((sub: any, subIdx: number) => {
+                      {tier.subjects.map((sub, subIdx: number) => {
                         const subKey = `${tierIdx}_${subIdx}_${sub.name}`;
                         const isExpanded = !!expandedSubjects[subKey];
                         return (

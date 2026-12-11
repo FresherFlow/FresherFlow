@@ -3,6 +3,8 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase';
 import Landmark from 'lucide-react-native/dist/esm/icons/landmark';
 import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
+import type { NavigationProp } from '@react-navigation/native';
+import { RootStackParamList } from '@/navigation/types';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useSectorStore } from '@/store/useSectorStore';
 import { SurfaceCard } from './PremiumPrimitives';
@@ -11,7 +13,7 @@ import { mScale, SPACING, RADIUS } from '../constants/dimensions';
 import * as Haptics from 'expo-haptics';
 
 interface Props {
-  navigation: any;
+  navigation: NavigationProp<RootStackParamList>;
 }
 
 export const SectorSwitchCard = ({ navigation }: Props) => {
@@ -30,12 +32,12 @@ export const SectorSwitchCard = ({ navigation }: Props) => {
       <View style={styles.container}>
         <View style={[
           styles.iconContainer, 
-          { backgroundColor: alpha(isPrivate ? currentTheme.colors.primary : '#10b981', 0.1) }
+          { backgroundColor: alpha(isPrivate ? currentTheme.colors.primary : currentTheme.colors.emerald, 0.1) }
         ]}>
           {isPrivate ? (
-            <Briefcase color={currentTheme.colors.primary} size={24} />
+            <Briefcase color={currentTheme.colors.primary} size={18} />
           ) : (
-            <Landmark color="#10b981" size={24} />
+            <Landmark color={currentTheme.colors.emerald} size={18} />
           )}
         </View>
 
@@ -46,7 +48,7 @@ export const SectorSwitchCard = ({ navigation }: Props) => {
           <Text style={[styles.title, { color: currentTheme.colors.text }]}>
             {isPrivate ? 'Private Jobs Mode' : 'Government Exams Mode'}
           </Text>
-          <Text style={[styles.desc, { color: currentTheme.colors.textMuted }]}>
+          <Text numberOfLines={1} style={[styles.desc, { color: currentTheme.colors.textMuted }]}>
             {isPrivate 
               ? 'Tech, startups, internships & walk-ins' 
               : 'SSC, UPSC, Banking, Defence, Railways & PSC'}
@@ -64,20 +66,20 @@ export const SectorSwitchCard = ({ navigation }: Props) => {
 
 const styles = StyleSheet.create({
   card: {
-    padding: SPACING.md,
-    marginBottom: SPACING.md,
+    padding: SPACING.sm,
+    marginBottom: SPACING.sm,
   },
   container: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   iconContainer: {
-    width: 48,
-    height: 48,
+    width: 36,
+    height: 36,
     borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: SPACING.md,
+    marginRight: SPACING.sm,
   },
   content: {
     flex: 1,
@@ -90,13 +92,13 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   title: {
-    fontSize: mScale(15),
+    fontSize: mScale(13),
     fontWeight: '900',
     marginBottom: 2,
   },
   desc: {
-    fontSize: mScale(12),
-    lineHeight: mScale(16),
+    fontSize: mScale(11),
+    lineHeight: mScale(14),
   },
   action: {
     flexDirection: 'row',

@@ -1,11 +1,12 @@
 import { getFirebaseDatabaseUrl } from '@/config/firebase';
+import type { FirebaseDbInstance } from './firebaseDbCompat';
 
-let databaseInstance: any;
+let databaseInstance: FirebaseDbInstance | null | undefined;
 
-function getDb() {
+function getDb(): FirebaseDbInstance | null {
   if (databaseInstance !== undefined) return databaseInstance;
   try {
-    const { createFirebaseDb } = require('./firebaseDbCompat');
+    const { createFirebaseDb } = require('./firebaseDbCompat') as typeof import('./firebaseDbCompat');
     databaseInstance = createFirebaseDb(getFirebaseDatabaseUrl());
   } catch (error) {
     console.warn('[firebaseResourcesDb] Firebase Database unavailable:', error);

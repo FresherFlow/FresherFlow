@@ -1,5 +1,6 @@
 import { Comment } from '@fresherflow/api-client';
 import { getFirebaseDatabaseUrl } from '@/config/firebase';
+import type { FirebaseDbInstance } from './firebaseDbCompat';
 
 type FirebaseCommentUser = {
   id: string;
@@ -15,12 +16,12 @@ type FirebaseComment = {
 
 type CommentsSnapshotValue = Record<string, FirebaseComment>;
 
-let databaseInstance: any;
+let databaseInstance: FirebaseDbInstance | null | undefined;
 
-function getDb() {
+function getDb(): FirebaseDbInstance | null {
   if (databaseInstance !== undefined) return databaseInstance;
   try {
-    const { createFirebaseDb } = require('./firebaseDbCompat');
+    const { createFirebaseDb } = require('./firebaseDbCompat') as typeof import('./firebaseDbCompat');
     databaseInstance = createFirebaseDb(getFirebaseDatabaseUrl());
   } catch (error) {
     console.warn('[firebaseCommentsDb] Firebase Database unavailable:', error);
@@ -159,7 +160,7 @@ export function subscribeToFirebaseComments(
   try {
     const ref = database.ref(`/comments/${jobId}`);
 
-    ref.on('value', (snapshot: any) => {
+    ref.on('value', (snapshot) => {
       if (!settled) {
         settled = true;
         clearTimeout(timeout);

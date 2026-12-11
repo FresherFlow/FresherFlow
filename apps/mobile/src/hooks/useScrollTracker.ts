@@ -1,11 +1,12 @@
 import { useState, useRef, useCallback } from 'react';
+import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import { useUI } from '@/contexts/UIContext';
 
 interface ScrollTrackerOptions {
   threshold?: number;
   scrollUpRequired?: number;
   hideShowTabBar?: boolean;
-  onScrollPropagation?: (event: any) => void;
+  onScrollPropagation?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
 }
 
 export function useScrollTracker(options: ScrollTrackerOptions = {}) {
@@ -25,7 +26,7 @@ export function useScrollTracker(options: ScrollTrackerOptions = {}) {
   const isTabBarVisible = useRef(true);
   const { hideTabBar, showTabBar } = useUI();
 
-  const handleScroll = useCallback((event: any) => {
+  const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const setShowScrollTopIfChanged = (next: boolean) => {
       if (showScrollTopRef.current === next) return;
       showScrollTopRef.current = next;

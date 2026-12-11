@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
-import { Opportunity } from '@fresherflow/types';
+import { Opportunity, OpportunityEvent } from '@fresherflow/types';
 import { isWalkinOpportunity } from '@/utils/taxonomy';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useFeedStore } from '@/store/useFeedStore';
@@ -84,7 +84,7 @@ export function useDashboard() {
             'EXAM_DATE',
             'RESULT',
         ];
-        const upcomingEvents: any[] = [];
+        const upcomingEvents: Array<OpportunityEvent & { opportunity: Opportunity }> = [];
         cachedItems.forEach(opp => {
             if (opp.events && Array.isArray(opp.events)) {
                 opp.events.forEach(evt => {
@@ -104,7 +104,7 @@ export function useDashboard() {
         });
 
         const seenDriveIds = new Set<string>();
-        const driveMilestones = upcomingEvents
+        const driveMilestones: NonNullable<Highlights['driveMilestones']> = upcomingEvents
             .filter((item) => {
                 if (seenDriveIds.has(item.opportunityId)) return false;
                 seenDriveIds.add(item.opportunityId);

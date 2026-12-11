@@ -1,11 +1,12 @@
 import { getFirebaseDatabaseUrl } from '@/config/firebase';
+import type { FirebaseDbInstance } from './firebaseDbCompat';
 
-let databaseInstance: any;
+let databaseInstance: FirebaseDbInstance | null | undefined;
 
-function getDb() {
+function getDb(): FirebaseDbInstance | null {
   if (databaseInstance !== undefined) return databaseInstance;
   try {
-    const { createFirebaseDb } = require('./firebaseDbCompat');
+    const { createFirebaseDb } = require('./firebaseDbCompat') as typeof import('./firebaseDbCompat');
     databaseInstance = createFirebaseDb(getFirebaseDatabaseUrl());
   } catch (error) {
     console.warn('[firebaseFeedbackDb] Firebase Database unavailable:', error);
@@ -109,15 +110,15 @@ export function subscribeToUserFeedbackStats(
     const globalRef = database.ref(`/users/${userId}/feedback/global`);
     const oppsRef = database.ref(`/users/${userId}/feedback/opportunities`);
 
-    globalRef.on('value', (snapshot: any) => {
+    globalRef.on('value', (snapshot) => {
       const val = snapshot.val();
-      feedbackCount = val ? Object.keys(val).length : 0;
+      feedbackCount = val ? Object.keys(val as Record<string, unknown>).length : 0;
       handleUpdate();
     });
 
-    oppsRef.on('value', (snapshot: any) => {
+    oppsRef.on('value', (snapshot) => {
       const val = snapshot.val();
-      reportCount = val ? Object.keys(val).length : 0;
+      reportCount = val ? Object.keys(val as Record<string, unknown>).length : 0;
       handleUpdate();
     });
 

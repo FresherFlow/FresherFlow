@@ -5,7 +5,7 @@ import Clock from 'lucide-react-native/dist/esm/icons/clock';
 import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
 import IndianRupee from 'lucide-react-native/dist/esm/icons/indian-rupee';
 import { Opportunity, GovernmentApplicationStatus } from '@fresherflow/types';
-import { useTheme } from '@/contexts/ThemeContext';
+import { useTheme, type AppTheme } from '@/contexts/ThemeContext';
 import { alpha } from '@/theme';
 import { SurfaceCard } from './PremiumPrimitives';
 import { CompanyLogo } from '@fresherflow/ui/src/CompanyLogo';
@@ -24,7 +24,7 @@ interface Props {
   index?: number;
 }
 
-const getStatusConfig = (status: GovernmentApplicationStatus | undefined, theme: any) => {
+const getStatusConfig = (status: GovernmentApplicationStatus | undefined, theme: AppTheme) => {
   if (!status) {
     return { label: 'Unknown', color: theme.colors.textMuted, bg: alpha(theme.colors.text, 0.05) };
   }
@@ -57,7 +57,7 @@ const formatVacancyCount = (count: number | undefined): string | null => {
   return `${num.toLocaleString('en-IN')} Vacancies`;
 };
 
-const formatLastDate = (dateStrOrObj: any): string | null => {
+const formatLastDate = (dateStrOrObj: string | Date | number | null | undefined): string | null => {
   if (!dateStrOrObj) return null;
   const date = typeof dateStrOrObj === 'string' ? parseISO(dateStrOrObj) : new Date(dateStrOrObj);
   if (!isValid(date)) return null;
@@ -87,7 +87,7 @@ export const GovtJobCard = memo(({
   })();
 
   const level = opportunity.governmentJobDetails?.governmentLevel;
-  const payScale = (opportunity.governmentJobDetails as any)?.payScale;
+  const payScale = opportunity.governmentJobDetails?.payScale;
 
   return (
     <View style={styles.wrapper}>

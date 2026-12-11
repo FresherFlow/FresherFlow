@@ -1,6 +1,7 @@
 import React, { memo, useMemo, useCallback, useRef, useState } from 'react';
 import { StyleSheet, View, Text, TouchableOpacity, Animated, Platform, LayoutAnimation } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import type { SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList } from '@shopify/flash-list';
 import * as Haptics from 'expo-haptics';
@@ -17,6 +18,7 @@ import Trash2 from 'lucide-react-native/dist/esm/icons/trash-2';
 import Settings from 'lucide-react-native/dist/esm/icons/settings';
 import Sparkles from 'lucide-react-native/dist/esm/icons/sparkles';
 import Compass from 'lucide-react-native/dist/esm/icons/compass';
+import X from 'lucide-react-native/dist/esm/icons/x';
 import { CompanyLogo } from '@fresherflow/ui/src/CompanyLogo';
 import { SPACING, RADIUS, mScale } from '@/system/constants/dimensions';
 import { TYPOGRAPHY } from '@/system/constants/typography';
@@ -28,6 +30,8 @@ import { Profile } from '@fresherflow/types';
 import { useProfile } from '@/hooks/useProfile';
 import { useSectorStore } from '@/store/useSectorStore';
 import { isGovernmentOpportunity } from '@/utils/taxonomy';
+import { alpha } from './shareScreenUtils';
+import { getPostedDateString, getRelativeTime } from './notificationsScreenUtils';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Notifications'>;
 
@@ -37,40 +41,7 @@ type NotificationListItem =
     | { type: 'nudge'; key: string }
     | { type: 'guest-nudge'; key: string };
 
-const alpha = (color: string, opacity: number) => {
-    if (color.startsWith('rgba')) return color;
-    return `${color}${Math.floor(opacity * 255).toString(16).padStart(2, '0')}`;
-};
-
-const getRelativeTime = (date: string | Date) => {
-    const now = new Date();
-    const sent = new Date(date);
-    const diffInSecs = Math.floor((now.getTime() - sent.getTime()) / 1000);
-
-    if (diffInSecs < 60) return 'just now';
-    if (diffInSecs < 3600) return `${Math.floor(diffInSecs / 60)}m ago`;
-    if (diffInSecs < 86400) return `${Math.floor(diffInSecs / 3600)}h ago`;
-    if (diffInSecs < 604800) return `${Math.floor(diffInSecs / 86400)}d ago`;
-    return sent.toLocaleDateString();
-};
-
-const getPostedDateString = (date: string | Date) => {
-    const d = new Date(date);
-    const now = new Date();
-    
-    // Calculate the difference in calendar days
-    const utc1 = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-    const utc2 = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-    const diffDays = Math.floor((utc2 - utc1) / (1000 * 60 * 60 * 24));
-
-    if (diffDays === 0) return 'today';
-    if (diffDays === 1) return 'yesterday';
-    if (diffDays > 1 && diffDays < 7) return `${diffDays} days ago`;
-    
-    return `on ${d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}`;
-};
-
-const ProfileSetupNudge = memo(({ onComplete }: { onComplete: () => void }) => {
+const ProfileSetupNudge = memo(({ onComplete, onDismiss }: { onComplete: () => void; onDismiss: () => void }) => {
     const { currentTheme } = useTheme();
     return (
         <View style={[
@@ -86,12 +57,15 @@ const ProfileSetupNudge = memo(({ onComplete }: { onComplete: () => void }) => {
                 </View>
                 <View style={styles.nudgeTextContainer}>
                     <Text style={[styles.nudgeTitle, { color: currentTheme.colors.text }]}>
-                        Unlock Personalized Match Scores 🎯
+                        Unlock Personalized Match Scores 
                     </Text>
                     <Text style={[styles.nudgeBody, { color: currentTheme.colors.textMuted }]}>
                         Complete your skills, education, and preferred cities to get personalized job matches and receive real-time updates.
                     </Text>
                 </View>
+                <TouchableOpacity onPress={onDismiss} style={styles.nudgeCloseBtn} hitSlop={6} accessibilityRole="button" accessibilityLabel="Dismiss">
+                    <X size={16} color={currentTheme.colors.textMuted} />
+                </TouchableOpacity>
             </View>
             <TouchableOpacity
                 onPress={onComplete}
@@ -107,7 +81,7 @@ const ProfileSetupNudge = memo(({ onComplete }: { onComplete: () => void }) => {
     );
 });
 
-const GuestSetupNudge = memo(({ onRegister }: { onRegister: () => void }) => {
+const GuestSetupNudge = memo(({ onRegister, onDismiss }: { onRegister: () => void; onDismiss: () => void }) => {
     const { currentTheme } = useTheme();
     return (
         <View style={[
@@ -123,12 +97,15 @@ const GuestSetupNudge = memo(({ onRegister }: { onRegister: () => void }) => {
                 </View>
                 <View style={styles.nudgeTextContainer}>
                     <Text style={[styles.nudgeTitle, { color: currentTheme.colors.text }]}>
-                        Unlock Personalized Match Scores 🎯
+                        Unlock Personalized Match Scores 
                     </Text>
                     <Text style={[styles.nudgeBody, { color: currentTheme.colors.textMuted }]}>
                         Create an account to get personalized job matches, real-time job alerts, and view your match scores.
                     </Text>
                 </View>
+                <TouchableOpacity onPress={onDismiss} style={styles.nudgeCloseBtn} hitSlop={6} accessibilityRole="button" accessibilityLabel="Dismiss">
+                    <X size={16} color={currentTheme.colors.textMuted} />
+                </TouchableOpacity>
             </View>
             <TouchableOpacity
                 onPress={onRegister}
@@ -162,8 +139,8 @@ const AlertRow = memo(({
         onDelete(alert.id);
     };
 
-    const renderRightActions = (progress: any, dragX: any) => {
-        const scale = dragX.interpolate({
+    const renderRightActions = (progress: SharedValue<number>, dragX: SharedValue<number>) => {
+        const scale = (dragX as unknown as Animated.AnimatedInterpolation<number>).interpolate({
             inputRange: [-80, 0],
             outputRange: [1, 0.5],
             extrapolate: 'clamp',
@@ -258,7 +235,7 @@ const AlertRow = memo(({
                                     style={[styles.insightText, { color: currentTheme.colors.textMuted }]}
                                     numberOfLines={1}
                                 >
-                                    • {alert.opportunity.matchReason.replace('💡', '').trim()}
+                                    • {alert.opportunity.matchReason.replace('', '').trim()}
                                 </Text>
                             )}
                         </View>
@@ -268,12 +245,12 @@ const AlertRow = memo(({
                             <View style={[styles.badgeRow, { marginTop: 4 }]}>
                                 {alert.kind === 'CLOSING_SOON' && (
                                     <View style={[styles.pillBadge, { backgroundColor: alpha(currentTheme.colors.warning, 0.1) }]}>
-                                        <Text style={[styles.pillText, { color: currentTheme.colors.warning }]}>⏰ Closing Soon</Text>
+                                        <Text style={[styles.pillText, { color: currentTheme.colors.warning }]}>Closing Soon</Text>
                                     </View>
                                 )}
                                 {alert.kind === 'FOLLOWED_COMPANY' && (
                                     <View style={[styles.pillBadge, { backgroundColor: alpha(currentTheme.colors.primary, 0.08) }]}>
-                                        <Text style={[styles.pillText, { color: currentTheme.colors.primary }]}>🏢 Following</Text>
+                                        <Text style={[styles.pillText, { color: currentTheme.colors.primary }]}>Following</Text>
                                     </View>
                                 )}
                             </View>
@@ -292,6 +269,7 @@ const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
     const { user, profile, loadingProfile: isLoadingProfile } = useProfile();
     const { sector } = useSectorStore();
     const isAnonymous = !user || user.isAnonymous;
+    const [nudgeDismissed, setNudgeDismissed] = useState(false);
 
     const sectorAlertsCount = useMemo(() => {
         return alerts
@@ -340,8 +318,8 @@ const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
 
         // Insert profile incomplete nudge or guest login nudge at the very top of alerts
         if (isAnonymous) {
-            result.push({ type: 'guest-nudge', key: 'guest-nudge' });
-        } else if (!isLoadingProfile && !isSetup) {
+            if (!nudgeDismissed) result.push({ type: 'guest-nudge', key: 'guest-nudge' });
+        } else if (!isLoadingProfile && !isSetup && !nudgeDismissed) {
             result.push({ type: 'nudge', key: 'profile-nudge' });
         }
 
@@ -360,7 +338,7 @@ const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
         }
 
         return result;
-    }, [alerts, isSetup, isAnonymous, sector]);
+    }, [alerts, isSetup, isAnonymous, sector, nudgeDismissed]);
 
     const handleCompleteProfileNudge = useCallback(() => {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -374,10 +352,10 @@ const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
 
     const renderItem = useCallback(({ item }: { item: NotificationListItem }) => {
         if (item.type === 'nudge') {
-            return <ProfileSetupNudge onComplete={handleCompleteProfileNudge} />;
+            return <ProfileSetupNudge onComplete={handleCompleteProfileNudge} onDismiss={() => setNudgeDismissed(true)} />;
         }
         if (item.type === 'guest-nudge') {
-            return <GuestSetupNudge onRegister={handleRegister} />;
+            return <GuestSetupNudge onRegister={handleRegister} onDismiss={() => setNudgeDismissed(true)} />;
         }
         if (item.type === 'header') {
             return (
@@ -508,8 +486,8 @@ const styles = StyleSheet.create({
     alertRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: SPACING.md,
-        paddingHorizontal: SPACING.lg,
+        paddingVertical: SPACING.sm,
+        paddingHorizontal: SPACING.md,
         borderRadius: RADIUS.lg,
         borderWidth: 1,
         elevation: 1,
@@ -625,11 +603,11 @@ const styles = StyleSheet.create({
     // Nudge Card Styling
     nudgeCard: {
         marginHorizontal: SPACING.md,
-        marginTop: SPACING.md,
+        marginTop: SPACING.sm,
         marginBottom: SPACING.sm,
-        padding: SPACING.lg,
-        borderRadius: RADIUS.xl,
-        borderWidth: 1.5,
+        padding: SPACING.md,
+        borderRadius: RADIUS.lg,
+        borderWidth: 1,
         borderStyle: 'dashed',
     },
     nudgeRow: {
@@ -637,12 +615,19 @@ const styles = StyleSheet.create({
         alignItems: 'flex-start',
     },
     nudgeIconContainer: {
-        width: 42,
-        height: 42,
+        width: 36,
+        height: 36,
         borderRadius: 14,
         alignItems: 'center',
         justifyContent: 'center',
         marginRight: SPACING.md,
+    },
+    nudgeCloseBtn: {
+        width: 32,
+        height: 32,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginLeft: SPACING.xs,
     },
     nudgeTextContainer: {
         flex: 1,
@@ -662,9 +647,9 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         gap: 6,
-        marginTop: SPACING.md,
-        paddingVertical: 11,
-        borderRadius: 12,
+        marginTop: SPACING.sm,
+        paddingVertical: SPACING.sm,
+        borderRadius: RADIUS.full,
     },
     nudgeButtonText: {
         fontSize: mScale(13),

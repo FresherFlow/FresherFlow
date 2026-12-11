@@ -8,10 +8,12 @@ import { getString, setString, storage } from '@/utils/storage';
 import { BRAND_DOMAINS, getRootDomain } from '@fresherflow/utils';
 import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system';
+import type * as LegacyFileSystem from 'expo-file-system/legacy';
 import { Image as ExpoImage } from 'expo-image';
 import { storage as coreStorage } from '@fresherflow/frontend-core';
+import type { ExtendedOpportunity } from '@/hooks/useOpportunityDetail';
 
-const fsWithDir = FileSystem as any;
+const fsWithDir = FileSystem as unknown as typeof LegacyFileSystem;
 
 const RESOLVED_IDS_KEY = 'ff_logo_resolved_ids_v1';
 
@@ -203,7 +205,7 @@ export const OfflineSyncModule = {
         // Normalize opportunity types
         const normalizedOpportunities = opportunities.map(job => {
             if (job.governmentJobDetails) {
-                return { ...job, type: 'GOVERNMENT' as any };
+                return { ...job, type: 'GOVERNMENT' as const };
             }
             return job;
         });
@@ -223,7 +225,7 @@ export const OfflineSyncModule = {
         );
 
         const scoredOpportunities = sectorFilteredOpportunities.map(job => {
-            const rawJob = { ...job } as any;
+            const rawJob: ExtendedOpportunity = { ...job };
             delete rawJob.matchScore;
             delete rawJob.matchReason;
             delete rawJob.isEligible;

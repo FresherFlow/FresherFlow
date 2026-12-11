@@ -167,14 +167,14 @@ export const OpportunityCard = memo(({
                   if (opportunity.isEligible === false) {
                     return (
                       <View style={[styles.verifiedBadge, { backgroundColor: alpha(currentTheme.colors.error, 0.08) }]}>
-                        <Text style={[styles.verifiedText, { color: currentTheme.colors.error }]}>❌ Ineligible</Text>
+                        <Text style={[styles.verifiedText, { color: currentTheme.colors.error }]}> Ineligible</Text>
                       </View>
                     );
                   }
                   if (effectiveMatchScore !== undefined && effectiveMatchScore > 0) {
                     const isHighMatch = effectiveMatchScore >= 70;
                     const badgeColor = isHighMatch ? currentTheme.colors.success : currentTheme.colors.warning;
-                    const badgeLabel = isHighMatch ? `✅ ${effectiveMatchScore}% Match` : `⚠️ ${effectiveMatchScore}% Check`;
+                    const badgeLabel = isHighMatch ? ` ${effectiveMatchScore}% Match` : `️ ${effectiveMatchScore}% Check`;
                     return (
                       <View style={[styles.verifiedBadge, { backgroundColor: alpha(badgeColor, 0.08) }]}>
                         <Text style={[styles.verifiedText, { color: badgeColor }]}>{badgeLabel}</Text>

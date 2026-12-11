@@ -32,13 +32,9 @@ import { useEducationMetadata } from '@/hooks/useEducationMetadata';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/types';
 import { useEditEducation, EducationFormData } from '@/hooks/useEditEducation';
+import { alpha } from './editEducationUtils';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'EditEducation'>;
-
-const alpha = (color: string, opacity: number) => {
-    if (color.startsWith('rgba')) return color;
-    return `${color}${Math.floor(opacity * 255).toString(16).padStart(2, '0')}`;
-};
 
 const DropdownSelector = ({ label, value, options, onSelect, currentTheme, error }: { label: string, value: string, options: string[], onSelect: (val: string) => void, currentTheme: AppTheme, error?: string }) => {
     const [visible, setVisible] = React.useState(false);

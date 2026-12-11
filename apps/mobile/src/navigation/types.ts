@@ -1,4 +1,5 @@
 import { Opportunity } from '@fresherflow/types';
+import type { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 export type RootStackParamList = {
   // Tab Roots
@@ -16,7 +17,7 @@ export type RootStackParamList = {
   ProfileMain: undefined;
   JobDetail: { opportunity?: Opportunity; job?: Opportunity; opportunityId?: string };
   GovtJobDetail: { opportunity?: Opportunity; job?: Opportunity; opportunityId?: string };
-  GovtVacancyDetail: { vacancyTableData: { columns: string[]; rows: any[][]; notes?: string }; title?: string };
+  GovtVacancyDetail: { vacancyTableData: { columns: string[]; rows: unknown[][]; notes?: string }; title?: string };
   SectorSelection: undefined;
   Auth: { prefilledEmail?: string; isOnboarding?: boolean } | undefined;
   Main: undefined;
@@ -52,3 +53,7 @@ export type RootStackParamList = {
   ResourceGroupDetail: { groupType: 'COMPANY' | 'SKILL'; groupId: string; groupName: string; logoUrl?: string };
   ResourceCollectionDetail: { collectionId: string; collectionTitle: string };
 };
+
+// The object returned by createNativeStackNavigator<RootStackParamList>() in
+// AppNavigator (the single Stack handed to every factory in ./stacks/*).
+export type RootNativeStackNavigator = ReturnType<typeof createNativeStackNavigator<RootStackParamList>>;

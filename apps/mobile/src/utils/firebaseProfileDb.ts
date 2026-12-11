@@ -1,14 +1,15 @@
 import { getFirebaseDatabaseUrl } from '@/config/firebase';
+import type { FirebaseDbInstance } from './firebaseDbCompat';
 import { Profile } from '@fresherflow/types';
 
 const RTDB_TIMEOUT_MS = 5000;
 
-let databaseInstance: any;
+let databaseInstance: FirebaseDbInstance | null | undefined;
 
-function getDb() {
+function getDb(): FirebaseDbInstance | null {
   if (databaseInstance !== undefined) return databaseInstance;
   try {
-    const { createFirebaseDb } = require('./firebaseDbCompat');
+    const { createFirebaseDb } = require('./firebaseDbCompat') as typeof import('./firebaseDbCompat');
     databaseInstance = createFirebaseDb(getFirebaseDatabaseUrl());
   } catch (error) {
     console.warn('[firebaseProfileDb] Firebase Database unavailable:', error);

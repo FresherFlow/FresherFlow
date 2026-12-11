@@ -24,7 +24,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { shareToInstalledApp } from '@/utils/shareTargets';
 import { MOBILE_SITE_URL } from '@/utils/runtime';
 
-export const SHARE_APP_MESSAGE = `Join the FresherFlow community! 🚀\n\nFresherFlow is a community-first platform where students and freshers help each other discover verified job opportunities, internships, and referrals. No spam, no fluff — just pure opportunities.\n\nJoin us here:\n${MOBILE_SITE_URL}/app`;
+export const SHARE_APP_MESSAGE = `Join the FresherFlow community! \n\nFresherFlow is a community-first platform where students and freshers help each other discover verified job opportunities, internships, and referrals. No spam, no fluff — just pure opportunities.\n\nJoin us here:\n${MOBILE_SITE_URL}/app`;
 
 export const ShareAppBottomSheet = forwardRef<BottomSheetModal>((props, ref) => {
     const insets = useSafeAreaInsets();
@@ -114,7 +114,7 @@ export const ShareAppBottomSheet = forwardRef<BottomSheetModal>((props, ref) => 
                 backgroundColor: currentTheme.colors.surface,
                 borderTopLeftRadius: RADIUS.xl * 1.5,
                 borderTopRightRadius: RADIUS.xl * 1.5,
-                shadowColor: '#000000',
+                shadowColor: /* exempt: functional shadow black; no opaque-black token */ '#000000',
                 shadowOffset: { width: 0, height: -4 },
                 shadowOpacity: 0.1,
                 shadowRadius: 12,
@@ -129,7 +129,7 @@ export const ShareAppBottomSheet = forwardRef<BottomSheetModal>((props, ref) => 
         >
             <BottomSheetView style={[styles.shareSheetContent, { paddingBottom: Math.max(insets.bottom, 20) }]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 24 }}>
-                    <View style={[styles.logoContainer, { width: 52, height: 52, borderRadius: 16, backgroundColor: currentTheme.colors.surface, shadowColor: '#000000', marginBottom: 0, shadowOffset: { width: 0, height: 4 }, shadowRadius: 8, elevation: 2, overflow: 'hidden' }]}>
+                    <View style={[styles.logoContainer, { width: 52, height: 52, borderRadius: 16, backgroundColor: currentTheme.colors.surface, shadowColor: /* exempt: functional shadow black; no opaque-black token */ '#000000', marginBottom: 0, shadowOffset: { width: 0, height: 4 }, shadowRadius: 8, elevation: 2, overflow: 'hidden' }]}>
                         <Image source={require('../../../assets/icon.png')} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                     </View>
                     <View style={{ flex: 1 }}>
@@ -154,50 +154,50 @@ export const ShareAppBottomSheet = forwardRef<BottomSheetModal>((props, ref) => 
 
                 <View style={styles.shareGrid}>
                     <TouchableOpacity onPress={handleArattai} style={styles.shareItem}>
-                        <View style={[styles.shareIconBox, { backgroundColor: alpha('#0A7CFF', 0.08), borderColor: alpha('#0A7CFF', 0.1), borderWidth: 1, padding: 0 }]}>
+                        <View style={[styles.shareIconBox, { backgroundColor: alpha(/* exempt: Arattai brand tint */ '#0A7CFF', 0.08), borderColor: alpha(/* exempt: Arattai brand tint */ '#0A7CFF', 0.1), borderWidth: 1, padding: 0 }]}>
                             <CompanyLogo name="Arattai" website="https://arattai.in" size={26} />
                         </View>
                         <Text style={[styles.shareItemLabel, { color: currentTheme.colors.text }]} numberOfLines={1}>Arattai</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity onPress={handleDiscord} style={styles.shareItem}>
-                        <View style={[styles.shareIconBox, { backgroundColor: alpha('#5865F2', 0.08), borderColor: alpha('#5865F2', 0.1), borderWidth: 1 }]}>
-                            <DiscordIcon size={26} color="#5865F2" />
+                        <View style={[styles.shareIconBox, { backgroundColor: alpha(/* exempt: Discord brand */ '#5865F2', 0.08), borderColor: alpha(/* exempt: Discord brand */ '#5865F2', 0.1), borderWidth: 1 }]}>
+                            <DiscordIcon size={26} color={/* exempt: Discord brand */ "#5865F2"} />
                         </View>
                         <Text style={[styles.shareItemLabel, { color: currentTheme.colors.text }]} numberOfLines={1}>Discord</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity onPress={handleInstagram} style={styles.shareItem}>
-                        <View style={[styles.shareIconBox, { backgroundColor: alpha(currentTheme.colors.social?.instagram || '#E1306C', 0.08), borderColor: alpha(currentTheme.colors.social?.instagram || '#E1306C', 0.1), borderWidth: 1 }]}>
-                            <Instagram size={26} color={currentTheme.colors.social?.instagram || '#E1306C'} />
+                        <View style={[styles.shareIconBox, { backgroundColor: alpha(currentTheme.colors.social.instagram, 0.08), borderColor: alpha(currentTheme.colors.social.instagram, 0.1), borderWidth: 1 }]}>
+                            <Instagram size={26} color={currentTheme.colors.social.instagram} />
                         </View>
                         <Text style={[styles.shareItemLabel, { color: currentTheme.colors.text }]} numberOfLines={1}>Instagram</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity onPress={handleLinkedIn} style={styles.shareItem}>
-                        <View style={[styles.shareIconBox, { backgroundColor: alpha('#0077B5', 0.08), borderColor: alpha('#0077B5', 0.1), borderWidth: 1 }]}>
-                            <Linkedin size={26} color="#0077B5" />
+                        <View style={[styles.shareIconBox, { backgroundColor: alpha(currentTheme.colors.social.linkedin, 0.08), borderColor: alpha(currentTheme.colors.social.linkedin, 0.1), borderWidth: 1 }]}>
+                            <Linkedin size={26} color={currentTheme.colors.social.linkedin} />
                         </View>
                         <Text style={[styles.shareItemLabel, { color: currentTheme.colors.text }]} numberOfLines={1}>LinkedIn</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity onPress={handleTelegram} style={styles.shareItem}>
-                        <View style={[styles.shareIconBox, { backgroundColor: alpha(currentTheme.colors.social?.telegram || '#0088cc', 0.08), borderColor: alpha(currentTheme.colors.social?.telegram || '#0088cc', 0.1), borderWidth: 1 }]}>
-                            <Send size={26} color={currentTheme.colors.social?.telegram || '#0088cc'} />
+                        <View style={[styles.shareIconBox, { backgroundColor: alpha(currentTheme.colors.social.telegram, 0.08), borderColor: alpha(currentTheme.colors.social.telegram, 0.1), borderWidth: 1 }]}>
+                            <Send size={26} color={currentTheme.colors.social.telegram} />
                         </View>
                         <Text style={[styles.shareItemLabel, { color: currentTheme.colors.text }]} numberOfLines={1}>Telegram</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity onPress={handleTwitter} style={styles.shareItem}>
-                        <View style={[styles.shareIconBox, { backgroundColor: alpha(currentTheme.colors.social?.twitter || '#1DA1F2', 0.08), borderColor: alpha(currentTheme.colors.social?.twitter || '#1DA1F2', 0.1), borderWidth: 1 }]}>
-                            <Twitter size={26} color={currentTheme.colors.social?.twitter || '#1DA1F2'} />
+                        <View style={[styles.shareIconBox, { backgroundColor: alpha(currentTheme.colors.social.twitter, 0.08), borderColor: alpha(currentTheme.colors.social.twitter, 0.1), borderWidth: 1 }]}>
+                            <Twitter size={26} color={currentTheme.colors.social.twitter} />
                         </View>
                         <Text style={[styles.shareItemLabel, { color: currentTheme.colors.text }]} numberOfLines={1}>Twitter / X</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity onPress={handleWhatsApp} style={styles.shareItem}>
-                        <View style={[styles.shareIconBox, { backgroundColor: alpha('#25D366', 0.08), borderColor: alpha('#25D366', 0.1), borderWidth: 1 }]}>
-                            <WhatsAppIcon size={26} color="#25D366" />
+                        <View style={[styles.shareIconBox, { backgroundColor: alpha(currentTheme.colors.social.whatsapp, 0.08), borderColor: alpha(currentTheme.colors.social.whatsapp, 0.1), borderWidth: 1 }]}>
+                            <WhatsAppIcon size={26} color={currentTheme.colors.social.whatsapp} />
                         </View>
                         <Text style={[styles.shareItemLabel, { color: currentTheme.colors.text }]} numberOfLines={1}>WhatsApp</Text>
                     </TouchableOpacity>

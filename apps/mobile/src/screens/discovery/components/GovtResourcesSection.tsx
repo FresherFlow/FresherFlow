@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import React, { memo, type ReactNode } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import FileText from 'lucide-react-native/dist/esm/icons/file-text';
 import BookOpen from 'lucide-react-native/dist/esm/icons/book-open';
@@ -15,10 +15,41 @@ import { Section } from '@/system/layout/Layout';
 import { SurfaceCard } from '@/system/components/PremiumPrimitives';
 import { openExternalURL } from '@/utils/browser';
 import * as Haptics from 'expo-haptics';
+import { Opportunity } from '@fresherflow/types';
+
+// Precise shapes for the JSON fields read by this section, mirroring
+// GovtOverviewSection. GovernmentJobDetails types extraMetadata loosely in
+// @fresherflow/types, so narrow to the fields actually rendered here.
+interface GovtRegion {
+  region: string;
+  states?: string | string[];
+  website: string;
+}
+
+interface GovtFaq {
+  question: string;
+  answer: string;
+}
+
+interface GovtResourcesData {
+  requiredDocuments?: string[];
+  officialNotificationUrl?: string;
+  notificationPdfUrl?: string;
+  syllabusUrl?: string;
+  previousPapersUrl?: string;
+  admitCardUrl?: string;
+  resultUrl?: string;
+  officialWebsiteUrl?: string;
+  extraMetadata?: {
+    regions?: GovtRegion[] | string;
+    preparationTips?: string | string[];
+    faqs?: GovtFaq[];
+  };
+}
 
 interface Props {
-  govtData: any;
-  opportunity: any;
+  govtData: GovtResourcesData;
+  opportunity: Pick<Opportunity, 'companyWebsite'>;
   checkedDocuments: Record<string, boolean>;
   setCheckedDocuments: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
   expandedFaqs: Record<string, boolean>;
@@ -52,7 +83,7 @@ export const GovtResourcesSection: React.FC<Props> = memo(({
     }));
   };
 
-  const renderLinkButton = (url: string | undefined, label: string, icon: any) => {
+  const renderLinkButton = (url: string | undefined, label: string, icon: ReactNode) => {
     if (!url || url.trim().length === 0) return null;
     return (
       <TouchableOpacity
@@ -118,7 +149,7 @@ export const GovtResourcesSection: React.FC<Props> = memo(({
                 <Text style={[styles.regionHeaderCell, { color: currentTheme.colors.text, flex: 3 }]}>States Covered</Text>
                 <Text style={[styles.regionHeaderCell, { color: currentTheme.colors.text, flex: 2, textAlign: 'right' }]}>Link</Text>
               </View>
-              {regions.map((reg: any, idx: number) => (
+              {regions.map((reg, idx: number) => (
                 <View key={idx} style={[
                   styles.regionRow,
                   idx > 0 && { borderTopWidth: 1, borderTopColor: alpha(currentTheme.colors.border, 0.1) }
@@ -177,7 +208,7 @@ export const GovtResourcesSection: React.FC<Props> = memo(({
       {hasFaqs && (
         <Section title="Frequently Asked Questions">
           <View style={{ gap: 10 }}>
-            {faqs.map((faq: any, idx: number) => {
+            {faqs.map((faq, idx: number) => {
               const faqKey = `faq_${idx}`;
               const isExpanded = !!expandedFaqs[faqKey];
               return (

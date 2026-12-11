@@ -9,7 +9,7 @@ import Plus from 'lucide-react-native/dist/esm/icons/plus';
 import Check from 'lucide-react-native/dist/esm/icons/check';
 import Search from 'lucide-react-native/dist/esm/icons/search';
 import X from 'lucide-react-native/dist/esm/icons/x';
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import Fuse from 'fuse.js';
 import { JobCard } from '@/system/components/OpportunityCard';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -61,7 +61,7 @@ export default function SkillSearchScreen({ navigation, route }: Props) {
 
     const [inputValue, setInputValue] = useState(skill);
     const [selectedSkill, setSelectedSkill] = useState<string | null>(skill);
-    const listRef = useRef<any>(null);
+    const listRef = useRef<FlashListRef<Opportunity>>(null);
 
     useEffect(() => {
         if (!hasHydrated) {

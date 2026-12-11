@@ -31,6 +31,13 @@ import { SurfaceCard } from '@/system/components/PremiumPrimitives';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MyShares'>;
 
+// types.ts (not edited here) types Main params as undefined, so the nested
+// Main > Profile > ShareMain navigate used by the FAB needs this local type.
+type MainProfileShareNavigate = (
+    route: 'Main',
+    params: { screen: 'Profile'; params: { screen: 'ShareMain' } },
+) => void;
+
 const alpha = (color: string, opacity: number) => {
     if (color.startsWith('rgba')) return color;
     return `${color}${Math.floor(opacity * 255).toString(16).padStart(2, '0')}`;
@@ -121,7 +128,7 @@ const MySharesScreen: React.FC<Props> = ({ route, navigation }) => {
                             void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                             toggleSaveResource(item as unknown as import('@fresherflow/types').SharedResource);
                         } : undefined}
-                        addedByUsername={(item as any).addedByUsername}
+                        addedByUsername={(item as unknown as import('@fresherflow/types').SharedResource).addedByUsername}
                     />
                 </View>
             </TouchableOpacity>
@@ -224,8 +231,8 @@ const MySharesScreen: React.FC<Props> = ({ route, navigation }) => {
                 activeOpacity={0.9}
                 onPress={() => {
                     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    // Navigate to the Share tab
-                    navigation.navigate('Share'); 
+                    // Share is no longer a tab; ShareMain lives in the Profile stack under Main
+                    (navigation.navigate as unknown as MainProfileShareNavigate)('Main', { screen: 'Profile', params: { screen: 'ShareMain' } });
                 }}
                 style={[
                     styles.fab,

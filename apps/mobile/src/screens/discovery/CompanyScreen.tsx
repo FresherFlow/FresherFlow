@@ -35,7 +35,7 @@ import { RootStackParamList } from '@/navigation/types';
 import { useSaved } from '@fresherflow/frontend-core';
 import { CompanyLogo } from '@fresherflow/ui/src/CompanyLogo';
 import { FlashList } from '@shopify/flash-list';
-import { Opportunity } from '@fresherflow/types';
+import { Opportunity, SharedResource } from '@fresherflow/types';
 import { slugify } from '@fresherflow/utils';
 import { CommonActions } from '@react-navigation/native';
 import { 
@@ -54,20 +54,19 @@ import { SPACING, mScale, RADIUS } from '@/system/constants/dimensions';
 import { useCompany } from '@/hooks/useCompany';
 import { useFollows } from '@/hooks/useFollows';
 import { useAuthStore } from '@/store/useAuthStore';
-import { SecondaryHeader, PremiumRefreshControl, SurfaceCard } from '@/system/components/PremiumPrimitives';
+import { PremiumRefreshControl, SurfaceCard } from '@/system/components/PremiumPrimitives';
+import { TopBar } from '@/system/components/chrome/TopBar';
 import { useToast } from '@/contexts/ToastContext';
 import { ResourceCollectionCard } from '@/system/components/ResourceCollectionCard';
 import * as Haptics from 'expo-haptics';
 import { useResourcesFeed } from '@/hooks/useResourcesFeed';
 import { useSavedJobs } from '@/hooks/useSavedJobs';
 import { useSavedItems } from '@/hooks/useSavedItems';
+import { alpha, getColorByUrl, getCompanyResources, getDomainInfo } from './companyScreenUtils';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CompanyDetail'>;
 
-const alpha = (color: string, opacity: number) => {
-    if (color.startsWith('rgba')) return color;
-    return `${color}${Math.floor(opacity * 255).toString(16).padStart(2, '0')}`;
-};
+type CompanyListItem = Opportunity | SharedResource;
 
 const CompanyScreen: React.FC<Props> = memo(({ navigation, route }: Props) => {
     const { companyName, companyLogoUrl, website, currentJob, initialTab } = route.params;
@@ -86,75 +85,16 @@ const CompanyScreen: React.FC<Props> = memo(({ navigation, route }: Props) => {
     const { getResourcesByGroup, resources } = useResourcesFeed();
     const { isSavedResource, toggleSaveResource } = useSavedJobs();
     const { isItemSaved, toggleSaveItem } = useSavedItems();
-    const companyResources = useMemo(() => {
-        const companySpecific = getResourcesByGroup('COMPANY', companyName.toLowerCase().replace(/\s+/g, '-'));
-        
-        if (companySpecific.length > 0) {
-            return companySpecific;
-        }
-
-        // Fallback: If no company-specific resource guides exist, collect unique skills required by this company's active jobs
-        const activeJobSkills = new Set<string>();
-        jobs.forEach((job) => {
-            if (job.requiredSkills) {
-                job.requiredSkills.forEach((skill) => {
-                    activeJobSkills.add(skill.toLowerCase().trim());
-                });
-            }
-        });
-
-        if (activeJobSkills.size === 0) return [];
-
-        // Return all resource collections matching these skills
-        return resources.filter((res) => 
-            res.skills.some((skill) => activeJobSkills.has(skill.toLowerCase().trim()))
-        );
-    }, [companyName, getResourcesByGroup, jobs, resources]);
-
-    const getDomainInfo = (urlStr: string) => {
-        try {
-            const normalized = urlStr.indexOf('://') !== -1 ? urlStr : `https://${urlStr}`;
-            const parsed = new URL(normalized);
-            return {
-                host: parsed.hostname.toLowerCase(),
-                pathname: parsed.pathname.toLowerCase(),
-                search: parsed.search.toLowerCase()
-            };
-        } catch {
-            return { host: '', pathname: '', search: '' };
-        }
-    };
-
-    // Derive colour from URL — URL is the single source of truth
-    const getColorByUrl = (url: string, opacity: number = 1) => {
-        const { host, pathname } = getDomainInfo(url);
-        const hostParts = host.split('.');
-        let hex = currentTheme.colors.primary;
-        if (host === 'youtube.com' || host === 'www.youtube.com' || host === 'youtu.be') {
-            hex = '#EF4444';
-        } else if (pathname.endsWith('.pdf')) {
-            hex = '#EA580C';
-        } else if (host === 'roadmap.sh' || host.endsWith('.roadmap.sh')) {
-            hex = '#3B82F6';
-        } else if (
-            host === 'drive.google.com' || host.endsWith('.drive.google.com') ||
-            host === 'dropbox.com' || host.endsWith('.dropbox.com') ||
-            hostParts.includes('onedrive') ||
-            host === 'box.com' || host.endsWith('.box.com') ||
-            hostParts.includes('sharepoint')
-        ) {
-            hex = '#10B981';
-        } else {
-            hex = '#8B5CF6';
-        }
-        return alpha(hex, opacity);
-    };
+    const companyResources = useMemo(
+        () => getCompanyResources(companyName, getResourcesByGroup, jobs, resources),
+        [companyName, getResourcesByGroup, jobs, resources],
+    );
 
     const getIconByUrl = (url: string) => {
         const size = 20;
         const { host, pathname, search } = getDomainInfo(url);
         const hostParts = host.split('.');
-        const color = getColorByUrl(url, 1);
+        const color = getColorByUrl(url, 1, currentTheme);
         if (host === 'youtube.com' || host === 'www.youtube.com' || host === 'youtu.be') return <PlayCircle size={size} color={color} />;
         if (pathname.endsWith('.pdf')) return <FileText size={size} color={color} />;
         if (host === 'roadmap.sh' || host.endsWith('.roadmap.sh')) return <Compass size={size} color={color} />;
@@ -333,23 +273,24 @@ const CompanyScreen: React.FC<Props> = memo(({ navigation, route }: Props) => {
         <Screen safe={false} style={{ backgroundColor: currentTheme.colors.background }}>
             <StatusBar barStyle={currentTheme.mode === 'dark' ? 'light-content' : 'dark-content'} />
 
-            <View style={{ paddingTop: insets.top + 10, backgroundColor: currentTheme.colors.background }}>
-                <SecondaryHeader
-                    title=""
-                    showBack={true}
-                    onBack={handleBack}
-                    rightSlot={
-                        <TouchableOpacity
-                            onPress={handleOpenShare}
-                            style={[styles.actionBtn, { backgroundColor: 'transparent' }]}
-                        >
-                            <Share2 size={20} color={currentTheme.colors.text} />
-                        </TouchableOpacity>
-                    }
-                />
-            </View>
+            <TopBar
+                showBack={true}
+                onBack={handleBack}
+                withSafeAreaInset={true}
+                rightSlot={
+                    <TouchableOpacity
+                        onPress={handleOpenShare}
+                        accessibilityRole="button"
+                        accessibilityLabel="Share company"
+                        style={[styles.actionBtn, { backgroundColor: 'transparent' }]}
+                    >
+                        <Share2 size={20} color={currentTheme.colors.text} />
+                    </TouchableOpacity>
+                }
+                style={{ borderBottomWidth: 0 }}
+            />
 
-            <FlashList<any>
+            <FlashList<CompanyListItem>
                 data={activeTab === 'JOBS' ? jobs : companyResources}
                 keyExtractor={(item) => item.id}
                 // @ts-expect-error - estimatedItemSize exists but typing is bugged in this setup
@@ -361,7 +302,7 @@ const CompanyScreen: React.FC<Props> = memo(({ navigation, route }: Props) => {
                 ListHeaderComponent={
                     <View style={styles.companyHero}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-                            <View style={[styles.logoContainer, { backgroundColor: currentTheme.colors.surface, shadowColor: '#000000', marginBottom: 0 }]}>
+                            <View style={[styles.logoContainer, { backgroundColor: currentTheme.colors.surface, shadowColor: /* exempt: functional shadow black; no opaque-black token */ '#000000', marginBottom: 0 }]}>
                                 <CompanyLogo
                                     name={companyName}
                                     logoUrl={companyLogoUrl}
@@ -495,7 +436,7 @@ const CompanyScreen: React.FC<Props> = memo(({ navigation, route }: Props) => {
                             />
                         );
                     } else {
-                        const res = item;
+                        const res = item as SharedResource;
                         return (
                             <View style={{ marginHorizontal: SPACING.lg }}>
                                 <ResourceCollectionCard
@@ -588,7 +529,7 @@ const CompanyScreen: React.FC<Props> = memo(({ navigation, route }: Props) => {
                     backgroundColor: currentTheme.colors.surface,
                     borderTopLeftRadius: RADIUS.xl * 1.5,
                     borderTopRightRadius: RADIUS.xl * 1.5,
-                    shadowColor: '#000000',
+                    shadowColor: /* exempt: functional shadow black; no opaque-black token */ '#000000',
                     shadowOffset: { width: 0, height: -4 },
                     shadowOpacity: 0.1,
                     shadowRadius: 12,
@@ -603,7 +544,7 @@ const CompanyScreen: React.FC<Props> = memo(({ navigation, route }: Props) => {
             >
                 <BottomSheetView style={[styles.shareSheetContent, { paddingBottom: Math.max(insets.bottom, 20) }]}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 24 }}>
-                        <View style={[styles.logoContainer, { width: 52, height: 52, borderRadius: 16, backgroundColor: currentTheme.colors.surface, shadowColor: '#000000', marginBottom: 0, shadowOffset: { width: 0, height: 4 }, shadowRadius: 8, elevation: 2 }]}>
+                        <View style={[styles.logoContainer, { width: 52, height: 52, borderRadius: 16, backgroundColor: currentTheme.colors.surface, shadowColor: /* exempt: functional shadow black; no opaque-black token */ '#000000', marginBottom: 0, shadowOffset: { width: 0, height: 4 }, shadowRadius: 8, elevation: 2 }]}>
                             <CompanyLogo
                                 name={companyName}
                                 logoUrl={companyLogoUrl}
@@ -621,50 +562,50 @@ const CompanyScreen: React.FC<Props> = memo(({ navigation, route }: Props) => {
                     
                     <View style={styles.shareGrid}>
                         <TouchableOpacity onPress={handleWhatsApp} style={styles.shareItem}>
-                            <View style={[styles.shareIconBox, { backgroundColor: alpha('#25D366', 0.08), borderColor: alpha('#25D366', 0.1), borderWidth: 1 }]}>
-                                <WhatsAppIcon size={26} color="#25D366" />
+                            <View style={[styles.shareIconBox, { backgroundColor: alpha(currentTheme.colors.social.whatsapp, 0.08), borderColor: alpha(currentTheme.colors.social.whatsapp, 0.1), borderWidth: 1 }]}>
+                                <WhatsAppIcon size={26} color={currentTheme.colors.social.whatsapp} />
                             </View>
                             <Text style={[styles.shareItemLabel, { color: currentTheme.colors.text }]} numberOfLines={1}>WhatsApp</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity onPress={handleLinkedIn} style={styles.shareItem}>
-                            <View style={[styles.shareIconBox, { backgroundColor: alpha('#0077B5', 0.08), borderColor: alpha('#0077B5', 0.1), borderWidth: 1 }]}>
-                                <Linkedin size={26} color="#0077B5" />
+                            <View style={[styles.shareIconBox, { backgroundColor: alpha(currentTheme.colors.social.linkedin, 0.08), borderColor: alpha(currentTheme.colors.social.linkedin, 0.1), borderWidth: 1 }]}>
+                                <Linkedin size={26} color={currentTheme.colors.social.linkedin} />
                             </View>
                             <Text style={[styles.shareItemLabel, { color: currentTheme.colors.text }]} numberOfLines={1}>LinkedIn</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity onPress={handleTwitter} style={styles.shareItem}>
-                            <View style={[styles.shareIconBox, { backgroundColor: alpha(currentTheme.colors.social?.twitter || '#1DA1F2', 0.08), borderColor: alpha(currentTheme.colors.social?.twitter || '#1DA1F2', 0.1), borderWidth: 1 }]}>
-                                <Twitter size={26} color={currentTheme.colors.social?.twitter || '#1DA1F2'} />
+                            <View style={[styles.shareIconBox, { backgroundColor: alpha(currentTheme.colors.social?.twitter || currentTheme.colors.primary, 0.08), borderColor: alpha(currentTheme.colors.social?.twitter || currentTheme.colors.primary, 0.1), borderWidth: 1 }]}>
+                                <Twitter size={26} color={currentTheme.colors.social?.twitter || currentTheme.colors.primary} />
                             </View>
                             <Text style={[styles.shareItemLabel, { color: currentTheme.colors.text }]} numberOfLines={1}>Twitter / X</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity onPress={handleTelegram} style={styles.shareItem}>
-                            <View style={[styles.shareIconBox, { backgroundColor: alpha(currentTheme.colors.social?.telegram || '#0088cc', 0.08), borderColor: alpha(currentTheme.colors.social?.telegram || '#0088cc', 0.1), borderWidth: 1 }]}>
-                                <Send size={26} color={currentTheme.colors.social?.telegram || '#0088cc'} />
+                            <View style={[styles.shareIconBox, { backgroundColor: alpha(currentTheme.colors.social.telegram, 0.08), borderColor: alpha(currentTheme.colors.social.telegram, 0.1), borderWidth: 1 }]}>
+                                <Send size={26} color={currentTheme.colors.social.telegram} />
                             </View>
                             <Text style={[styles.shareItemLabel, { color: currentTheme.colors.text }]} numberOfLines={1}>Telegram</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity onPress={handleDiscord} style={styles.shareItem}>
-                            <View style={[styles.shareIconBox, { backgroundColor: alpha('#5865F2', 0.08), borderColor: alpha('#5865F2', 0.1), borderWidth: 1 }]}>
-                                <DiscordIcon size={26} color="#5865F2" />
+                            <View style={[styles.shareIconBox, { backgroundColor: alpha(/* exempt: Discord brand */ '#5865F2', 0.08), borderColor: alpha(/* exempt: Discord brand */ '#5865F2', 0.1), borderWidth: 1 }]}>
+                                <DiscordIcon size={26} color={/* exempt: Discord brand */ "#5865F2"} />
                             </View>
                             <Text style={[styles.shareItemLabel, { color: currentTheme.colors.text }]} numberOfLines={1}>Discord</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity onPress={handleInstagram} style={styles.shareItem}>
-                            <View style={[styles.shareIconBox, { backgroundColor: alpha(currentTheme.colors.social?.instagram || '#E1306C', 0.08), borderColor: alpha(currentTheme.colors.social?.instagram || '#E1306C', 0.1), borderWidth: 1 }]}>
-                                <Instagram size={26} color={currentTheme.colors.social?.instagram || '#E1306C'} />
+                            <View style={[styles.shareIconBox, { backgroundColor: alpha(currentTheme.colors.social.instagram, 0.08), borderColor: alpha(currentTheme.colors.social.instagram, 0.1), borderWidth: 1 }]}>
+                                <Instagram size={26} color={currentTheme.colors.social.instagram} />
                             </View>
                             <Text style={[styles.shareItemLabel, { color: currentTheme.colors.text }]} numberOfLines={1}>Instagram</Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity onPress={handleArattai} style={styles.shareItem}>
-                            <View style={[styles.shareIconBox, { backgroundColor: alpha('#0A7CFF', 0.08), borderColor: alpha('#0A7CFF', 0.1), borderWidth: 1 }]}>
-                                <ArattaiIcon size={26} color="#F9B21D" />
+                            <View style={[styles.shareIconBox, { backgroundColor: alpha(/* exempt: Arattai brand tint */ '#0A7CFF', 0.08), borderColor: alpha(/* exempt: Arattai brand tint */ '#0A7CFF', 0.1), borderWidth: 1 }]}>
+                                <ArattaiIcon size={26} color={/* exempt: Arattai brand */ "#F9B21D"} />
                             </View>
                             <Text style={[styles.shareItemLabel, { color: currentTheme.colors.text }]} numberOfLines={1}>Arattai</Text>
                         </TouchableOpacity>

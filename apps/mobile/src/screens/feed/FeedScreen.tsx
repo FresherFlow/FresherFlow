@@ -34,11 +34,6 @@ const FeedScreen: React.FC<Props> = memo(({ navigation }: Props) => {
   const {
     activeTab,
     pagerRef,
-    tabListRef,
-    indicatorLeft,
-    indicatorWidth,
-    indicatorReady,
-    handleTabLayout,
     searchQuery,
     setSearchQuery,
     isSearching,
@@ -75,17 +70,12 @@ const FeedScreen: React.FC<Props> = memo(({ navigation }: Props) => {
         feeds={feeds}
         activeTab={activeTab}
         handleTabPress={handleTabPress}
-        handleTabLayout={handleTabLayout}
-        indicatorLeft={indicatorLeft}
-        indicatorWidth={indicatorWidth}
-        indicatorReady={indicatorReady}
-        tabListRef={tabListRef}
         insets={insets}
         navigation={navigation}
       />
  
       <PagerView
-        ref={pagerRef as any}
+        ref={pagerRef}
         style={{ flex: 1 }}
         initialPage={0}
         offscreenPageLimit={2}

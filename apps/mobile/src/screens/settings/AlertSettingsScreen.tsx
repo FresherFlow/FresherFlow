@@ -124,9 +124,9 @@ const AlertSettingsScreen: React.FC<Props> = memo(({ navigation }: Props) => {
                     </View>
 
                     {hasPermission === false && (
-                        <SurfaceCard style={{ marginBottom: 20, backgroundColor: alpha(currentTheme.colors.error || '#CF6679', 0.1), borderColor: alpha(currentTheme.colors.error || '#CF6679', 0.3), borderWidth: 1, padding: 16 }}>
+                        <SurfaceCard style={{ marginBottom: 20, backgroundColor: alpha(currentTheme.colors.error, 0.1), borderColor: alpha(currentTheme.colors.error, 0.3), borderWidth: 1, padding: 16 }}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                                <AlertCircle color={currentTheme.colors.error || '#CF6679'} size={24} />
+                                <AlertCircle color={currentTheme.colors.error} size={24} />
                                 <View style={{ flex: 1 }}>
                                     <Text style={{ color: currentTheme.colors.text, fontWeight: '700', fontSize: 15 }}>Notifications Disabled</Text>
                                     <Text style={{ color: currentTheme.colors.textMuted, fontSize: 13, marginTop: 2, lineHeight: 18 }}>
@@ -135,7 +135,7 @@ const AlertSettingsScreen: React.FC<Props> = memo(({ navigation }: Props) => {
                                 </View>
                             </View>
                             <TouchableOpacity 
-                                style={{ marginTop: 16, backgroundColor: currentTheme.colors.error || '#CF6679', paddingVertical: 12, borderRadius: 12, alignItems: 'center' }}
+                                style={{ marginTop: 16, backgroundColor: currentTheme.colors.error, paddingVertical: 12, borderRadius: 12, alignItems: 'center' }}
                                 onPress={async () => {
                                     const { status, canAskAgain } = await Notifications.getPermissionsAsync();
                                     if (canAskAgain && status !== 'granted') {
@@ -241,7 +241,7 @@ const AlertSettingsScreen: React.FC<Props> = memo(({ navigation }: Props) => {
                                         body: "Basic push notifications are working.",
                                         sound: true,
                                         android: { channelId: 'matches' },
-                                    } as any,
+                                    } as Notifications.NotificationContentInput,
                                     trigger: null,
                                 });
                             }}
@@ -283,7 +283,7 @@ const AlertSettingsScreen: React.FC<Props> = memo(({ navigation }: Props) => {
                                             channelId: 'matches',
                                             largeIcon,
                                         },
-                                    } as any,
+                                    } as Notifications.NotificationContentInput,
                                     trigger: null,
                                 });
                             }}

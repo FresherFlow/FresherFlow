@@ -26,13 +26,9 @@ import { useFollows } from '@/hooks/useFollows';
 import * as Haptics from 'expo-haptics';
 import { getDisplayHandle } from '@fresherflow/utils';
 import { useAuthStore } from '@/store/useAuthStore';
+import { alpha } from './contributorProfileUtils';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ContributorProfile'>;
-
-const alpha = (color: string, opacity: number) => {
-    if (color.startsWith('rgba')) return color;
-    return `${color}${Math.floor(opacity * 255).toString(16).padStart(2, '0')}`;
-};
 
 const ContributorProfileScreen: React.FC<Props> = ({ route, navigation }) => {
     const insets = useSafeAreaInsets();

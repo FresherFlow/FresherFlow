@@ -12,6 +12,8 @@ import {
     KeyboardAvoidingView,
     Modal,
     Pressable,
+    type StyleProp,
+    type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Check from 'lucide-react-native/dist/esm/icons/check';
@@ -28,90 +30,20 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/types';
 import { useEditDemographics } from '@/hooks/useEditDemographics';
 import { useProfile } from '@/hooks/useProfile';
+import {
+    alpha,
+    CATEGORY_OPTIONS,
+    DAYS,
+    formatDob,
+    GENDER_OPTIONS,
+    getCategoryLabel,
+    getGenderLabel,
+    INDIAN_STATES,
+    MONTHS,
+    YEARS,
+} from './editDemographicsUtils';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'EditDemographics'>;
-
-const alpha = (color: string, opacity: number) => {
-    if (color.startsWith('rgba')) return color;
-    return `${color}${Math.floor(opacity * 255).toString(16).padStart(2, '0')}`;
-};
-
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-const GENDER_OPTIONS = [
-    { label: 'Male', value: 'MALE' },
-    { label: 'Female', value: 'FEMALE' },
-    { label: 'Other', value: 'OTHER' },
-];
-
-const CATEGORY_OPTIONS = [
-    { label: 'General', value: 'GENERAL' },
-    { label: 'OBC (Non-Creamy Layer)', value: 'OBC' },
-    { label: 'SC', value: 'SC' },
-    { label: 'ST', value: 'ST' },
-    { label: 'EWS', value: 'EWS' },
-];
-
-const YEARS = Array.from({ length: 70 }, (_, i) => String(2018 - i));
-
-const MONTHS = [
-    { label: 'January', value: '01' },
-    { label: 'February', value: '02' },
-    { label: 'March', value: '03' },
-    { label: 'April', value: '04' },
-    { label: 'May', value: '05' },
-    { label: 'June', value: '06' },
-    { label: 'July', value: '07' },
-    { label: 'August', value: '08' },
-    { label: 'September', value: '09' },
-    { label: 'October', value: '10' },
-    { label: 'November', value: '11' },
-    { label: 'December', value: '12' },
-];
-
-const DAYS = Array.from({ length: 31 }, (_, i) => {
-    const d = String(i + 1).padStart(2, '0');
-    return { label: String(i + 1), value: d };
-});
-
-const INDIAN_STATES = [
-    'Andaman & Nicobar Islands',
-    'Andhra Pradesh',
-    'Arunachal Pradesh',
-    'Assam',
-    'Bihar',
-    'Chandigarh',
-    'Chhattisgarh',
-    'Dadra & Nagar Haveli and Daman & Diu',
-    'Delhi',
-    'Goa',
-    'Gujarat',
-    'Haryana',
-    'Himachal Pradesh',
-    'Jammu & Kashmir',
-    'Jharkhand',
-    'Karnataka',
-    'Kerala',
-    'Ladakh',
-    'Lakshadweep',
-    'Madhya Pradesh',
-    'Maharashtra',
-    'Manipur',
-    'Meghalaya',
-    'Mizoram',
-    'Nagaland',
-    'Odisha',
-    'Puducherry',
-    'Punjab',
-    'Rajasthan',
-    'Sikkim',
-    'Tamil Nadu',
-    'Telangana',
-    'Tripura',
-    'Uttar Pradesh',
-    'Uttarakhand',
-    'West Bengal'
-];
 
 // ─── Local DropdownSelector ───────────────────────────────────────────────────
 
@@ -137,7 +69,7 @@ const DropdownSelector = ({
     error?: string;
     hideLabel?: boolean;
     placeholder?: string;
-    containerStyle?: any;
+    containerStyle?: StyleProp<ViewStyle>;
     customDisplayValue?: string;
 }) => {
     const [visible, setVisible] = React.useState(false);
@@ -248,30 +180,11 @@ const ToggleRow = ({
     </TouchableOpacity>
 );
 
-const formatDob = (dob: Date | string | null | undefined): string => {
-    if (!dob) return 'Not set';
-    try {
-        return new Date(dob).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
-    } catch {
-        return String(dob);
-    }
-};
-
 // ─── PersonalDetailsView (read-only card for CareerProfileScreen) ─────────────
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const PersonalDetailsView = ({ onEdit, currentTheme }: { onEdit: () => void; currentTheme: AppTheme }) => {
     const { profile } = useProfile();
-
-    const getGenderLabel = (g: string | null | undefined): string => {
-        if (!g) return 'Not set';
-        return GENDER_OPTIONS.find(o => o.value === g)?.label ?? g;
-    };
-
-    const getCategoryLabel = (c: string | null | undefined): string => {
-        if (!c) return 'Not set';
-        return CATEGORY_OPTIONS.find(o => o.value === c)?.label ?? c;
-    };
 
     const hasDemographics = !!(profile?.dob || profile?.gender || profile?.category || profile?.homeState);
 

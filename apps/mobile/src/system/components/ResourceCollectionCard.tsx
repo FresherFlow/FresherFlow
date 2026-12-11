@@ -18,6 +18,7 @@ import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/contexts/ThemeContext';
 import { alpha } from '@/theme';
 import { openExternalURL } from '@/utils/browser';
+import { getColorByUrl, getDomainInfo } from '@/screens/resources/resourcesDirectoryUtils';
 import { SurfaceCard } from './PremiumPrimitives';
 import { SharedResource, ResourceItem } from '@fresherflow/types';
 import { ResourcePreviewCard } from './ResourcePreviewCard';
@@ -53,7 +54,7 @@ export const ResourceCollectionCard: React.FC<ResourceCollectionCardProps> = ({
 
   const summary = (() => {
     const total = items.length;
-    const videos = items.filter((i: any) => i.type === 'YOUTUBE').length;
+    const videos = items.filter((i) => i.type === 'YOUTUBE').length;
     const docs = total - videos;
     const parts = [];
     if (videos > 0) parts.push(`${videos} Video${videos !== 1 ? 's' : ''}`);
@@ -61,50 +62,9 @@ export const ResourceCollectionCard: React.FC<ResourceCollectionCardProps> = ({
     return `${total} item${total !== 1 ? 's' : ''} • ${parts.join(', ')}`;
   })();
 
-  const getDomainFromUrl = (url: string): string => {
-    try {
-      return url.replace(/^(https?:\/\/)?(www\.)?/, '').split('/')[0];
-    } catch {
-      return 'link';
-    }
-  };
-
-  const getDomainInfo = (urlStr: string) => {
-    try {
-      const normalized = urlStr.indexOf('://') !== -1 ? urlStr : `https://${urlStr}`;
-      const parsed = new URL(normalized);
-      return {
-        host: parsed.hostname.toLowerCase(),
-        pathname: parsed.pathname.toLowerCase(),
-        search: parsed.search.toLowerCase()
-      };
-    } catch {
-      return { host: '', pathname: '', search: '' };
-    }
-  };
-
-  const getColorByUrl = (url: string, type?: string, opacity: number = 1) => {
-    const { host, pathname } = getDomainInfo(url);
-    let hex = currentTheme.colors.primary;
-    if (type === 'YOUTUBE' || host === 'youtube.com' || host.endsWith('.youtube.com') || host === 'youtu.be') hex = '#EF4444';
-    else if (type === 'PDF' || pathname.endsWith('.pdf')) hex = '#EA580C';
-    else if (type === 'ROADMAP' || host === 'roadmap.sh' || host.endsWith('.roadmap.sh')) hex = '#3B82F6';
-    else if (
-      type === 'FOLDER' ||
-      type === 'FILE' ||
-      host === 'drive.google.com' || host.endsWith('.drive.google.com') ||
-      host === 'dropbox.com' || host.endsWith('.dropbox.com') ||
-      host.split('.').includes('onedrive') ||
-      host === 'box.com' || host.endsWith('.box.com') ||
-      host.split('.').includes('sharepoint')
-    ) hex = '#10B981';
-    else hex = '#8B5CF6';
-    return alpha(hex, opacity);
-  };
-
   const getIconByUrl = (url: string, type?: string, size = 18) => {
     const { host, pathname, search } = getDomainInfo(url);
-    const color = getColorByUrl(url, type, 1);
+    const color = getColorByUrl(url, type, 1, currentTheme);
     if (type === 'YOUTUBE' || host === 'youtube.com' || host.endsWith('.youtube.com') || host === 'youtu.be') return <PlayCircle size={size} color={color} />;
     if (type === 'PDF' || pathname.endsWith('.pdf')) return <FileText size={size} color={color} />;
     if (type === 'ROADMAP' || host === 'roadmap.sh' || host.endsWith('.roadmap.sh')) return <Compass size={size} color={color} />;

@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useRef, useMemo } from 'react';
+import React, { memo, useCallback, useMemo } from 'react';
 import { FlashList } from '@shopify/flash-list';
 
 import {
@@ -15,12 +15,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Compass from 'lucide-react-native/dist/esm/icons/compass';
-import Filter from 'lucide-react-native/dist/esm/icons/funnel';
 import Building2 from 'lucide-react-native/dist/esm/icons/building-2';
 import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
 import X from 'lucide-react-native/dist/esm/icons/x';
+import Filter from 'lucide-react-native/dist/esm/icons/funnel';
 import * as Haptics from 'expo-haptics';
-import { useScrollToTop } from '@react-navigation/native';
 import { useTheme, AppTheme } from '@/contexts/ThemeContext';
 import { JobCard } from '@/system/components/OpportunityCard';
 import { saveDetailCache } from '@/utils/cache/offlineCache';
@@ -29,23 +28,33 @@ import { RootStackParamList } from '@/navigation/types';
 import { useSaved } from '@fresherflow/frontend-core';
 import { CompanyLogo } from '@fresherflow/ui/src/CompanyLogo';
 import { SurfaceCard, PremiumHeader, PremiumRefreshControl, ScrollToTopButton } from '@/system/components/PremiumPrimitives';
-import { useScrollTracker } from '@/hooks/useScrollTracker';
 
 // Premium System
 import { Screen } from '@/system/layout/Layout';
-import { PremiumSearchBar } from '@/system/components/PremiumSearchBar';
-import { FilterSheet, FilterSheetRef } from '@/system/components/FilterSheet';
+import { FilterSheet, FilterSheetRef } from '@/system/components/sheets/FilterSheet';
+import { SearchPill } from '@/system/components/chrome/SearchPill';
+import { companyKeyFor } from '@/utils/companyKey';
 import { FilterChip } from '@/system/components/FilterChip';
 import { UsernameNudgeCard } from '@/system/components/UsernameNudgeCard';
 import { SPACING } from '@/system/constants/dimensions';
 import { useExplore } from '@/hooks/useExplore';
+import { useFeedListScroll } from './hooks/useFeedListScroll';
+import { useToggleSaveFeedback } from './hooks/useToggleSaveFeedback';
+import { getResultsText } from './exploreScreenUtils';
+import {
+    buildOpportunityExploreItems,
+    ExploreActiveFilterChips,
+    ExploreEmptyState,
+    ExploreLoadingIndicator,
+    ExploreOpportunityItem,
+    ExploreStatsHeader,
+} from './components/ExploreScreenParts';
 import { useProfile } from '@/hooks/useProfile';
 import { useFeedStore } from '@/store/useFeedStore';
 import { saveRecentSearchKeyword } from '@/utils/userBehavior';
 import { Opportunity } from '@fresherflow/types';
 import { CONTROLLED_TAGS } from '@fresherflow/constants';
 import { EXPLORE_FEED_TABS, FEED_TAB_LABELS, getFeedBadgeLabel } from '@/utils/taxonomy';
-import { useToast } from '@/contexts/ToastContext';
 import { alpha } from '@/theme';
 import { toTitleCase } from '@/utils/text';
 import { TYPOGRAPHY } from '@/system/constants/typography';
@@ -62,12 +71,8 @@ interface CompanySummary {
 }
 
 type ExploreItem =
-  | { type: 'stats'; key: string; count: number }
-  | { type: 'opportunity'; data: Opportunity; key: string }
-  | { type: 'company'; data: CompanySummary; key: string }
-  | { type: 'discovery'; key: string }
-  | { type: 'empty'; key: string }
-  | { type: 'loading'; key: string };
+  | ExploreOpportunityItem
+  | { type: 'company'; data: CompanySummary; key: string };
 
 
 
@@ -124,27 +129,13 @@ const ExploreScreen: React.FC<Props> = memo(({ navigation }: Props) => {
 
     const { profile } = useProfile();
     const filterSheetRef = React.useRef<FilterSheetRef>(null);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const flashListRef = React.useRef<any>(null);
-    
-    const { showScrollTop, handleScroll, scrollOffset } = useScrollTracker({
-        threshold: 1200,
-        scrollUpRequired: 200,
-        hideShowTabBar: true
-    });
-
-    const smoothScrollToTop = useCallback(() => {
-        if (!flashListRef.current) return;
-        
-        if (scrollOffset.current > 2000) {
-            flashListRef.current.scrollToOffset({ offset: 0, animated: false });
-        } else {
-            flashListRef.current.scrollToOffset({ offset: 0, animated: true });
-        }
-    }, []);
-
-    const scrollToTopRef = useRef({ scrollToTop: smoothScrollToTop });
-    useScrollToTop(scrollToTopRef);
+    // Shared scroll wiring (tracker, >2000 instant jump, navigation scroll-to-top)
+    const {
+        listRef: flashListRef,
+        showScrollTop,
+        localHandleScroll: handleScroll,
+        smoothScrollToTop,
+    } = useFeedListScroll<ExploreItem>(undefined, { hideShowTabBar: true });
     const [viewMode, setViewMode] = React.useState<'opportunities' | 'companies'>('opportunities');
 
     // Scroll back to top on search query, filter change, or view mode toggle
@@ -160,14 +151,21 @@ const ExploreScreen: React.FC<Props> = memo(({ navigation }: Props) => {
 
 
     const derivedCompanies = React.useMemo(() => {
+        // Group variants of the same employer into one company via the
+        // shared companyKeyFor (root domain, else normalized name).
+        // Cross-domain same-employer sites (amazon.com vs amazon.jobs)
+        // stay distinct by design — no alias map.
         const unique = new Map<string, CompanySummary>();
 
         results.forEach(opp => {
-            const existing = unique.get(opp.company);
+            const key = companyKeyFor(opp.companyWebsite, opp.company);
+            const existing = unique.get(key);
             if (existing) {
                 existing.opportunityCount = (existing.opportunityCount || 0) + 1;
+                if (!existing.logoUrl && opp.companyLogoUrl) existing.logoUrl = opp.companyLogoUrl;
+                if (!existing.website && opp.companyWebsite) existing.website = opp.companyWebsite;
             } else {
-                unique.set(opp.company, {
+                unique.set(key, {
                     name: opp.company,
                     logoUrl: opp.companyLogoUrl ?? undefined,
                     website: opp.companyWebsite ?? undefined,
@@ -181,16 +179,7 @@ const ExploreScreen: React.FC<Props> = memo(({ navigation }: Props) => {
         return Array.from(unique.values());
     }, [results]);
 
-    const { showSuccess } = useToast();
-
-    // scroll handling is coordinated by useScrollTracker above
-
-    const handleToggleSave = useCallback((opportunity: Opportunity) => {
-        const wasSaved = isSaved(opportunity.id);
-        toggleSave(opportunity);
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        showSuccess(wasSaved ? 'Opportunity removed from saves' : 'Opportunity saved successfully!');
-    }, [isSaved, toggleSave, showSuccess]);
+    const handleToggleSave = useToggleSaveFeedback(isSaved, toggleSave);
 
     const resultsCount = results.length;
     const activeFilterCount = (filters.types?.length || 0) + (filters.workModes?.length || 0) + (filters.batchYears?.length || 0) + (filters.tag ? 1 : 0);
@@ -222,51 +211,27 @@ const ExploreScreen: React.FC<Props> = memo(({ navigation }: Props) => {
 
         const showDiscovery = !searchQuery && !filters.tag && activeFilterCount === 0;
 
-        if (showDiscovery) {
-            items.push({ type: 'discovery', key: 'discovery' });
-        }
-
-        if (resultsCount > 0) {
-            items.push({ type: 'stats', key: 'results_stats', count: resultsCount });
-            results.forEach((r, idx) => {
-                items.push({ type: 'opportunity', data: r, key: `${r.id}_${idx}` });
-            });
-        } else if (!loading && !showDiscovery) {
-            items.push({ type: 'empty', key: 'empty_state' });
-        } else if (loading) {
-            items.push({ type: 'loading', key: 'loading_state' });
-        }
+        items.push(...buildOpportunityExploreItems({ results, loading, showDiscovery }));
 
         return items;
     }, [viewMode, derivedCompanies, results, loading, searchQuery, activeFilterCount, filters.tag, resultsCount]);
 
     const renderEmpty = useCallback(() => (
-        <View style={styles.emptyContainer}>
-            {loading ? (
+        loading ? (
+            <View style={styles.emptyContainer}>
                 <ActivityIndicator size="large" color={currentTheme.colors.primary} />
-            ) : (
-                <>
-                    <View style={{ paddingHorizontal: 40, alignItems: 'center', width: '100%' }}>
-                        <View style={[styles.emptyIcon, { backgroundColor: alpha(currentTheme.colors.primary, 0.05) }]}>
-                            <Compass size={48} color={currentTheme.colors.primary} />
-                        </View>
-                        <Text style={[styles.emptyTitle, { color: currentTheme.colors.text }]}>No Results Found</Text>
-                        <Text style={[styles.emptySub, { color: currentTheme.colors.textMuted }]}>
-                            Try adjusting your search or filters to find what you're looking for.
-                        </Text>
-                        {(activeFilterCount > 0 || searchQuery.trim() !== '') && (
-                            <TouchableOpacity 
-                                style={[styles.clearEmptyBtn, { borderColor: currentTheme.colors.primary }]}
-                                onPress={() => {
-                                    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                                    setFilters({ types: [], tag: null, workModes: [], batchYears: [] });
-                                    setSearchQuery('');
-                                }}
-                            >
-                                <Text style={{ color: currentTheme.colors.primary, fontWeight: '700' }}>Clear search & filters</Text>
-                            </TouchableOpacity>
-                        )}
-                    </View>
+            </View>
+        ) : (
+            <ExploreEmptyState
+                currentTheme={currentTheme}
+                icon={<Compass size={48} color={currentTheme.colors.primary} />}
+                showClear={activeFilterCount > 0 || searchQuery.trim() !== ''}
+                onClear={() => {
+                    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                    setFilters({ types: [], tag: null, workModes: [], batchYears: [] });
+                    setSearchQuery('');
+                }}
+            >
 
                     {suggestions.length > 0 && (
                         <View style={{ marginTop: 40, width: '100%' }}>
@@ -289,136 +254,17 @@ const ExploreScreen: React.FC<Props> = memo(({ navigation }: Props) => {
                             ))}
                         </View>
                     )}
-                </>
-            )}
-        </View>
-    ), [loading, currentTheme, suggestions, isSaved, handleToggleSave, navigation, setFilters, setSearchQuery, activeFilterCount, searchQuery]);
+            </ExploreEmptyState>
+        )), [loading, currentTheme, suggestions, isSaved, handleToggleSave, navigation, setFilters, setSearchQuery, activeFilterCount, searchQuery]);
 
     // Memoized so unrelated renders do not repaint every visible cell.
     const extraData = useMemo(() => ({ isSaved, openedIds }), [isSaved, openedIds]);
-
-    const getResultsText = () => {
-        if (viewMode === 'companies') return `Found ${derivedCompanies.length} companies`;
-        if (!searchQuery && activeFilterCount === 0) return `Recent Opportunities`;
-        let text = `Found ${resultsCount} results`;
-        if (searchQuery.trim()) text += ` for "${searchQuery}"`;
-        else if (filters.types && filters.types.length > 0) {
-            const labels = filters.types.map(t => t === 'JOB' ? 'jobs' : t === 'INTERNSHIP' ? 'internships' : 'walk-ins').join(', ');
-            text = `Found ${resultsCount} ${labels}`;
-        } else if (filters.tag) {
-            text = `Found ${resultsCount} for ${filters.tag}`;
-        }
-        return text;
-    };
 
     return (
         <Screen safe={false}>
             <StatusBar barStyle={currentTheme.mode === 'dark' ? 'light-content' : 'dark-content'} />
 
-            <View 
-                style={{ 
-                    backgroundColor: currentTheme.colors.background,
-                }}
-            >
-            <View style={{ paddingTop: insets.top + 30 }}>
-                <PremiumHeader
-                    title="Discover"
-                        rightSlot={
-                            <TouchableOpacity
-                                onPress={() => {
-                                    if (__DEV__) { console.log('[ExploreScreen] Opening FilterSheet via Ref') }
-                                    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                                    filterSheetRef.current?.present();
-                                }}
-                                style={[styles.filterBtn, { backgroundColor: alpha(currentTheme.colors.primary, 0.1) }]}
-                            >
-                                <View>
-                                    <Filter size={20} color={currentTheme.colors.primary} />
-                                    {activeFilterCount > 0 && (
-                                        <View style={[styles.badge, { backgroundColor: currentTheme.colors.error, borderColor: currentTheme.colors.background }]} />
-                                    )}
-                                </View>
-                            </TouchableOpacity>
-                        }
-                    />
-                    <View style={[styles.searchContainer, { backgroundColor: currentTheme.colors.background }]}>
-                        <PremiumSearchBar
-                            value={searchQuery}
-                            onChangeText={setSearchQuery}
-                            onClear={() => setSearchQuery('')}
-                            placeholder="Search roles or companies..."
-                        />
-                    </View>
-
-                    {/* Batch-Year Smart Filter Row */}
-                    <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        style={styles.chipScroll}
-                        contentContainerStyle={[styles.chipContent, { paddingVertical: 4 }]}
-                    >
-                        {[2026, 2025, 2024, 2023].map((year) => {
-                            const isSelected = filters.batchYears?.includes(year);
-                            const isUserBatch = (profile?.gradYear === year) || (profile?.pgYear === year);
-                            return (
-                                <TouchableOpacity
-                                    key={year}
-                                    onPress={() => {
-                                        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                        const current = filters.batchYears || [];
-                                        const next = isSelected ? current.filter(y => y !== year) : [...current, year];
-                                        setFilters({ batchYears: next });
-                                    }}
-                                    style={[
-                                        styles.batchChip,
-                                        {
-                                            backgroundColor: isSelected 
-                                                ? currentTheme.colors.primary 
-                                                : alpha(currentTheme.colors.text, 0.05),
-                                            borderColor: isUserBatch 
-                                                ? currentTheme.colors.primary 
-                                                : 'transparent',
-                                            borderWidth: isUserBatch ? 1.5 : 0,
-                                        }
-                                    ]}
-                                >
-                                    <Text style={[
-                                        styles.batchChipText,
-                                        { 
-                                            color: isSelected ? currentTheme.colors.inverseText : currentTheme.colors.text,
-                                            fontWeight: isUserBatch || isSelected ? '900' : '700',
-                                        }
-                                    ]}>
-                                        {isUserBatch ? `🎯 ${year} Batch` : `${year} Batch`}
-                                    </Text>
-                                </TouchableOpacity>
-                            );
-                        })}
-                    </ScrollView>
-
-                    {(activeFilterCount > 0 || searchQuery) && (
-                        <ScrollView
-                            horizontal
-                            showsHorizontalScrollIndicator={false}
-                            style={styles.chipScroll}
-                            contentContainerStyle={styles.chipContent}
-                        >
-                            {filters.types && filters.types.map(t => (
-                                <FilterChip key={t} label={FEED_TAB_LABELS[t] || t} onRemove={() => setFilters({ types: filters.types.filter(x => x !== t) })} />
-                            ))}
-                            {filters.tag && (
-                                <FilterChip label={filters.tag} onRemove={() => setFilters({ tag: null })} />
-                            )}
-                            {filters.workModes && filters.workModes.map(w => (
-                                <FilterChip key={w} label={w} onRemove={() => setFilters({ workModes: filters.workModes.filter(x => x !== w) })} />
-                            ))}
-                            {filters.batchYears && filters.batchYears.map(y => (
-                                <FilterChip key={y} label={`${y} Batch`} onRemove={() => setFilters({ batchYears: filters.batchYears.filter(x => x !== y) })} />
-                            ))}
-                        </ScrollView>
-                    )}
-                </View>
-            </View>
+            
 
             <FlashList<ExploreItem>
                 ref={flashListRef}
@@ -559,11 +405,17 @@ const ExploreScreen: React.FC<Props> = memo(({ navigation }: Props) => {
 
                     if (item.type === 'stats') {
                         return (
-                            <View style={styles.resultsHeader}>
-                                <Text style={[styles.resultsText, { color: currentTheme.colors.textMuted }]}>
-                                    {getResultsText()}
-                                </Text>
-                            </View>
+                            <ExploreStatsHeader
+                                currentTheme={currentTheme}
+                                text={getResultsText({
+                                    derivedCompanies,
+                                    filters,
+                                    activeFilterCount,
+                                    resultsCount,
+                                    searchQuery,
+                                    viewMode,
+                                })}
+                            />
                         );
                     }
 
@@ -572,11 +424,7 @@ const ExploreScreen: React.FC<Props> = memo(({ navigation }: Props) => {
                     }
 
                     if (item.type === 'loading') {
-                        return (
-                            <View style={{ paddingTop: 60, alignItems: 'center', justifyContent: 'center' }}>
-                                <ActivityIndicator size="large" color={currentTheme.colors.primary} />
-                            </View>
-                        );
+                        return <ExploreLoadingIndicator currentTheme={currentTheme} />;
                     }
 
                     if (item.type === 'company') {
@@ -612,7 +460,105 @@ const ExploreScreen: React.FC<Props> = memo(({ navigation }: Props) => {
 
                     return null;
                 }}
-                ListHeaderComponent={<UsernameNudgeCard />}
+                ListHeaderComponent={<>
+            <View style={{ backgroundColor: currentTheme.colors.background }}>
+                <View style={{ paddingTop: insets.top + 30 }}>
+                    <PremiumHeader title="Discover" />
+                    <View style={styles.searchRow}>
+                        <SearchPill
+                            style={styles.searchPill}
+                            value={searchQuery}
+                            onChangeText={setSearchQuery}
+                            placeholder="Search roles or companies..."
+                            onSubmit={() => {
+                                const q = searchQuery.trim().toLowerCase();
+                                if (q.length >= 3) {
+                                    saveRecentSearchKeyword(q);
+                                }
+                            }}
+                        />
+                        <TouchableOpacity
+                            accessibilityRole="button"
+                            accessibilityLabel={activeFilterCount > 0 ? `Filters, ${activeFilterCount} active` : 'Filters'}
+                            onPress={() => {
+                                if (__DEV__) { console.log('[ExploreScreen] Opening FilterSheet via Ref') }
+                                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                                filterSheetRef.current?.present();
+                            }}
+                            style={[styles.filterBtn, { backgroundColor: alpha(currentTheme.colors.primary, 0.1) }]}
+                        >
+                            <View>
+                                <Filter size={20} color={currentTheme.colors.primary} />
+                                {activeFilterCount > 0 && (
+                                    <View style={[styles.filterBadge, { backgroundColor: currentTheme.colors.error, borderColor: currentTheme.colors.background }]} />
+                                )}
+                            </View>
+                        </TouchableOpacity>
+                    </View>
+
+                    {/* Batch-Year Smart Filter Row */}
+                    <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        style={styles.chipScroll}
+                        contentContainerStyle={[styles.chipContent, { paddingVertical: 4 }]}
+                    >
+                        {[2026, 2025, 2024, 2023].map((year) => {
+                            const isSelected = filters.batchYears?.includes(year);
+                            const isUserBatch = (profile?.gradYear === year) || (profile?.pgYear === year);
+                            return (
+                                <TouchableOpacity
+                                    key={year}
+                                    onPress={() => {
+                                        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                                        const current = filters.batchYears || [];
+                                        const next = isSelected ? current.filter(y => y !== year) : [...current, year];
+                                        setFilters({ batchYears: next });
+                                    }}
+                                    style={[
+                                        styles.batchChip,
+                                        {
+                                            backgroundColor: isSelected 
+                                                ? currentTheme.colors.primary 
+                                                : alpha(currentTheme.colors.text, 0.05),
+                                            borderColor: isUserBatch 
+                                                ? currentTheme.colors.primary 
+                                                : 'transparent',
+                                            borderWidth: isUserBatch ? 1.5 : 0,
+                                        }
+                                    ]}
+                                >
+                                    <Text style={[
+                                        styles.batchChipText,
+                                        { 
+                                            color: isSelected ? currentTheme.colors.inverseText : currentTheme.colors.text,
+                                            fontWeight: isUserBatch || isSelected ? '900' : '700',
+                                        }
+                                    ]}>
+                                        {isUserBatch ? ` ${year} Batch` : `${year} Batch`}
+                                    </Text>
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </ScrollView>
+
+                    <ExploreActiveFilterChips visible={activeFilterCount > 0 || searchQuery !== ''}>
+                        {filters.types && filters.types.map(t => (
+                            <FilterChip key={t} label={FEED_TAB_LABELS[t] || t} onRemove={() => setFilters({ types: filters.types.filter(x => x !== t) })} />
+                        ))}
+                        {filters.tag && (
+                            <FilterChip label={filters.tag} onRemove={() => setFilters({ tag: null })} />
+                        )}
+                        {filters.workModes && filters.workModes.map(w => (
+                            <FilterChip key={w} label={w} onRemove={() => setFilters({ workModes: filters.workModes.filter(x => x !== w) })} />
+                        ))}
+                        {filters.batchYears && filters.batchYears.map(y => (
+                            <FilterChip key={y} label={`${y} Batch`} onRemove={() => setFilters({ batchYears: filters.batchYears.filter(x => x !== y) })} />
+                        ))}
+                    </ExploreActiveFilterChips>
+                </View>
+            </View>
+            <UsernameNudgeCard /></>}
                 ListEmptyComponent={null}
                 contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 72 }]}
                 showsVerticalScrollIndicator={false}
@@ -626,6 +572,7 @@ const ExploreScreen: React.FC<Props> = memo(({ navigation }: Props) => {
 
             <FilterSheet
                 ref={filterSheetRef}
+                variant="private"
                 filters={filters}
                 onApply={setFilters}
             />
@@ -644,18 +591,7 @@ const styles = StyleSheet.create({
     scrollContent: {
         // paddingBottom removed - now dynamic
     },
-    searchContainer: {
-        paddingHorizontal: SPACING.lg,
-        marginTop: SPACING.sm,
-        marginBottom: SPACING.md,
-    },
-    filterBtn: {
-        width: 44,
-        height: 44,
-        borderRadius: 14,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
+
     discoverySection: {
         marginTop: 24,
     },
@@ -695,14 +631,33 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '700',
     },
-    badge: {
+
+    searchRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: SPACING.lg,
+        marginTop: SPACING.sm,
+        marginBottom: SPACING.md,
+        gap: SPACING.sm,
+    },
+    searchPill: {
+        flex: 1,
+    },
+    filterBtn: {
+        width: 46,
+        height: 46,
+        borderRadius: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    filterBadge: {
         position: 'absolute',
         top: -2,
         right: -2,
         width: 10,
         height: 10,
         borderRadius: 5,
-        // borderColor removed as it is overridden dynamically
+        borderWidth: 2,
     },
     chipScroll: {
         marginTop: 12,
@@ -723,16 +678,7 @@ const styles = StyleSheet.create({
         fontSize: 12,
         letterSpacing: 0.2,
     },
-    resultsHeader: {
-        paddingHorizontal: SPACING.lg,
-        marginTop: SPACING.md,
-        marginBottom: SPACING.sm,
-    },
-    resultsText: {
-        fontSize: 12,
-        fontWeight: '900',
-        letterSpacing: 0.5,
-    },
+
     cardWrapper: {
         paddingHorizontal: SPACING.lg,
         marginBottom: SPACING.md,
@@ -744,32 +690,7 @@ const styles = StyleSheet.create({
         paddingTop: 60,
         // paddingHorizontal removed so suggested JobCards can stretch to full width
     },
-    clearEmptyBtn: {
-        marginTop: 20,
-        paddingHorizontal: 24,
-        paddingVertical: 12,
-        borderRadius: 12,
-        borderWidth: 1,
-    },
-    emptyIcon: {
-        width: 100,
-        height: 100,
-        borderRadius: 40,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginBottom: 24,
-    },
-    emptyTitle: {
-        fontSize: 20,
-        fontWeight: '900',
-        letterSpacing: -0.5,
-        marginBottom: 8,
-    },
-    emptySub: {
-        fontSize: 14,
-        textAlign: 'center',
-        lineHeight: 22,
-    }
+
 });
 
 export default memo(ExploreScreen);

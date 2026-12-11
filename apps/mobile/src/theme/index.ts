@@ -60,6 +60,22 @@ export const theme = {
         borderTranslucent: 'rgba(0, 0, 0, 0.05)',
         surfaceDarkSubtle: 'rgba(0,0,0,0.02)',
         whiteTranslucent20: 'rgba(255, 255, 255, 0.2)',
+        // Redesign surface ladder (2026-12-09 spec section 5, dark values).
+        // Additive only: legacy `background`/`surface`/`border` above keep
+        // their existing values, so current screens do not shift. New chrome
+        // (TopBar/FloatingNav/sheets) consumes these opaque steps instead of
+        // the translucent legacy surfaces. At runtime, `elevated` +
+        // `borderHairline` also exist in both ThemeContext palettes (dark
+        // #1C1C1E / rgba(255,255,255,0.08); light #FFFFFF / rgba(0,0,0,0.08));
+        // `backgroundDeep`/`surfaceSolid` remain static-export-only for now.
+        // Plan-interface names map as: background = legacy `background`
+        // (unchanged), surface = legacy `surface` (unchanged) + `surfaceSolid`,
+        // elevated = `elevated`/`surfaceElevated`, borderHairline as named.
+        backgroundDeep: '#0A0A0B',
+        surfaceSolid: '#111113',
+        surfaceElevated: '#1C1C1E',
+        elevated: '#1C1C1E',
+        borderHairline: 'rgba(255, 255, 255, 0.08)',
     },
     spacing: {
         xxs: 4,
@@ -81,5 +97,21 @@ export const theme = {
         sm: 2,
         md: 6,
         lg: 12,
+    },
+    // Redesign type scale (2026-12-09 spec section 5). Additive section:
+    // legacy TYPOGRAPHY constants (system/constants/typography.ts) keep
+    // serving AppText variants; new screens/chrome use this scale.
+    // screenTitle is rare (max 28px); list-screen headers stay <= 22px.
+    typography: {
+        screenTitle: { fontSize: 28, fontWeight: '800' as const, letterSpacing: -0.5, lineHeight: 34 },
+        headline: { fontSize: 20, fontWeight: '700' as const, letterSpacing: -0.3, lineHeight: 26 },
+        title: { fontSize: 16, fontWeight: '600' as const, lineHeight: 22 },
+        body: { fontSize: 15, fontWeight: '400' as const, lineHeight: 21 },
+        meta: { fontSize: 12, fontWeight: '600' as const, lineHeight: 16 },
+    },
+    layout: {
+        // Header content height (spec section 5: 48dp + safe inset).
+        // PremiumPrimitives scales it with mScale like surrounding styles.
+        headerHeight: 48,
     },
 };

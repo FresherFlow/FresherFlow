@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, Animated } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, Animated, type ColorValue } from 'react-native';
 import { useTheme } from '@/contexts/ThemeContext';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/types';
@@ -23,7 +23,7 @@ interface TaskItemProps {
     id: string;
     title: string;
     description: string;
-    icon: any;
+    icon: React.ComponentType<{ size?: string | number; color?: ColorValue }>;
     isCompleted: boolean;
     onPress: () => void;
     actionText: string;

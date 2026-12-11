@@ -6,19 +6,17 @@ import {
   Text,
   TouchableOpacity,
   View,
-  Platform,
   StatusBar,
   Animated,
-  Easing,
-  Dimensions,
   InteractionManager,
   LayoutAnimation,
   TextInput,
   Modal,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
 } from 'react-native';
 import Reanimated from 'react-native-reanimated';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 import IndianRupee from 'lucide-react-native/dist/esm/icons/indian-rupee';
 import ExternalLink from 'lucide-react-native/dist/esm/icons/external-link';
 import Bookmark from 'lucide-react-native/dist/esm/icons/bookmark';
@@ -26,40 +24,30 @@ import Share2 from 'lucide-react-native/dist/esm/icons/share-2';
 import Clock from 'lucide-react-native/dist/esm/icons/clock';
 import Users from 'lucide-react-native/dist/esm/icons/users';
 import Bell from 'lucide-react-native/dist/esm/icons/bell';
-import ChevronLeft from 'lucide-react-native/dist/esm/icons/chevron-left';
 import GraduationCap from 'lucide-react-native/dist/esm/icons/graduation-cap';
-import Calendar from 'lucide-react-native/dist/esm/icons/calendar';
 import Cpu from 'lucide-react-native/dist/esm/icons/cpu';
 import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase';
-import Trophy from 'lucide-react-native/dist/esm/icons/trophy';
 import Flag from 'lucide-react-native/dist/esm/icons/flag';
 import LayoutDashboard from 'lucide-react-native/dist/esm/icons/layout-dashboard';
 import Eye from 'lucide-react-native/dist/esm/icons/eye';
 import MoreVertical from 'lucide-react-native/dist/esm/icons/ellipsis-vertical';
-import Award from 'lucide-react-native/dist/esm/icons/award';
 import Copy from 'lucide-react-native/dist/esm/icons/copy';
 import Send from 'lucide-react-native/dist/esm/icons/send';
 import MessageCircle from 'lucide-react-native/dist/esm/icons/message-circle';
 import Check from 'lucide-react-native/dist/esm/icons/check';
 import AlertCircle from 'lucide-react-native/dist/esm/icons/circle-alert';
-import ChevronRight from 'lucide-react-native/dist/esm/icons/chevron-right';
-import ChevronDown from 'lucide-react-native/dist/esm/icons/chevron-down';
 import Search from 'lucide-react-native/dist/esm/icons/search';
-import BookOpen from 'lucide-react-native/dist/esm/icons/book-open';
-import FileText from 'lucide-react-native/dist/esm/icons/file-text';
-import ListTodo from 'lucide-react-native/dist/esm/icons/list-todo';
 
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CommonActions } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/contexts/ThemeContext';
-import { alpha } from '@/theme';
+import { alpha, theme } from '@/theme';
 import { useFollows } from '@/hooks/useFollows';
 import { RootStackParamList } from '@/navigation/types';
 import { useOpportunityDetail } from '@/hooks/useOpportunityDetail';
 import { useProfile } from '@/hooks/useProfile';
-import { renderFormattedDescription } from '@/system/components/DescriptionParser';
 import { markJobAsSeen } from '@/utils/cache/seenJobs';
 import { formatSalary } from '@/utils/formatters';
 import { openExternalURL } from '@/utils/browser';
@@ -72,9 +60,6 @@ import { useUIStore } from '@/store/useUIStore';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { differenceInCalendarDays } from 'date-fns/differenceInCalendarDays';
-import { format } from 'date-fns/format';
-import { isValid } from 'date-fns/isValid';
-import { parseISO } from 'date-fns/parseISO';
 import * as StoreReview from 'expo-store-review';
 import { 
     BottomSheetModal, 
@@ -90,15 +75,13 @@ import { WhatsAppIcon, DiscordIcon } from '@/system/components/SocialIcons';
 import { TYPOGRAPHY } from '@/system/constants/typography';
 
 // Premium System
-import { toTitleCase, formatListToTitleCase } from '@/utils/text';
+import { formatListToTitleCase, toTitleCase } from '@/utils/text';
 import { getTypeDisplayLabel, isGovernmentOpportunity } from '@/utils/taxonomy';
-import LucideShare from 'lucide-react-native/dist/esm/icons/share-2';
-const Linkedin = LucideShare;
-const Twitter = LucideShare;
-const Instagram = LucideShare;
 
 import { Screen, Section } from '@/system/layout/Layout';
-import { PremiumHeader, SurfaceCard } from '@/system/components/PremiumPrimitives';
+import { SurfaceCard } from '@/system/components/PremiumPrimitives';
+import { TopBar } from '@/system/components/chrome/TopBar';
+import { RichText } from '@/utils/richText';
 import { PremiumSearchBar } from '@/system/components/PremiumSearchBar';
 import { ReportActionSheet, ReportActionSheetRef } from '@/system/components/ReportActionSheet';
 import { FeedbackReason, ActionType, Opportunity } from '@fresherflow/types';
@@ -115,13 +98,18 @@ import { GovtOverviewSection } from './components/GovtOverviewSection';
 import { GovtVacanciesSection } from './components/GovtVacanciesSection';
 import { GovtPatternSection } from './components/GovtPatternSection';
 import { GovtResourcesSection } from './components/GovtResourcesSection';
+import { getExpiryInfo } from './detailUtils';
+import { buildVacancyTableData, getPhaseAction as getPhaseActionUtil } from './govtJobDetailUtils';
 
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GovtJobDetail'>;
 
 
+
 const GovtJobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props) => {
   const { currentTheme } = useTheme();
+  const accent = theme.colors.ffAccent;
+  const accentInk = theme.colors.accentInk;
   const { user } = useAuthStore();
   const isAnonymous = !user || user.isAnonymous;
 
@@ -194,39 +182,8 @@ const GovtJobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props)
 
   const reportSheetRef = useRef<ReportActionSheetRef>(null);
   const scrollY = React.useRef(new Animated.Value(0)).current;
-  const fabAnim = React.useRef(new Animated.Value(1)).current;
   
   const [isSelectionExpanded, setIsSelectionExpanded] = React.useState(false);
-
-  const shrinkFab = () => {
-    Animated.timing(fabAnim, {
-        toValue: 0,
-        duration: 150,
-        useNativeDriver: false,
-        easing: Easing.out(Easing.quad)
-    }).start();
-  };
-
-  const expandFab = () => {
-    Animated.timing(fabAnim, {
-        toValue: 1,
-        duration: 200,
-        useNativeDriver: false,
-        easing: Easing.out(Easing.quad)
-    }).start();
-  };
-
-  const headerOpacity = scrollY.interpolate({
-    inputRange: [0, 60, 100],
-    outputRange: [0, 0, 1],
-    extrapolate: 'clamp',
-  });
-
-  const headerTranslateY = scrollY.interpolate({
-    inputRange: [0, 100],
-    outputRange: [-10, 0],
-    extrapolate: 'clamp',
-  });
 
   const heroTranslateY = scrollY.interpolate({
     inputRange: [-100, 0, 200],
@@ -321,167 +278,6 @@ const GovtJobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props)
     const [expandedFaqs, setExpandedFaqs] = React.useState<Record<string, boolean>>({});
     const isScrolledRef = React.useRef(false);
 
-    const dateLabelMap = useMemo<Record<string, string>>(() => ({
-      notificationDate: 'Notification Date',
-      applicationStartDate: 'Application Starts',
-      applicationEndDate: 'Application Ends',
-      feePaymentDeadline: 'Fee Payment Deadline',
-      correctionWindowStart: 'Correction Window Opens',
-      correctionWindowEnd: 'Correction Window Closes',
-      admitCardDate: 'Admit Card Release',
-      examDate: 'Exam Date',
-      resultDate: 'Result Date',
-    }), []);
-
-    const getNormalizedTimeline = useCallback((importantDates: any) => {
-      if (!importantDates) return [];
-      if (Array.isArray(importantDates)) {
-        return importantDates;
-      }
-      const timeline: { label: string; date: string; description?: string }[] = [];
-      for (const [key, value] of Object.entries(importantDates)) {
-        if (value !== null && value !== undefined && value !== '') {
-          timeline.push({
-            label: dateLabelMap[key] || toTitleCase(key.replace(/([A-Z])/g, ' $1')),
-            date: String(value),
-          });
-        }
-      }
-      // Sort chronologically (valid dates first, fallback to end)
-      timeline.sort((a, b) => {
-        const dateA = new Date(a.date);
-        const dateB = new Date(b.date);
-        const timeA = isNaN(dateA.getTime()) ? Infinity : dateA.getTime();
-        const timeB = isNaN(dateB.getTime()) ? Infinity : dateB.getTime();
-        return timeA - timeB;
-      });
-      return timeline;
-    }, [dateLabelMap]);
-
-    const getNormalizedFees = useCallback((feeBreakdown: any) => {
-      if (!feeBreakdown) return [];
-      if (Array.isArray(feeBreakdown.rows)) {
-        return feeBreakdown.rows;
-      }
-      if (Array.isArray(feeBreakdown)) {
-        return feeBreakdown;
-      }
-      const normalized: { category: string; amount: string | number }[] = [];
-      for (const [key, value] of Object.entries(feeBreakdown)) {
-        if (key !== 'rows' && key !== 'paymentModes' && key !== 'notes') {
-          normalized.push({
-            category: toTitleCase(key.replace(/([A-Z])/g, ' $1')),
-            amount: typeof value === 'number' ? `₹${value}` : String(value),
-          });
-        }
-      }
-      return normalized;
-    }, []);
-
-    const getColumnWidth = useCallback((colName: string) => {
-      const name = colName.toLowerCase();
-      if (name.includes('subject') || name.includes('topic') || name.includes('syllabus') || name.includes('description') || name.includes('paper')) {
-        return 180;
-      }
-      if (name.includes('state') || name.includes('cadre') || name.includes('branch') || name.includes('post') || name.includes('department')) {
-        return 120;
-      }
-      if (name.includes('language') || name.includes('entry') || name.includes('commission') || name.includes('railway') || name.includes('mode')) {
-        return 100;
-      }
-      return 75;
-    }, []);
-
-    const renderGenericTable = useCallback((tableDataInput: any, sectionTitle: string) => {
-      if (!tableDataInput) return null;
-      let tableData = tableDataInput;
-      if (typeof tableDataInput === 'string') {
-        try {
-          tableData = JSON.parse(tableDataInput);
-        } catch {
-          return null;
-        }
-      }
-      if (!tableData || !Array.isArray(tableData.columns) || !Array.isArray(tableData.rows)) return null;
-      const columns = tableData.columns;
-      const title = tableData.title || sectionTitle;
-      const notes = tableData.notes;
-
-      // Scale columns to fit the screen width if total width is less than available screen width
-      const totalColWidth = columns.reduce((sum: number, col: string) => sum + getColumnWidth(col), 0);
-      const availableWidth = SCREEN_WIDTH - 48;
-      const scaleFactor = totalColWidth < availableWidth ? (availableWidth / totalColWidth) : 1;
-      const getCellWidth = (col: string) => getColumnWidth(col) * scaleFactor;
-
-      return (
-        <Section title={title}>
-          <SurfaceCard style={{ padding: 4 }}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={true} directionalLockEnabled={true}>
-              <View style={styles.tableContainer}>
-                <View style={[styles.tableHeaderRow, { borderBottomColor: currentTheme.colors.border }]}>
-                  {columns.map((col: string, colIdx: number) => {
-                    const width = getCellWidth(col);
-                    return (
-                      <View key={`g_col_${colIdx}`} style={[styles.tableHeaderCell, { width }]}>
-                        <Text style={[styles.tableHeaderCellText, { color: currentTheme.colors.textMuted }]}>{col}</Text>
-                      </View>
-                    );
-                  })}
-                </View>
-                {tableData.rows.map((row: any[], rowIdx: number) => (
-                  <View key={`g_row_${rowIdx}`} style={[
-                    styles.tableBodyRow,
-                    { borderBottomColor: alpha(currentTheme.colors.border, 0.05) },
-                    rowIdx % 2 === 1 && { backgroundColor: alpha(currentTheme.colors.text, 0.01) }
-                  ]}>
-                    {row.map((cell: any, cellIdx: number) => {
-                      const colName = columns[cellIdx] || '';
-                      const width = getCellWidth(colName);
-                      return (
-                        <View key={`g_cell_${rowIdx}_${cellIdx}`} style={[styles.tableBodyCell, { width }]}>
-                          <Text style={[styles.tableBodyCellText, { color: currentTheme.colors.text }]}>
-                            {cell !== null && cell !== undefined ? String(cell) : '-'}
-                          </Text>
-                        </View>
-                      );
-                    })}
-                  </View>
-                ))}
-              </View>
-            </ScrollView>
-          </SurfaceCard>
-          {notes ? (
-            <Text style={{ fontSize: 12, fontStyle: 'italic', color: currentTheme.colors.textMuted, marginTop: 6 }}>
-              Note: {notes}
-            </Text>
-          ) : null}
-        </Section>
-      );
-    }, [currentTheme, getColumnWidth]);
-
-    const isDatePast = useCallback((dateStr: string | undefined | null) => {
-        if (!dateStr) return false;
-        try {
-            const date = parseISO(dateStr);
-            return isValid(date) && date < new Date();
-        } catch {
-            return false;
-        }
-    }, []);
-
-    const formatMilestoneDate = useCallback((dateStr: string | undefined | null) => {
-        if (!dateStr) return 'TBA';
-        try {
-            const date = parseISO(dateStr);
-            if (isValid(date)) {
-                return format(date, 'dd MMM yyyy');
-            }
-        } catch {}
-        return dateStr;
-    }, []);
-
-
-
     React.useEffect(() => {
         const task = InteractionManager.runAfterInteractions(() => {
             setIsTransitioning(false);
@@ -494,932 +290,20 @@ const GovtJobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props)
         trackerSheetRef.current?.present();
     }, []);
 
-    const expiryInfo = useMemo(() => {
-        if (!opportunity?.expiresAt) return null;
-        const expiryDate = new Date(opportunity.expiresAt);
-        if (isNaN(expiryDate.getTime())) return null;
-
-        const diffDays = differenceInCalendarDays(expiryDate, new Date());
-
-        if (diffDays < 0) {
-            return { label: 'expired', color: currentTheme.colors.error, type: 'EXPIRED' };
-        }
-        if (diffDays === 0) {
-            return { label: 'expires today', color: currentTheme.colors.warning, type: 'URGENT' };
-        }
-        if (diffDays === 1) {
-            return { label: 'expires tomorrow', color: currentTheme.colors.warning, type: 'URGENT' };
-        }
-        if (diffDays > 30) {
-            return null; // Don't show banner for far-future expiries (e.g. 350 days)
-        }
-
-        return {
-            label: `expires in ${diffDays} days`,
-            color: diffDays <= 3 ? currentTheme.colors.warning : currentTheme.colors.textMuted,
-            type: diffDays <= 3 ? 'URGENT' : 'NORMAL'
-        };
-    }, [opportunity?.expiresAt, currentTheme]);
+    const expiryInfo = useMemo(
+        () => getExpiryInfo(opportunity, currentTheme),
+        [opportunity?.expiresAt, currentTheme],
+    );
 
     const govt = opportunity?.governmentJobDetails;
     const recruitingBody = opportunity?.governmentJobDetails?.recruitingBody || opportunity?.company || 'Government Body';
 
-    const vacancyTableData = useMemo<{ columns: string[]; rows: any[][]; notes?: string } | null>(() => {
-      if (!govt) return null;
-      const raw = govt.vacancyBreakdown;
-      if (!raw) return null;
-      let parsed = raw;
-      if (typeof raw === 'string') {
-        try {
-          parsed = JSON.parse(raw);
-        } catch {
-          parsed = null;
-        }
-      }
-      if (parsed && !Array.isArray(parsed) && Array.isArray(parsed.columns) && Array.isArray(parsed.rows)) {
-        return parsed as { columns: string[]; rows: any[][]; notes?: string };
-      } else if (Array.isArray(parsed) && parsed.length > 0) {
-        const keys = Object.keys(parsed[0]);
-        const columns = keys.map((k) => k.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase()).trim());
-        const rows = parsed.map((item: any) => keys.map((k) => item[k] ?? '-'));
-        return { columns, rows, notes: undefined };
-      }
-      return null;
-    }, [govt]);
+    const vacancyTableData = useMemo(() => buildVacancyTableData(govt), [govt]);
 
-    const getPhaseAction = useCallback(() => {
-        if (!govt) {
-            return { label: 'Apply Now', url: opportunity?.applyLink || null, enabled: true, color: currentTheme.colors.primary };
-        }
-        const status = govt.applicationStatus;
-        if (status === 'ADMIT_CARD_RELEASED' && govt.admitCardUrl) {
-            return { label: 'Admit Card Out', url: govt.admitCardUrl, enabled: true, color: currentTheme.colors.primary };
-        }
-        if (status === 'ANSWER_KEY_RELEASED' && govt.answerKeyUrl) {
-            return { label: 'Answer Key Out', url: govt.answerKeyUrl, enabled: true, color: currentTheme.colors.primary };
-        }
-        if (status === 'RESULT_DECLARED' && govt.resultUrl) {
-            return { label: 'Result Declared', url: govt.resultUrl, enabled: true, color: currentTheme.colors.warning };
-        }
-        if (status === 'COUNSELLING' || status === 'DOCUMENT_VERIFICATION') {
-            return { label: 'Visit Portal', url: govt.officialWebsiteUrl || opportunity?.applyLink || null, enabled: true, color: currentTheme.colors.success };
-        }
-        if (status === 'UPCOMING') {
-            return { label: 'Not Started', url: null, enabled: false, color: alpha(currentTheme.colors.primary, 0.1) };
-        }
-        if (status === 'CLOSED' || status === 'CANCELLED' || status === 'COMPLETED' || expiryInfo?.type === 'EXPIRED') {
-            return { label: 'Closed', url: null, enabled: false, color: currentTheme.colors.textMuted };
-        }
-        return { label: 'Apply Now', url: opportunity?.applyLink || null, enabled: true, color: currentTheme.colors.primary };
-    }, [govt, opportunity, expiryInfo, currentTheme]);
-
-  const renderPhasePortalBox = (govtData: any) => {
-    const linksList = [
-      { label: 'Official Notice PDF', url: govtData.notificationPdfUrl || govtData.officialNotificationUrl, icon: <FileText size={16} color={currentTheme.colors.primary} /> },
-      { label: 'Download Admit Card', url: govtData.admitCardUrl, icon: <AlertCircle size={16} color={currentTheme.colors.primary} /> },
-      { label: 'Check Exam Result', url: govtData.resultUrl, icon: <Trophy size={16} color={currentTheme.colors.primary} /> },
-      { label: 'View Answer Key', url: govtData.answerKeyUrl, icon: <Users size={16} color={currentTheme.colors.primary} /> },
-      { label: 'Exam Syllabus', url: govtData.syllabusUrl, icon: <BookOpen size={16} color={currentTheme.colors.primary} /> },
-      { label: 'Previous Papers', url: govtData.previousPapersUrl, icon: <ListTodo size={16} color={currentTheme.colors.primary} /> },
-      { label: 'Official Website', url: govtData.officialWebsiteUrl || opportunity?.companyWebsite, icon: <ExternalLink size={16} color={currentTheme.colors.primary} /> }
-    ].filter(l => l.url && l.url.trim().length > 0);
-
-    if (linksList.length === 0) return null;
-
-    return (
-      <Section title="Application Portal & Links">
-        <SurfaceCard style={{ padding: 16, gap: 12 }}>
-          <View style={{ gap: 8 }}>
-            <Text style={{ fontSize: 11, fontWeight: '800', color: currentTheme.colors.textMuted, textTransform: 'uppercase' }}>
-              Important Resources
-            </Text>
-            <View style={{ borderColor: alpha(currentTheme.colors.border, 0.4), borderWidth: 1, borderRadius: 10, overflow: 'hidden' }}>
-              {linksList.map((link, idx) => (
-                <TouchableOpacity
-                  key={idx}
-                  onPress={() => openExternalURL(link.url!)}
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: 12,
-                    backgroundColor: alpha(currentTheme.colors.text, 0.01),
-                    borderTopWidth: idx > 0 ? 1 : 0,
-                    borderTopColor: alpha(currentTheme.colors.border, 0.4),
-                  }}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    {link.icon}
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: currentTheme.colors.text }}>{link.label}</Text>
-                  </View>
-                  <ChevronRight size={16} color={currentTheme.colors.textMuted} />
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        </SurfaceCard>
-      </Section>
+    const getPhaseAction = useCallback(
+        () => getPhaseActionUtil(govt, opportunity, expiryInfo, currentTheme),
+        [govt, opportunity, expiryInfo, currentTheme],
     );
-  };
-
-  const renderOverviewTab = (govtData: any) => {
-    if (!opportunity) return null;
-    const requiredDocs = govtData.requiredDocuments || [];
-    const normalizedDates = getNormalizedTimeline(govtData.importantDates);
-    const normalizedFees = getNormalizedFees(govtData.feeBreakdown);
-    const paymentModes = govtData.feeBreakdown?.paymentModes || [];
-    const feeNotes = govtData.feeBreakdown?.notes;
-
-    const hasPhysicalStandards = govtData.physicalStandards && (
-      (Array.isArray(govtData.physicalStandards.height) && govtData.physicalStandards.height.length > 0) ||
-      (Array.isArray(govtData.physicalStandards.chest) && govtData.physicalStandards.chest.length > 0) ||
-      (Array.isArray(govtData.physicalStandards.weight) && govtData.physicalStandards.weight.length > 0) ||
-      (Array.isArray(govtData.physicalStandards.running) && govtData.physicalStandards.running.length > 0) ||
-      (Array.isArray(govtData.physicalStandards.vision) && govtData.physicalStandards.vision.length > 0) ||
-      govtData.physicalStandards.medical ||
-      govtData.physicalStandards.notes
-    );
-
-    const getRelaxationText = (rule: any) => {
-      if (rule.relaxation) return rule.relaxation;
-      if (rule.relaxationYears) return `+${rule.relaxationYears} Years`;
-      return '';
-    };
-
-    return (
-      <View style={styles.tabContentContainer}>
-        {/* Phase-Aware Application Portal & Links Box */}
-        {renderPhasePortalBox(govtData)}
-        {/* Timelines */}
-        {normalizedDates.length > 0 && (
-          <Section title="Recruitment Timeline">
-            <SurfaceCard style={styles.timelineCard}>
-              {normalizedDates.map((item: any, idx: number) => {
-                const isPast = isDatePast(item.date);
-                return (
-                  <View key={idx} style={[styles.timelineItem, idx === normalizedDates.length - 1 && { borderBottomWidth: 0 }]}>
-                    <View style={styles.timelineMarker}>
-                      <View style={[
-                        styles.timelineDot,
-                        { backgroundColor: isPast ? currentTheme.colors.success : currentTheme.colors.textMuted }
-                      ]} />
-                      {idx < normalizedDates.length - 1 && (
-                        <View style={[styles.timelineLine, { backgroundColor: currentTheme.colors.border }]} />
-                      )}
-                    </View>
-                    <View style={styles.timelineContent}>
-                      <Text style={[styles.timelineTitle, { color: currentTheme.colors.text }]}>{item.label}</Text>
-                      <Text style={[styles.timelineDate, { color: currentTheme.colors.textMuted }]}>
-                        {formatMilestoneDate(item.date)}
-                      </Text>
-                      {item.description ? (
-                        <Text style={[styles.timelineNotes, { color: alpha(currentTheme.colors.text, 0.6) }]}>
-                          {item.description}
-                        </Text>
-                      ) : null}
-                    </View>
-                  </View>
-                );
-              })}
-            </SurfaceCard>
-          </Section>
-        )}
-
-        {/* Category-wise Application Fees */}
-        {normalizedFees.length > 0 && (
-          <Section title="Application Fee Structure">
-            <SurfaceCard style={styles.feeCard}>
-              <View style={styles.feeTable}>
-                {normalizedFees.map((item: any, idx: number) => {
-                  const amountVal = item.amount;
-                  const isExempted = amountVal === 0 || String(amountVal).toLowerCase() === 'free' || String(amountVal).toLowerCase() === '0' || String(amountVal).toLowerCase() === 'exempted';
-                  const displayAmount = isExempted ? 'Exempted' : (String(amountVal).startsWith('₹') ? amountVal : `₹${amountVal}`);
-                  return (
-                    <View key={idx} style={[
-                      styles.feeRow,
-                      idx > 0 && { borderTopWidth: 1, borderTopColor: alpha(currentTheme.colors.border, 0.1) }
-                    ]}>
-                      <Text style={[styles.feeCellLabel, { color: currentTheme.colors.text, flex: 1, marginRight: 8 }]}>{item.category}</Text>
-                      <Text style={[
-                        styles.feeCellValue,
-                        { color: isExempted ? currentTheme.colors.success : currentTheme.colors.text }
-                      ]}>
-                        {displayAmount}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
-              {paymentModes.length > 0 && (
-                <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: alpha(currentTheme.colors.border, 0.05) }}>
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: currentTheme.colors.textMuted, marginBottom: 4 }}>Payment Modes</Text>
-                  <Text style={{ fontSize: 12, color: currentTheme.colors.text }}>{paymentModes.join(', ')}</Text>
-                </View>
-              )}
-              {feeNotes && (
-                <Text style={{ fontSize: 11, fontStyle: 'italic', color: currentTheme.colors.textMuted, marginTop: 8 }}>
-                  Note: {feeNotes}
-                </Text>
-              )}
-            </SurfaceCard>
-          </Section>
-        )}
-
-        {/* Age Limits & Relaxation */}
-        {(govtData.ageMin || govtData.ageMax || (govtData.ageRelaxationRules && govtData.ageRelaxationRules.length > 0)) && (
-          <Section title="Age Limits & Relaxations">
-            <SurfaceCard style={styles.requirementCard}>
-              <View style={styles.reqRow}>
-                <View style={[styles.reqIcon, { backgroundColor: alpha(currentTheme.colors.primary, 0.08) }]}>
-                  <Calendar size={18} color={currentTheme.colors.primary} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.reqLabel, { color: currentTheme.colors.textMuted }]}>General Age Limit</Text>
-                  <Text style={[styles.reqValue, { color: currentTheme.colors.text }]}>
-                    {govtData.ageMin ? `Min: ${govtData.ageMin} Years` : ''}
-                    {govtData.ageMin && govtData.ageMax ? '  |  ' : ''}
-                    {govtData.ageMax ? `Max: ${govtData.ageMax} Years` : ''}
-                  </Text>
-                </View>
-              </View>
-
-              {govtData.ageRelaxationRules && govtData.ageRelaxationRules.length > 0 && (
-                <View style={{ marginTop: 16 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: currentTheme.colors.textMuted, marginBottom: 8 }}>Category Relaxation</Text>
-                  <View style={{ gap: 8 }}>
-                    {govtData.ageRelaxationRules.map((rule: any, i: number) => (
-                      <View key={i} style={[
-                        styles.govtVacancyItem,
-                        {
-                          backgroundColor: alpha(currentTheme.colors.text, 0.02),
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          paddingVertical: 10,
-                          paddingHorizontal: 12,
-                          gap: 12
-                        }
-                      ]}>
-                        <View style={{ flex: 2 }}>
-                          <Text style={{ color: currentTheme.colors.text, fontWeight: '700', fontSize: 13 }}>
-                            {rule.category}
-                          </Text>
-                          {rule.notes && rule.notes !== '-' && rule.notes.trim().length > 0 && (
-                            <Text style={{ fontSize: 11, color: currentTheme.colors.textMuted, marginTop: 2 }}>
-                              {rule.notes}
-                            </Text>
-                          )}
-                        </View>
-                        <Text style={{ color: currentTheme.colors.primary, fontWeight: '800', fontSize: 13, flex: 1, textAlign: 'right' }}>
-                          {getRelaxationText(rule)}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              )}
-            </SurfaceCard>
-          </Section>
-        )}
-
-        {/* Physical Standards & Tests */}
-        {hasPhysicalStandards && (
-          <Section title="Physical Standards & Tests">
-            <SurfaceCard style={styles.requirementCard}>
-              <View style={{ gap: 16 }}>
-                {Array.isArray(govtData.physicalStandards.height) && govtData.physicalStandards.height.length > 0 && (
-                  <View style={{ gap: 8 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: currentTheme.colors.text }}>Height Requirements</Text>
-                    {govtData.physicalStandards.height.map((item: any, i: number) => (
-                      <View key={`h_${i}`} style={styles.physicalRow}>
-                        <Text style={[styles.physicalLabel, { color: currentTheme.colors.textMuted }]}>{item.category}</Text>
-                        <Text style={[styles.physicalValue, { color: currentTheme.colors.text }]}>{item.value}</Text>
-                      </View>
-                    ))}
-                  </View>
-                )}
-                {Array.isArray(govtData.physicalStandards.chest) && govtData.physicalStandards.chest.length > 0 && (
-                  <View style={{ gap: 8, marginTop: 4 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: currentTheme.colors.text }}>Chest Measurements (Males)</Text>
-                    {govtData.physicalStandards.chest.map((item: any, i: number) => (
-                      <View key={`c_${i}`} style={styles.physicalRow}>
-                        <Text style={[styles.physicalLabel, { color: currentTheme.colors.textMuted }]}>{item.category}</Text>
-                        <Text style={[styles.physicalValue, { color: currentTheme.colors.text }]}>{item.value}</Text>
-                      </View>
-                    ))}
-                  </View>
-                )}
-                {Array.isArray(govtData.physicalStandards.weight) && govtData.physicalStandards.weight.length > 0 && (
-                  <View style={{ gap: 8, marginTop: 4 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: currentTheme.colors.text }}>Weight Standards</Text>
-                    {govtData.physicalStandards.weight.map((item: any, i: number) => (
-                      <View key={`w_${i}`} style={styles.physicalRow}>
-                        <Text style={[styles.physicalLabel, { color: currentTheme.colors.textMuted }]}>{item.category}</Text>
-                        <Text style={[styles.physicalValue, { color: currentTheme.colors.text }]}>{item.value}</Text>
-                      </View>
-                    ))}
-                  </View>
-                )}
-                {Array.isArray(govtData.physicalStandards.running) && govtData.physicalStandards.running.length > 0 && (
-                  <View style={{ gap: 8, marginTop: 4 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: currentTheme.colors.text }}>Physical Endurance Test (PET)</Text>
-                    {govtData.physicalStandards.running.map((item: any, i: number) => (
-                      <View key={`r_${i}`} style={styles.physicalRow}>
-                        <Text style={[styles.physicalLabel, { color: currentTheme.colors.textMuted }]}>{item.category}</Text>
-                        <Text style={[styles.physicalValue, { color: currentTheme.colors.text }]}>
-                          {item.distance} in {item.time || item.duration}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                )}
-                {Array.isArray(govtData.physicalStandards.vision) && govtData.physicalStandards.vision.length > 0 && (
-                  <View style={{ gap: 8, marginTop: 4 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: currentTheme.colors.text }}>Eye Vision Standards</Text>
-                    {govtData.physicalStandards.vision.map((item: any, i: number) => (
-                      <View key={`v_${i}`} style={styles.physicalRow}>
-                        <Text style={[styles.physicalLabel, { color: currentTheme.colors.textMuted }]}>{item.standard || item.category}</Text>
-                        <Text style={[styles.physicalValue, { color: currentTheme.colors.text }]}>{item.value || item.distant || item.near}</Text>
-                      </View>
-                    ))}
-                  </View>
-                )}
-                {govtData.physicalStandards.medical && (
-                  <View style={{ marginTop: 4 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: currentTheme.colors.text, marginBottom: 4 }}>Medical Requirements</Text>
-                    <Text style={{ fontSize: 12, color: currentTheme.colors.text }}>{govtData.physicalStandards.medical}</Text>
-                  </View>
-                )}
-                {govtData.physicalStandards.notes && (
-                  <Text style={{ fontSize: 11, fontStyle: 'italic', color: currentTheme.colors.textMuted, marginTop: 4 }}>
-                    Note: {govtData.physicalStandards.notes}
-                  </Text>
-                )}
-              </View>
-            </SurfaceCard>
-          </Section>
-        )}
-
-        {/* OTR live-photo Warning & Instructions */}
-        {govtData.importantInstructions ? (
-          <Section title="Critical Instructions">
-            <SurfaceCard style={[styles.warningCard, { backgroundColor: alpha(currentTheme.colors.warning, 0.05), borderColor: alpha(currentTheme.colors.warning, 0.2), borderWidth: 1 }]}>
-              <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
-                <AlertCircle size={20} color={currentTheme.colors.warning} style={{ marginTop: 2 }} />
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.warningTitle, { color: currentTheme.colors.warning, fontWeight: '800', fontSize: 14, marginBottom: 6 }]}>
-                    Important Notice
-                  </Text>
-                  <Text style={[styles.warningContent, { color: currentTheme.colors.text, fontSize: 13, lineHeight: 18 }]}>
-                    {govtData.importantInstructions}
-                  </Text>
-                </View>
-              </View>
-            </SurfaceCard>
-          </Section>
-        ) : null}
-
-        {/* Job Description */}
-        {opportunity?.description ? (
-          <Section title="Official Job Description">
-            <SurfaceCard style={styles.descCard}>
-              {renderFormattedDescription(opportunity.description, { theme: currentTheme })}
-            </SurfaceCard>
-          </Section>
-        ) : null}
-
-        {/* Notes & Highlights */}
-        {opportunity?.notesHighlights ? (
-          <Section title="Important Highlights">
-            <SurfaceCard style={styles.selectionCard}>
-              {renderFormattedDescription(opportunity.notesHighlights, { theme: currentTheme })}
-            </SurfaceCard>
-          </Section>
-        ) : null}
-      </View>
-    );
-  };
-
-  const renderVacanciesTab = (govtData: any) => {
-    const salaryTable = govtData.extraMetadata?.salaryTable;
-    const promotionPath = govtData.extraMetadata?.promotionPath;
-    const hasPromotionPath = Array.isArray(promotionPath) && promotionPath.length > 0;
-
-    return (
-      <View style={styles.tabContentContainer}>
-        {vacancyTableData ? (() => {
-          const totalColWidth = vacancyTableData.columns.reduce((sum: number, col: string) => sum + getColumnWidth(col), 0);
-          const availableWidth = SCREEN_WIDTH - 48;
-          const scaleFactor = totalColWidth < availableWidth ? (availableWidth / totalColWidth) : 1;
-          const getCellWidth = (col: string) => getColumnWidth(col) * scaleFactor;
-          const isBigData = vacancyTableData.rows.length > 5;
-
-          if (isBigData) {
-            return (
-              <Section title="Post-wise Vacancy Breakdown">
-                <SurfaceCard
-                  onPress={() => navigation.navigate('GovtVacancyDetail', { vacancyTableData, title: 'Post-wise Vacancy Breakdown' })}
-                  style={{
-                    padding: 16,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <View style={{ gap: 4, flex: 1 }}>
-                    <Text style={{ fontSize: 15, fontWeight: '800', color: currentTheme.colors.text }}>
-                      Detailed Vacancy Breakdown
-                    </Text>
-                    <Text style={{ fontSize: 13, color: currentTheme.colors.textMuted }}>
-                      Click to search and view all {vacancyTableData.rows.length} post-wise vacancies
-                    </Text>
-                  </View>
-                  <ChevronRight size={20} color={currentTheme.colors.textMuted} />
-                </SurfaceCard>
-              </Section>
-            );
-          }
-
-          // Low data: render inline without search bar
-          return (
-            <Section title="Post-wise Vacancy Breakdown">
-              <View style={{ gap: 12 }}>
-                <SurfaceCard style={{ padding: 4 }}>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={true} directionalLockEnabled={true}>
-                    <View style={styles.tableContainer}>
-                      {/* Header */}
-                      <View style={[styles.tableHeaderRow, { borderBottomColor: currentTheme.colors.border }]}>
-                        {vacancyTableData.columns.map((col: string, colIdx: number) => {
-                          const width = getCellWidth(col);
-                          return (
-                            <View key={`col_${colIdx}`} style={[styles.tableHeaderCell, { width }]}>
-                              <Text style={[styles.tableHeaderCellText, { color: currentTheme.colors.textMuted }]}>{col}</Text>
-                            </View>
-                          );
-                        })}
-                      </View>
-                      {/* Body Rows */}
-                      {vacancyTableData.rows.map((row: any[], rowIdx: number) => (
-                        <View key={`row_${rowIdx}`} style={[
-                          styles.tableBodyRow,
-                          { borderBottomColor: alpha(currentTheme.colors.border, 0.05) },
-                          rowIdx % 2 === 1 && { backgroundColor: alpha(currentTheme.colors.text, 0.01) }
-                        ]}>
-                          {row.map((cell: any, cellIdx: number) => {
-                            const colName = vacancyTableData.columns[cellIdx] || '';
-                            const width = getCellWidth(colName);
-                            return (
-                              <View key={`cell_${rowIdx}_${cellIdx}`} style={[styles.tableBodyCell, { width }]}>
-                                <Text style={[styles.tableBodyCellText, { color: currentTheme.colors.text }]}>
-                                  {cell !== null && cell !== undefined ? String(cell) : '-'}
-                                </Text>
-                              </View>
-                            );
-                          })}
-                        </View>
-                      ))}
-                    </View>
-                  </ScrollView>
-                </SurfaceCard>
-                <Text style={{ fontSize: 12, fontStyle: 'italic', color: currentTheme.colors.textMuted }}>
-                  {vacancyTableData.notes || 'Category wise vacancies will be detailed in the detailed official notification.'}
-                </Text>
-              </View>
-            </Section>
-          );
-        })() : (
-          <Section title="Post-wise Vacancy Breakdown">
-            <View style={{ padding: 40, alignItems: 'center' }}>
-              <Text style={{ color: currentTheme.colors.textMuted }}>No posts or vacancy details available</Text>
-            </View>
-          </Section>
-        )}
-
-        {/* Salary pay table if available in extraMetadata */}
-        {renderGenericTable(salaryTable, "Detailed Salary & Pay Structure")}
-
-        {/* Promotion path timeline if available */}
-        {hasPromotionPath && (
-          <Section title="Career & Promotion Path">
-            <SurfaceCard style={{ padding: 20 }}>
-              {promotionPath.map((step: string, stepIdx: number) => (
-                <View key={stepIdx} style={[
-                  styles.promotionItemRow,
-                  stepIdx === promotionPath.length - 1 && { paddingBottom: 0 }
-                ]}>
-                  <View style={styles.promotionTimelineCol}>
-                    <View style={[styles.promotionBadge, { backgroundColor: alpha(currentTheme.colors.primary, 0.1) }]}>
-                      <Award size={16} color={currentTheme.colors.primary} />
-                    </View>
-                    {stepIdx < promotionPath.length - 1 && (
-                      <View style={[styles.promotionLine, { backgroundColor: currentTheme.colors.border }]} />
-                    )}
-                  </View>
-                  <View style={styles.promotionContentCol}>
-                    <Text style={[styles.promotionStepTitle, { color: currentTheme.colors.text }]}>
-                      Stage {stepIdx + 1}: {step}
-                    </Text>
-                  </View>
-                </View>
-              ))}
-            </SurfaceCard>
-          </Section>
-        )}
-      </View>
-    );
-  };
-
-  const renderPatternTab = (govtData: any) => {
-    const selectionStages = govtData.selectionStages || [];
-    const examPattern = govtData.examPattern || {};
-    const tiers = examPattern.tiers || [];
-
-    return (
-      <View style={styles.tabContentContainer}>
-        {/* Selection Stages Timeline */}
-        {selectionStages.length > 0 && (
-          <Section title="Selection Stages">
-            <SurfaceCard style={{ padding: 20 }}>
-              {selectionStages.map((stage: any, idx: number) => {
-                const stageName = typeof stage === 'string' ? stage : stage.name || `Stage ${idx + 1}`;
-                const stageQualifying = typeof stage === 'string' ? undefined : stage.qualifying;
-                const stageDesc = typeof stage === 'string' ? undefined : (stage.description || stage.notes);
-                
-                return (
-                  <View key={idx} style={[
-                    styles.promotionItemRow,
-                    idx === selectionStages.length - 1 && { paddingBottom: 0 }
-                  ]}>
-                    <View style={styles.promotionTimelineCol}>
-                      <View style={[
-                        styles.promotionBadge,
-                        { backgroundColor: stageQualifying ? alpha(currentTheme.colors.info, 0.1) : alpha(currentTheme.colors.primary, 0.1) }
-                      ]}>
-                        <Trophy size={16} color={stageQualifying ? currentTheme.colors.info : currentTheme.colors.primary} />
-                      </View>
-                      {idx < selectionStages.length - 1 && (
-                        <View style={[styles.promotionLine, { backgroundColor: currentTheme.colors.border }]} />
-                      )}
-                    </View>
-                    <View style={styles.promotionContentCol}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                        <Text style={[styles.promotionStepTitle, { color: currentTheme.colors.text, fontWeight: '800', flex: 1 }]}>
-                          Stage {idx + 1}: {stageName}
-                        </Text>
-                        {stageQualifying !== undefined && (
-                          <View style={[
-                            styles.typeBadge,
-                            { 
-                              backgroundColor: stageQualifying ? alpha(currentTheme.colors.info, 0.1) : alpha(currentTheme.colors.success, 0.1),
-                              paddingHorizontal: 8,
-                              paddingVertical: 3,
-                              borderRadius: 6
-                            }
-                          ]}>
-                            <Text style={{
-                              fontSize: 9,
-                              fontWeight: '700',
-                              color: stageQualifying ? currentTheme.colors.info : currentTheme.colors.success
-                            }}>
-                              {stageQualifying ? 'Qualifying' : 'Scored'}
-                            </Text>
-                          </View>
-                        )}
-                      </View>
-                      {stageDesc && stageDesc !== '-' && stageDesc.trim().length > 0 ? (
-                        <Text style={{ fontSize: 13, color: currentTheme.colors.textMuted, marginTop: 4, lineHeight: 18 }}>
-                          {stageDesc}
-                        </Text>
-                      ) : null}
-                    </View>
-                  </View>
-                );
-              })}
-            </SurfaceCard>
-          </Section>
-        )}
-
-        {/* Exam Tiers and Subjects Accordions */}
-        {tiers.length > 0 && (
-          <Section title="Exam Pattern & Syllabus">
-            <View style={{ gap: 16 }}>
-              {tiers.map((tier: any, tierIdx: number) => (
-                <SurfaceCard key={tierIdx} style={styles.tierCard}>
-                  <View style={styles.tierHeader}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.tierTitle, { color: currentTheme.colors.text }]}>{tier.name}</Text>
-                      <Text style={[styles.tierSubtitle, { color: currentTheme.colors.textMuted }]}>
-                        Mode: {tier.mode || 'CBT'}
-                        {tier.durationMinutes ? `  |  Duration: ${tier.durationMinutes} Mins` : ''}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.tierStatsRow}>
-                    {tier.totalQuestions ? (
-                      <View style={styles.tierStatCol}>
-                        <Text style={[styles.tierStatLabel, { color: currentTheme.colors.textMuted }]}>Questions</Text>
-                        <Text style={[styles.tierStatVal, { color: currentTheme.colors.text }]}>{tier.totalQuestions}</Text>
-                      </View>
-                    ) : null}
-
-                    {tier.totalMarks ? (
-                      <View style={styles.tierStatCol}>
-                        <Text style={[styles.tierStatLabel, { color: currentTheme.colors.textMuted }]}>Marks</Text>
-                        <Text style={[styles.tierStatVal, { color: currentTheme.colors.text }]}>{tier.totalMarks}</Text>
-                      </View>
-                    ) : null}
-
-                    {tier.negativeMarking !== undefined && tier.negativeMarking !== null ? (
-                      <View style={styles.tierStatCol}>
-                        <Text style={[styles.tierStatLabel, { color: currentTheme.colors.textMuted }]}>Negative Mark</Text>
-                        <Text style={[styles.tierStatVal, { color: currentTheme.colors.error }]}>{tier.negativeMarking}</Text>
-                      </View>
-                    ) : null}
-                  </View>
-
-                  {tier.notes ? (
-                    <Text style={{ fontSize: 12, fontStyle: 'italic', color: currentTheme.colors.textMuted, marginBottom: 12 }}>
-                      Note: {tier.notes}
-                    </Text>
-                  ) : null}
-
-                  {/* Subject Dropdowns */}
-                  {tier.subjects && tier.subjects.length > 0 ? (
-                    <View style={{ marginTop: 12 }}>
-                      <Text style={{ fontSize: 13, fontWeight: '800', color: currentTheme.colors.text, marginBottom: 8 }}>
-                        Subjects Syllabus
-                      </Text>
-                      <View style={{ gap: 8 }}>
-                        {tier.subjects.map((sub: any, subIdx: number) => {
-                          const subKey = `${tierIdx}_${subIdx}_${sub.name}`;
-                          const isExpanded = !!expandedSubjects[subKey];
-                          return (
-                            <View key={subIdx} style={[styles.subjectContainer, { borderColor: currentTheme.colors.border }]}>
-                              <TouchableOpacity
-                                onPress={() => {
-                                  void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                  setExpandedSubjects(prev => ({
-                                    ...prev,
-                                    [subKey]: !prev[subKey]
-                                  }));
-                                }}
-                                style={[
-                                  styles.subjectHeader,
-                                  { backgroundColor: alpha(currentTheme.colors.text, 0.02) }
-                                ]}
-                              >
-                                <View style={{ flex: 1 }}>
-                                  <Text style={[styles.subjectTitle, { color: currentTheme.colors.text }]}>{sub.name}</Text>
-                                  <Text style={{ fontSize: 11, color: currentTheme.colors.textMuted, marginTop: 2 }}>
-                                    {sub.questions ? `${sub.questions} Qs` : ''}
-                                    {sub.questions && sub.marks ? '  |  ' : ''}
-                                    {sub.marks ? `${sub.marks} Marks` : ''}
-                                  </Text>
-                                </View>
-                                {isExpanded ? (
-                                  <ChevronDown size={18} color={currentTheme.colors.textMuted} />
-                                ) : (
-                                  <ChevronRight size={18} color={currentTheme.colors.textMuted} />
-                                )}
-                              </TouchableOpacity>
-
-                              {isExpanded ? (
-                                <View style={styles.subjectContent}>
-                                  {sub.syllabus && sub.syllabus.length > 0 ? (
-                                    <View style={styles.syllabusChipsRow}>
-                                      {sub.syllabus.map((topic: string, tIdx: number) => (
-                                        <View key={tIdx} style={[styles.syllabusChip, { backgroundColor: alpha(currentTheme.colors.primary, 0.05), borderColor: alpha(currentTheme.colors.primary, 0.1) }]}>
-                                          <Text style={[styles.syllabusChipText, { color: currentTheme.colors.primary }]}>{topic}</Text>
-                                        </View>
-                                      ))}
-                                    </View>
-                                  ) : (
-                                    <Text style={{ fontSize: 12, color: currentTheme.colors.textMuted, fontStyle: 'italic' }}>
-                                      Syllabus topics not listed
-                                    </Text>
-                                  )}
-                                </View>
-                              ) : null}
-                            </View>
-                          );
-                        })}
-                      </View>
-                    </View>
-                  ) : null}
-                </SurfaceCard>
-              ))}
-            </View>
-          </Section>
-        )}
-
-        {/* Detailed syllabus table if available */}
-        {renderGenericTable(govtData.extraMetadata?.syllabusTable, "Detailed Subject Syllabus")}
-      </View>
-    );
-  };
-
-  const renderResourcesTab = (govtData: any) => {
-    const requiredDocs = govtData.requiredDocuments || [];
-    const regions = govtData.extraMetadata?.regions;
-    const isRegionsArray = Array.isArray(regions) && regions.length > 0;
-    const isRegionsString = typeof regions === 'string' && regions.trim().length > 0;
-    const preparationTips = govtData.extraMetadata?.preparationTips;
-    const hasPrepTips = Array.isArray(preparationTips) && preparationTips.length > 0;
-    const faqs = govtData.extraMetadata?.faqs;
-    const hasFaqs = Array.isArray(faqs) && faqs.length > 0;
-
-    const toggleDocumentCheck = (doc: string) => {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      setCheckedDocuments(prev => ({
-        ...prev,
-        [doc]: !prev[doc]
-      }));
-    };
-
-    const renderLinkButton = (url: string | undefined, label: string, icon: any) => {
-      if (!url || url.trim().length === 0) return null;
-      return (
-        <TouchableOpacity
-          style={[styles.resourceLinkBtn, { backgroundColor: alpha(currentTheme.colors.primary, 0.05), borderColor: alpha(currentTheme.colors.primary, 0.1) }]}
-          onPress={() => openExternalURL(url)}
-        >
-          {icon}
-          <Text style={[styles.resourceLinkText, { color: currentTheme.colors.primary }]} numberOfLines={1}>{label}</Text>
-        </TouchableOpacity>
-      );
-    };
-
-    return (
-      <View style={styles.tabContentContainer}>
-        {/* Documents Checklist */}
-        {requiredDocs.length > 0 && (
-          <Section title="Required Documents Checklist">
-            <SurfaceCard style={styles.checklistCard}>
-              <Text style={{ fontSize: 12, color: currentTheme.colors.textMuted, marginBottom: 12 }}>
-                Pre-application checklist:
-              </Text>
-              <View style={{ gap: 12 }}>
-                {requiredDocs.map((doc: string, idx: number) => {
-                  const isChecked = !!checkedDocuments[doc];
-                  return (
-                    <TouchableOpacity
-                      key={idx}
-                      style={styles.checklistItem}
-                      onPress={() => toggleDocumentCheck(doc)}
-                      activeOpacity={0.7}
-                    >
-                      <View style={[
-                        styles.checkboxCircle,
-                        { borderColor: isChecked ? currentTheme.colors.success : currentTheme.colors.border },
-                        isChecked && { backgroundColor: currentTheme.colors.success }
-                      ]}>
-                        {isChecked ? (
-                          <Check size={12} color={currentTheme.colors.background} />
-                        ) : null}
-                      </View>
-                      <Text style={[
-                        styles.checklistText,
-                        { color: isChecked ? currentTheme.colors.textMuted : currentTheme.colors.text },
-                        isChecked && { textDecorationLine: 'line-through' }
-                      ]}>
-                        {doc}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </SurfaceCard>
-          </Section>
-        )}
-
-        {/* Regional Websites Table */}
-        {isRegionsArray && (
-          <Section title="Regional Websites">
-            <SurfaceCard style={styles.regionsCard}>
-              <View style={styles.regionTable}>
-                <View style={[styles.regionRow, styles.regionHeaderRow, { borderBottomColor: currentTheme.colors.border }]}>
-                  <Text style={[styles.regionHeaderCell, { color: currentTheme.colors.text, flex: 2 }]}>Region</Text>
-                  <Text style={[styles.regionHeaderCell, { color: currentTheme.colors.text, flex: 3 }]}>States Covered</Text>
-                  <Text style={[styles.regionHeaderCell, { color: currentTheme.colors.text, flex: 2, textAlign: 'right' }]}>Link</Text>
-                </View>
-                {regions.map((reg: any, idx: number) => (
-                  <View key={idx} style={[
-                    styles.regionRow,
-                    idx > 0 && { borderTopWidth: 1, borderTopColor: alpha(currentTheme.colors.border, 0.1) }
-                  ]}>
-                    <Text style={[styles.regionCell, { color: currentTheme.colors.text, flex: 2 }]} numberOfLines={2}>{reg.region}</Text>
-                    <Text style={[styles.regionCell, { color: currentTheme.colors.textMuted, flex: 3 }]} numberOfLines={2}>
-                      {Array.isArray(reg.states) ? reg.states.join(', ') : reg.states || ''}
-                    </Text>
-                    <TouchableOpacity
-                      style={{ flex: 2, alignItems: 'flex-end', justifyContent: 'center' }}
-                      onPress={() => {
-                        const url = reg.website.startsWith('http') ? reg.website : `https://${reg.website}`;
-                        openExternalURL(url);
-                      }}
-                    >
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                        <Text style={{ fontSize: 12, fontWeight: '700', color: currentTheme.colors.primary }}>Visit</Text>
-                        <ExternalLink size={12} color={currentTheme.colors.primary} />
-                      </View>
-                    </TouchableOpacity>
-                  </View>
-                ))}
-              </View>
-            </SurfaceCard>
-          </Section>
-        )}
-
-        {/* Regions Info Text */}
-        {isRegionsString && (
-          <Section title="Allocated Regions / Circles">
-            <SurfaceCard style={{ padding: 20 }}>
-              <Text style={{ fontSize: 13, lineHeight: 18, color: currentTheme.colors.text }}>
-                {regions}
-              </Text>
-            </SurfaceCard>
-          </Section>
-        )}
-
-        {/* Preparation Strategy & Tips */}
-        {hasPrepTips && (
-          <Section title="Preparation Strategy & Tips">
-            <SurfaceCard style={{ padding: 20 }}>
-              <View style={{ gap: 12 }}>
-                {preparationTips.map((tip: string, idx: number) => (
-                  <View key={idx} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
-                    <View style={[styles.tipDot, { backgroundColor: currentTheme.colors.primary, marginTop: 6 }]} />
-                    <Text style={{ fontSize: 13, lineHeight: 18, color: currentTheme.colors.text, flex: 1 }}>{tip}</Text>
-                  </View>
-                ))}
-              </View>
-            </SurfaceCard>
-          </Section>
-        )}
-
-        {/* Frequently Asked Questions */}
-        {hasFaqs && (
-          <Section title="Frequently Asked Questions">
-            <View style={{ gap: 10 }}>
-              {faqs.map((faq: any, idx: number) => {
-                const faqKey = `faq_${idx}`;
-                const isExpanded = !!expandedFaqs[faqKey];
-                return (
-                  <SurfaceCard key={idx} style={{ padding: 0, overflow: 'hidden' }}>
-                    <TouchableOpacity
-                      onPress={() => {
-                        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                        setExpandedFaqs(prev => ({
-                          ...prev,
-                          [faqKey]: !prev[faqKey]
-                        }));
-                      }}
-                      style={{
-                        flexDirection: 'row',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: 16,
-                        backgroundColor: alpha(currentTheme.colors.text, 0.02)
-                      }}
-                    >
-                      <Text style={{ fontSize: 13, fontWeight: '800', color: currentTheme.colors.text, flex: 1, marginRight: 10 }}>
-                        {faq.question}
-                      </Text>
-                      {isExpanded ? (
-                        <ChevronDown size={16} color={currentTheme.colors.textMuted} />
-                      ) : (
-                        <ChevronRight size={16} color={currentTheme.colors.textMuted} />
-                      )}
-                    </TouchableOpacity>
-                    {isExpanded && (
-                      <View style={{ padding: 16, borderTopWidth: 1, borderTopColor: alpha(currentTheme.colors.border, 0.05) }}>
-                        <Text style={{ fontSize: 13, lineHeight: 18, color: currentTheme.colors.textMuted }}>
-                          {faq.answer}
-                        </Text>
-                      </View>
-                    )}
-                  </SurfaceCard>
-                );
-              })}
-            </View>
-          </Section>
-        )}
-
-        {/* Action Links */}
-        <Section title="Official Portals & Downloads">
-          <View style={styles.resourceGrid}>
-            {renderLinkButton(govtData.officialNotificationUrl || govtData.notificationPdfUrl, 'Notification PDF', <FileText size={18} color={currentTheme.colors.primary} />)}
-            {renderLinkButton(govtData.syllabusUrl, 'Exam Syllabus', <BookOpen size={18} color={currentTheme.colors.primary} />)}
-            {renderLinkButton(govtData.previousPapersUrl, 'Previous Papers', <ListTodo size={18} color={currentTheme.colors.primary} />)}
-            {renderLinkButton(govtData.admitCardUrl, 'Download Admit Card', <AlertCircle size={18} color={currentTheme.colors.primary} />)}
-            {renderLinkButton(govtData.resultUrl, 'Check Results', <Trophy size={18} color={currentTheme.colors.primary} />)}
-            {renderLinkButton(govtData.officialWebsiteUrl || opportunity?.companyWebsite, 'Official Website', <ExternalLink size={18} color={currentTheme.colors.primary} />)}
-          </View>
-        </Section>
-      </View>
-    );
-  };
 
   if ((!opportunity && loading) || isTransitioning) {
     return (
@@ -1446,64 +330,52 @@ const GovtJobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props)
     <Screen safe={false}>
       <StatusBar barStyle={currentTheme.mode === 'dark' ? 'light-content' : 'dark-content'} />
 
-      {/* Floating Header */}
-      <Animated.View 
-        pointerEvents={isScrolled ? 'auto' : 'none'}
-        style={[
-        styles.stickyHeader,
-        {
-          opacity: headerOpacity,
-          height: insets.top + 90,
-          transform: [{ translateY: headerTranslateY }],
-          paddingTop: insets.top + 10,
-          backgroundColor: currentTheme.colors.background,
-          justifyContent: 'center',
+      <TopBar
+        title={isScrolled ? opportunity.title : undefined}
+        showBack
+        onBack={handleBack}
+        withSafeAreaInset
+        rightSlot={
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <TouchableOpacity
+              onPress={handleToggleSave}
+              style={styles.controlBtn}
+              accessibilityRole="button"
+              accessibilityLabel={isSaved(opportunity.id) ? 'Remove from saved' : 'Save opportunity'}
+              accessibilityState={{ selected: isSaved(opportunity.id) }}
+            >
+              <Bookmark
+                size={20}
+                color={isSaved(opportunity.id) ? currentTheme.colors.primary : currentTheme.colors.text}
+                fill={isSaved(opportunity.id) ? currentTheme.colors.primary : 'transparent'}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleOpenShare}
+              style={styles.controlBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Share opportunity"
+            >
+              <Share2 size={20} color={currentTheme.colors.text} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setMenuVisible(true)}
+              style={styles.controlBtn}
+              accessibilityRole="button"
+              accessibilityLabel="More options"
+            >
+              <MoreVertical size={20} color={currentTheme.colors.text} />
+            </TouchableOpacity>
+          </View>
         }
-      ]}>
-        <PremiumHeader
-            title={opportunity.title}
-            compact
-            titleStyle={{ fontSize: mScale(24), fontWeight: '900', lineHeight: 28 }}
-            showBack
-            onBack={handleBack}
-            rightSlot={
-                <View style={{ flexDirection: 'row', gap: mScale(4), alignItems: 'center' }}>
-                    <TouchableOpacity onPress={() => setMenuVisible(true)} style={styles.iconBtn}>
-                        <MoreVertical size={mScale(20)} color={currentTheme.colors.text} />
-                    </TouchableOpacity>
-                </View>
-            }
-        />
-      </Animated.View>
-
-      {/* Static Overlays (Buttons always visible) */}
-      <View style={[styles.staticControls, { top: insets.top + 10 }]}>
-         <TouchableOpacity onPress={handleBack} style={[styles.controlBtn, { backgroundColor: 'transparent' }]}>
-            <ChevronLeft size={24} color={currentTheme.colors.text} />
-         </TouchableOpacity>
-         <View style={{ flexDirection: 'row', gap: 10 }}>
-            <TouchableOpacity onPress={handleToggleSave} style={[styles.controlBtn, { backgroundColor: 'transparent' }]}>
-                <Bookmark
-                    size={20}
-                    color={isSaved(opportunity.id) ? currentTheme.colors.primary : currentTheme.colors.text}
-                    fill={isSaved(opportunity.id) ? currentTheme.colors.primary : 'transparent'}
-                />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={handleOpenShare} style={[styles.controlBtn, { backgroundColor: 'transparent' }]}>
-                <Share2 size={20} color={currentTheme.colors.text} />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setMenuVisible(true)} style={[styles.controlBtn, { backgroundColor: 'transparent' }]}>
-                <MoreVertical size={20} color={currentTheme.colors.text} />
-            </TouchableOpacity>
-         </View>
-      </View>
+      />
 
       <Animated.ScrollView
         onScroll={Animated.event(
             [{ nativeEvent: { contentOffset: { y: scrollY } } }],
             { 
               useNativeDriver: true,
-              listener: (event: any) => {
+              listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
                 const y = event.nativeEvent.contentOffset.y;
                 if (y > 20 && !isScrolledRef.current) {
                   isScrolledRef.current = true;
@@ -1515,15 +387,11 @@ const GovtJobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props)
               }
             }
         )}
-        onScrollBeginDrag={shrinkFab}
-        onMomentumScrollBegin={shrinkFab}
-        onMomentumScrollEnd={expandFab}
-        onScrollEndDrag={expandFab}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 120 }]}
       >
         <View style={styles.container}>
             {/* Hero Section */}
@@ -1585,7 +453,7 @@ const GovtJobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props)
                                 </View>
                                 {(opportunity.clicksCount || 0) > 200 && (
                                     <View style={[styles.typeBadge, { backgroundColor: alpha(currentTheme.colors.error, 0.1), borderColor: alpha(currentTheme.colors.error, 0.2), borderWidth: 1 }]}>
-                                        <Text style={[styles.typeText, { color: currentTheme.colors.error }]}>🔥 Trending</Text>
+                                        <Text style={[styles.typeText, { color: currentTheme.colors.error }]}> Trending</Text>
                                     </View>
                                 )}
                                 {(() => {
@@ -1601,11 +469,11 @@ const GovtJobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props)
                                 })()}
                                 {(() => {
                                     const isReferral = !!opportunity.referredByUsername;
-                                    const sharedBy = opportunity.referredByUsername || (opportunity.user as any)?.username || (opportunity.rawIngestions?.[0] as any)?.creator?.username;
+                                    const sharedBy = opportunity.referredByUsername || opportunity.user?.username || opportunity.rawIngestions?.[0]?.creator?.username;
                                     if (!sharedBy) return null;
                                     
                                     // Use a darker yellow/orange for light mode or fallback to primary if yellow is completely unreadable
-                                    const warningColor = currentTheme.mode === 'dark' ? currentTheme.colors.warning : '#A16207';
+                                    const warningColor = currentTheme.mode === 'dark' ? currentTheme.colors.warning : /* exempt: light-mode contrast amber; light warning token fails at badge size */ '#A16207';
                                     const badgeColor = isReferral ? currentTheme.colors.success : warningColor;
                                     const badgeText = isReferral ? `Referred by @${sharedBy}` : `Shared by @${sharedBy}`;
                                     return (
@@ -1756,7 +624,7 @@ const GovtJobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props)
               </Animated.View>
             )}
 
-            {/* Government Quick Stats Grid */}
+            {/* MetaGrid (2-col): vacancies, pay level, fee, apply mode (govt fields as already data-bound) */}
             {govt && (
                 <Animated.View style={{ opacity: fadeAnim2, transform: [{ translateY: fadeAnim2.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] }}>
                     <SurfaceCard style={styles.detailCard}>
@@ -1806,6 +674,42 @@ const GovtJobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props)
                             </View>
                         </View>
                     </SurfaceCard>
+                </Animated.View>
+            )}
+
+            {opportunity.description && (
+                <Animated.View style={{ opacity: fadeAnim3, transform: [{ translateY: fadeAnim3.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] }}>
+                    <Section title="About">
+                        <SurfaceCard style={styles.descCard}>
+                            <RichText
+                                text={opportunity.description}
+                                style={[styles.description, { color: currentTheme.colors.textMuted }]}
+                                linkStyle={{ color: accent }}
+                            />
+                        </SurfaceCard>
+                    </Section>
+                </Animated.View>
+            )}
+
+            {opportunity.requiredSkills && opportunity.requiredSkills.length > 0 && (
+                <Animated.View style={{ opacity: fadeAnim3, transform: [{ translateY: fadeAnim3.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] }}>
+                    <Section title="Skills">
+                        <SurfaceCard style={styles.descCard}>
+                            <View style={styles.tagCloud}>
+                                {opportunity.requiredSkills.map((skill, index) => (
+                                    <TouchableOpacity
+                                        key={`${skill}-${index}`}
+                                        onPress={() => navigation.push('SkillSearch', { skill })}
+                                        style={[styles.skillTag, { backgroundColor: alpha(currentTheme.colors.text, 0.04), borderColor: alpha(currentTheme.colors.border, 0.3) }]}
+                                    >
+                                        <Text style={[styles.skillTagText, { color: currentTheme.colors.text }]}>
+                                            {toTitleCase(skill)}
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                        </SurfaceCard>
+                    </Section>
                 </Animated.View>
             )}
 
@@ -1965,54 +869,73 @@ const GovtJobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props)
         </View>
       </Animated.ScrollView>
 
-      {/* Floating Action FAB */}
-      {opportunity.applyLink && opportunity.applyLink.trim().length > 0 && (() => {
+      {/* Sticky bottom action bar: Save, Apply phase action (primary flex), Share */}
+      {(() => {
         const phaseAction = getPhaseAction();
         return (
-          <Animated.View
-              style={[
-                  styles.fabContainer,
-                  {
-                      bottom: insets.bottom + 20,
-                      width: fabAnim.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [56, !phaseAction.enabled ? 208 : 168]
-                      }),
-                      opacity: !phaseAction.enabled ? 0.8 : 1
-                  }
-              ]}
+          <View
+            style={[
+              styles.stickyActionBar,
+              {
+                backgroundColor: currentTheme.colors.elevated,
+                borderTopColor: currentTheme.colors.borderHairline,
+                paddingBottom: Math.max(insets.bottom, SPACING.sm),
+              },
+            ]}
           >
-              <TouchableOpacity
-                  activeOpacity={0.9}
-                  disabled={!phaseAction.enabled}
-                  style={[
-                      styles.applyFab, 
-                      { backgroundColor: phaseAction.color }
-                  ]}
-                  onPress={async () => {
-                      if (phaseAction.url) {
-                          void openExternalURL(phaseAction.url);
-                      }
-                  }}
+            <TouchableOpacity
+              onPress={handleToggleSave}
+              style={[styles.stickyIconBtn, { backgroundColor: currentTheme.colors.surfaceMuted, borderColor: currentTheme.colors.borderHairline }]}
+              accessibilityRole="button"
+              accessibilityLabel={isSaved(opportunity.id) ? 'Remove from saved' : 'Save opportunity'}
+              accessibilityState={{ selected: isSaved(opportunity.id) }}
+            >
+              <Bookmark
+                size={20}
+                color={isSaved(opportunity.id) ? currentTheme.colors.primary : currentTheme.colors.text}
+                fill={isSaved(opportunity.id) ? currentTheme.colors.primary : 'transparent'}
+              />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.9}
+              disabled={!phaseAction.enabled}
+              style={[
+                styles.stickyApplyBtn,
+                {
+                  backgroundColor: phaseAction.enabled ? accent : phaseAction.color,
+                  opacity: phaseAction.enabled && phaseAction.url ? 1 : 0.7,
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={phaseAction.label}
+              accessibilityState={{ disabled: !phaseAction.enabled || !phaseAction.url }}
+              onPress={async () => {
+                  if (phaseAction.url) {
+                      void openExternalURL(phaseAction.url);
+                  }
+              }}
+            >
+              <Text
+                style={[styles.stickyApplyText, { color: phaseAction.enabled ? accentInk : currentTheme.colors.background }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
               >
-                  <Animated.View style={{
-                      position: 'absolute',
-                      left: 0,
-                      right: 38,
-                      height: 56,
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      opacity: fabAnim,
-                  }}>
-                      <Text style={[styles.applyFabText, { color: currentTheme.colors.background }]} numberOfLines={1}>
-                          {phaseAction.label}
-                      </Text>
-                  </Animated.View>
-                  <View style={styles.fabIconWrapper}>
-                      <ExternalLink size={20} color={currentTheme.colors.background} />
-                  </View>
-              </TouchableOpacity>
-          </Animated.View>
+                {phaseAction.label}
+              </Text>
+              <ExternalLink size={18} color={phaseAction.enabled ? accentInk : currentTheme.colors.background} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={handleOpenShare}
+              style={[styles.stickyIconBtn, { backgroundColor: currentTheme.colors.surfaceMuted, borderColor: currentTheme.colors.borderHairline }]}
+              accessibilityRole="button"
+              accessibilityLabel="Share opportunity"
+            >
+              <Share2 size={20} color={currentTheme.colors.text} />
+            </TouchableOpacity>
+          </View>
         );
       })()}
 
@@ -2125,7 +1048,7 @@ const styles = StyleSheet.create({
     },
     scrollContent: {
         paddingBottom: 150,
-        paddingTop: Platform.OS === 'ios' ? 100 : 80,
+        paddingTop: SPACING.sm,
     },
     iconBtn: {
         width: 48,
@@ -2189,10 +1112,10 @@ const styles = StyleSheet.create({
         gap: 16,
     },
     title: {
-        fontSize: 34,
-        fontWeight: '900',
+        fontSize: 28,
+        fontWeight: '800',
         letterSpacing: -0.5,
-        lineHeight: 40,
+        lineHeight: 34,
     },
     matchIndicator: {
         width: mScale(52),
@@ -2354,6 +1277,42 @@ const styles = StyleSheet.create({
         position: 'absolute',
         right: 18,
         top: 18,
+    },
+    stickyActionBar: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 1000,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: SPACING.sm,
+        paddingHorizontal: 20,
+        paddingTop: SPACING.sm,
+        borderTopWidth: StyleSheet.hairlineWidth,
+    },
+    stickyIconBtn: {
+        width: 48,
+        height: 52,
+        borderRadius: 16,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    stickyApplyBtn: {
+        flex: 1,
+        height: 52,
+        borderRadius: 9999,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: SPACING.sm,
+        paddingHorizontal: SPACING.md,
+    },
+    stickyApplyText: {
+        fontSize: 16,
+        fontWeight: '800',
+        letterSpacing: 0.3,
     },
     similarList: {
         gap: 12,

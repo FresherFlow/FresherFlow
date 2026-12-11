@@ -31,6 +31,7 @@ import { useSavedItems } from '@/hooks/useSavedItems';
 import { Screen } from '@/system/layout/Layout';
 import { SurfaceCard, SecondaryHeader } from '@/system/components/PremiumPrimitives';
 import { CommentSection } from '@/system/components/CommentSection';
+import { getDomainFromUrl, getDomainInfo } from './resourcesDirectoryUtils';
 
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ResourceCollectionDetail'>;
@@ -46,20 +47,6 @@ export const ResourceCollectionDetailScreen: React.FC<Props> = ({ route, navigat
   const collection = useMemo(() => {
     return resources.find(r => r.id === collectionId);
   }, [resources, collectionId]);
-
-  const getDomainInfo = (urlStr: string) => {
-    try {
-      const normalized = urlStr.indexOf('://') !== -1 ? urlStr : `https://${urlStr}`;
-      const parsed = new URL(normalized);
-      return {
-        host: parsed.hostname.toLowerCase(),
-        pathname: parsed.pathname.toLowerCase(),
-        search: parsed.search.toLowerCase()
-      };
-    } catch {
-      return { host: '', pathname: '', search: '' };
-    }
-  };
 
   // Handle URL opening
   const handleOpenLink = async (url: string) => {
@@ -79,17 +66,10 @@ export const ResourceCollectionDetailScreen: React.FC<Props> = ({ route, navigat
     }
   };
 
-  const getDomainFromUrl = (url: string): string => {
-    try {
-      return url.replace(/^(https?:\/\/)?(www\.)?/, '').split('/')[0];
-    } catch {
-      return 'link';
-    }
-  };
-
   const getColorByUrl = (url: string, type?: string) => {
     const { host, pathname } = getDomainInfo(url);
     const hostParts = host.split('.');
+    // Exempt: per-resource-type data colours (video/pdf/roadmap/file/other); no token matches in both modes.
     let hex = currentTheme.colors.primary;
     if (type === 'YOUTUBE' || host === 'youtube.com' || host === 'www.youtube.com' || host === 'youtu.be') {
       hex = '#EF4444';

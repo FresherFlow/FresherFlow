@@ -23,7 +23,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Onboarding' | any>;
 
 export const OnboardingScreen: React.FC<Props> = ({ navigation, route }) => {
     const { currentTheme } = useTheme();
-    const { user, isAuthenticated, skipUsernameSetup, isSyncing, loginAnonymously, skipUsername } = useAuthStore() as any;
+    const { user, isAuthenticated, skipUsernameSetup, isSyncing, loginAnonymously, skipUsername } = useAuthStore();
 
     const [step, setStep] = useState<number>(0);
     const [skippingAuth, setSkippingAuth] = useState(false);
@@ -61,9 +61,7 @@ export const OnboardingScreen: React.FC<Props> = ({ navigation, route }) => {
         setSkippingAuth(true);
         haptic.light();
         try {
-            if (loginAnonymously) {
-                await loginAnonymously();
-            }
+            await loginAnonymously();
             setStep(1);
         } catch (err) {
             setStep(1);
@@ -75,9 +73,7 @@ export const OnboardingScreen: React.FC<Props> = ({ navigation, route }) => {
     // Handle skip Username handle
     const handleSkipUsername = () => {
         haptic.medium();
-        if (skipUsername) {
-            skipUsername();
-        }
+        skipUsername();
         void handleFinishOnboarding();
     };
 

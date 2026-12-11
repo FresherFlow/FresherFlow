@@ -250,7 +250,7 @@ const FeedbackScreen: React.FC<Props> = memo(({ navigation }: Props) => {
                                                     styles.ratingText, 
                                                     { color: isActive ? currentTheme.colors.background : currentTheme.colors.text }
                                                 ]}>
-                                                    {v === 5 ? '🔥' : v === 4 ? '😊' : v === 3 ? '😐' : v === 2 ? '☹️' : '💩'}
+                                                    {v === 5 ? '' : v === 4 ? '' : v === 3 ? '' : v === 2 ? '️' : ''}
                                                 </Text>
                                                 <Text style={[
                                                     styles.ratingNum, 

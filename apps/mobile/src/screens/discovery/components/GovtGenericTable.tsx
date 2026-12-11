@@ -4,57 +4,52 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { alpha } from '@/theme';
 import { Section } from '@/system/layout/Layout';
 import { SurfaceCard } from '@/system/components/PremiumPrimitives';
+import { createTableCellWidthGetter } from './tableWidth';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-interface TableData {
+// Mirrors VacancyTableData in GovtVacanciesSection/GovtJobDetailScreen,
+// plus the optional title this generic table reads. Callers pass the raw
+// JSON field (object or JSON string) as unknown; it is narrowed below.
+interface GenericTableData {
   columns: string[];
-  rows: any[][];
+  rows: unknown[][];
   title?: string;
   notes?: string;
 }
 
 interface Props {
-  tableDataInput: any;
+  tableDataInput: unknown;
   sectionTitle: string;
 }
-
-const getColumnWidth = (colName: string) => {
-  const name = colName.toLowerCase();
-  if (name.includes('subject') || name.includes('topic') || name.includes('syllabus') || name.includes('description') || name.includes('paper')) {
-    return 180;
-  }
-  if (name.includes('state') || name.includes('cadre') || name.includes('branch') || name.includes('post') || name.includes('department')) {
-    return 120;
-  }
-  if (name.includes('language') || name.includes('entry') || name.includes('commission') || name.includes('railway') || name.includes('mode')) {
-    return 100;
-  }
-  return 75;
-};
 
 export const GovtGenericTable: React.FC<Props> = memo(({ tableDataInput, sectionTitle }) => {
   const { currentTheme } = useTheme();
 
   if (!tableDataInput) return null;
-  let tableData = tableDataInput;
+  let parsed: unknown = tableDataInput;
   if (typeof tableDataInput === 'string') {
     try {
-      tableData = JSON.parse(tableDataInput);
+      parsed = JSON.parse(tableDataInput);
     } catch {
       return null;
     }
   }
 
-  if (!tableData || !Array.isArray(tableData.columns) || !Array.isArray(tableData.rows)) return null;
-  const columns = tableData.columns as string[];
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    Array.isArray(parsed) ||
+    !Array.isArray((parsed as { columns?: unknown }).columns) ||
+    !Array.isArray((parsed as { rows?: unknown }).rows)
+  ) return null;
+  const tableData = parsed as GenericTableData;
+  const columns = tableData.columns;
   const title = tableData.title || sectionTitle;
   const notes = tableData.notes;
 
-  const totalColWidth = columns.reduce((sum: number, col: string) => sum + getColumnWidth(col), 0);
   const availableWidth = SCREEN_WIDTH - 48;
-  const scaleFactor = totalColWidth < availableWidth ? (availableWidth / totalColWidth) : 1;
-  const getCellWidth = (col: string) => getColumnWidth(col) * scaleFactor;
+  const getCellWidth = createTableCellWidthGetter(columns, availableWidth);
 
   return (
     <Section title={title}>
@@ -71,13 +66,13 @@ export const GovtGenericTable: React.FC<Props> = memo(({ tableDataInput, section
                 );
               })}
             </View>
-            {tableData.rows.map((row: any[], rowIdx: number) => (
+            {tableData.rows.map((row, rowIdx: number) => (
               <View key={`g_row_${rowIdx}`} style={[
                 styles.tableBodyRow,
                 { borderBottomColor: alpha(currentTheme.colors.border, 0.05) },
                 rowIdx % 2 === 1 && { backgroundColor: alpha(currentTheme.colors.text, 0.01) }
               ]}>
-                {row.map((cell: any, cellIdx: number) => {
+                {row.map((cell, cellIdx: number) => {
                   const colName = columns[cellIdx] || '';
                   const width = getCellWidth(colName);
                   return (

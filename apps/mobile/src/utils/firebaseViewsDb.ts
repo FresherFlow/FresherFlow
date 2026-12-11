@@ -1,19 +1,13 @@
 import { getFirebaseDatabaseUrl } from '@/config/firebase';
+import type { FirebaseDbInstance } from './firebaseDbCompat';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyRef = any;
+let databaseInstance: FirebaseDbInstance | null | undefined;
+let serverValue: { increment: (delta: number) => unknown } | null | undefined;
 
-type DatabaseInstance = {
-  ref: (path: string) => AnyRef;
-};
-
-let databaseInstance: any;
-let serverValue: any;
-
-function getDb(): DatabaseInstance | null {
+function getDb(): FirebaseDbInstance | null {
   if (databaseInstance !== undefined) return databaseInstance;
   try {
-    const { createFirebaseDb, firebaseIncrement } = require('./firebaseDbCompat');
+    const { createFirebaseDb, firebaseIncrement } = require('./firebaseDbCompat') as typeof import('./firebaseDbCompat');
     serverValue = { increment: firebaseIncrement };
     databaseInstance = createFirebaseDb(getFirebaseDatabaseUrl());
   } catch (error) {
@@ -97,15 +91,16 @@ export function subscribeToFirebaseJobStats(
   try {
     const ref = database.ref(`/stats/${jobId}`);
 
-    ref.on('value', (snapshot: AnyRef) => {
+    ref.on('value', (snapshot) => {
       if (!settled) {
         settled = true;
         clearTimeout(timeout);
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const val = snapshot.val() as any;
-      const views = val?.views ?? 0;
-      const applied = val?.applied ?? 0;
+      const raw: unknown = snapshot.val();
+      const val: { views?: unknown; applied?: unknown } =
+        raw && typeof raw === 'object' ? (raw as { views?: unknown; applied?: unknown }) : {};
+      const views = typeof val.views === 'number' ? val.views : 0;
+      const applied = typeof val.applied === 'number' ? val.applied : 0;
       onUpdate({ views, applied });
     });
 
@@ -141,15 +136,16 @@ export function subscribeToGlobalStats(
   try {
     const ref = database.ref('/stats/global');
 
-    ref.on('value', (snapshot: AnyRef) => {
+    ref.on('value', (snapshot) => {
       if (!settled) {
         settled = true;
         clearTimeout(timeout);
       }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const val = snapshot.val() as any;
-      const downloads = val?.downloads ?? 0;
-      const activeUsers = val?.activeUsers ?? 0;
+      const raw: unknown = snapshot.val();
+      const val: { downloads?: unknown; activeUsers?: unknown } =
+        raw && typeof raw === 'object' ? (raw as { downloads?: unknown; activeUsers?: unknown }) : {};
+      const downloads = typeof val.downloads === 'number' ? val.downloads : 0;
+      const activeUsers = typeof val.activeUsers === 'number' ? val.activeUsers : 0;
       onUpdate({ downloads, activeUsers });
     });
 

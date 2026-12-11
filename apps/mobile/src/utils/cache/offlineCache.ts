@@ -13,6 +13,8 @@ const getCOMPANIES_CACHE_KEY = () => getSectorKey('fresherflow_companies_cache',
 const getALERTS_CACHE_KEY = () => getSectorKey('fresherflow_alerts_cache', getActiveSector());
 const getDETAIL_CACHE_PREFIX = () => getSectorKey('fresherflow_detail_cache_', getActiveSector());
 const getCOMPANY_JOBS_CACHE_PREFIX = () => getSectorKey('fresherflow_company_jobs_cache_', getActiveSector());
+const getCompanyJobsCacheKey = (companyName: string) =>
+    `${getCOMPANY_JOBS_CACHE_PREFIX()}${companyName.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
 const getLAST_SYNC_KEY = () => getSectorKey('fresherflow_last_sync_timestamp', getActiveSector());
 const getFEED_BUILT_AT_KEY = () => getSectorKey('fresherflow_feed_built_at', getActiveSector());
 const getTRACKER_CACHE_KEY = () => getSectorKey('fresherflow_tracker_cache', getActiveSector());
@@ -20,6 +22,32 @@ const getCONTRIBUTIONS_CACHE_KEY = () => getSectorKey('fresherflow_contributions
 const getINVITES_CACHE_KEY = () => getSectorKey('fresherflow_invites_cache', getActiveSector());
 const getREPORTED_JOBS_KEY = () => getSectorKey('fresherflow_reported_jobs', getActiveSector());
 const getSIMILAR_CACHE_PREFIX = () => getSectorKey('fresherflow_similar_cache_', getActiveSector());
+
+/**
+ * Shared JSON cache access for the sector-scoped save/read wrappers below.
+ *
+ * 'getJSON' / 'setJSON' (see '../storage') own serialization: 'setJSON' stores
+ * 'JSON.stringify(value)' and 'getJSON' returns 'JSON.parse(...)' or 'null' on a
+ * miss/corrupt entry, so reads here keep the exact same 'null' fallback.
+ * Callers evaluate their sector-scoped key getter at call time, preserving
+ * live sector scoping.
+ */
+const saveJson = (key: string, value: unknown): void => {
+    setJSON(key, value);
+};
+
+const readJson = <T>(key: string): T | null => getJSON<T>(key);
+
+/**
+ * Writes '{ ...payload, timestamp: Date.now() }' - timestamp last, matching the
+ * object literals these wrappers previously built inline (including key order
+ * and overwriting any 'timestamp' already present in 'payload').
+ * Callers whose cache uses a different timestamp field (detail '_cachedAt')
+ * stay local and do not use this helper.
+ */
+const saveTimestampedJson = (key: string, payload: Record<string, unknown>): void => {
+    saveJson(key, { ...payload, timestamp: Date.now() });
+};
 
 /**
  * A cached feed older than this is reported as stale in the UI.
@@ -181,60 +209,29 @@ export const isFeedCacheStale = (sector?: JobSector): boolean => {
     return age !== null && age > FEED_CACHE_STALE_AFTER_MS;
 };
 
-export const saveSharesCache = async (shares: unknown[], resources: unknown[], stats: unknown) => {
-    const cache = {
-        items: shares,
-        resources,
-        stats,
-        timestamp: Date.now(),
-    };
-    setJSON(getSHARES_CACHE_KEY(), cache);
-};
+export const saveSharesCache = async (shares: unknown[], resources: unknown[], stats: unknown) =>
+    saveTimestampedJson(getSHARES_CACHE_KEY(), { items: shares, resources, stats });
 
-export const readSharesCache = async (): Promise<{ items: unknown[], resources?: unknown[], stats: unknown, timestamp: number } | null> => {
-    return getJSON(getSHARES_CACHE_KEY());
-};
+export const readSharesCache = async (): Promise<{ items: unknown[], resources?: unknown[], stats: unknown, timestamp: number } | null> =>
+    readJson<{ items: unknown[], resources?: unknown[], stats: unknown, timestamp: number }>(getSHARES_CACHE_KEY());
 
-export const saveCompaniesCache = async (companies: unknown[]) => {
-    const cache = {
-        items: companies,
-        timestamp: Date.now(),
-    };
-    setJSON(getCOMPANIES_CACHE_KEY(), cache);
-};
+export const saveCompaniesCache = async (companies: unknown[]) =>
+    saveTimestampedJson(getCOMPANIES_CACHE_KEY(), { items: companies });
 
-export const readCompaniesCache = async (): Promise<{ items: unknown[], timestamp: number } | null> => {
-    return getJSON(getCOMPANIES_CACHE_KEY());
-};
+export const readCompaniesCache = async (): Promise<{ items: unknown[], timestamp: number } | null> =>
+    readJson<{ items: unknown[], timestamp: number }>(getCOMPANIES_CACHE_KEY());
 
-export const saveAlertsCache = async (alerts: unknown[], unreadCount: number) => {
-    const cache = {
-        items: alerts,
-        unreadCount,
-        timestamp: Date.now(),
-    };
-    setJSON(getALERTS_CACHE_KEY(), cache);
-};
+export const saveAlertsCache = async (alerts: unknown[], unreadCount: number) =>
+    saveTimestampedJson(getALERTS_CACHE_KEY(), { items: alerts, unreadCount });
 
-export const readAlertsCache = async (): Promise<{ items: unknown[], unreadCount: number, timestamp: number } | null> => {
-    return getJSON(getALERTS_CACHE_KEY());
-};
+export const readAlertsCache = async (): Promise<{ items: unknown[], unreadCount: number, timestamp: number } | null> =>
+    readJson<{ items: unknown[], unreadCount: number, timestamp: number }>(getALERTS_CACHE_KEY());
 
-export const saveCompanyJobsCache = async (companyName: string, jobs: Opportunity[]) => {
-    const slug = companyName.toLowerCase().replace(/[^a-z0-9]/g, '_');
-    const key = `${getCOMPANY_JOBS_CACHE_PREFIX()}${slug}`;
-    const cache = {
-        items: jobs,
-        timestamp: Date.now(),
-    };
-    setJSON(key, cache);
-};
+export const saveCompanyJobsCache = async (companyName: string, jobs: Opportunity[]) =>
+    saveTimestampedJson(getCompanyJobsCacheKey(companyName), { items: jobs });
 
-export const readCompanyJobsCache = async (companyName: string): Promise<{ items: Opportunity[], timestamp: number } | null> => {
-    const slug = companyName.toLowerCase().replace(/[^a-z0-9]/g, '_');
-    const key = `${getCOMPANY_JOBS_CACHE_PREFIX()}${slug}`;
-    return getJSON(key);
-};
+export const readCompanyJobsCache = async (companyName: string): Promise<{ items: Opportunity[], timestamp: number } | null> =>
+    readJson<{ items: Opportunity[], timestamp: number }>(getCompanyJobsCacheKey(companyName));
 
 export const saveDetailCache = async (opportunity: Opportunity) => {
     const cache = {
@@ -260,13 +257,8 @@ export interface SimilarCache {
     timestamp: number;
 }
 
-export const saveSimilarCache = async (opportunityId: string, opportunities: Opportunity[]) => {
-    const cache: SimilarCache = {
-        opportunities,
-        timestamp: Date.now(),
-    };
-    setJSON(`${getSIMILAR_CACHE_PREFIX()}${opportunityId}`, cache);
-};
+export const saveSimilarCache = async (opportunityId: string, opportunities: Opportunity[]) =>
+    saveTimestampedJson(`${getSIMILAR_CACHE_PREFIX()}${opportunityId}`, { opportunities });
 
 export const readSimilarCache = async (opportunityId: string, maxAgeMs = 24 * 60 * 60 * 1000): Promise<SimilarCache | null> => {
     const cached = await getJSON<SimilarCache>(`${getSIMILAR_CACHE_PREFIX()}${opportunityId}`);
@@ -358,48 +350,26 @@ export const clearAllCache = async () => {
     storage.clearAll();
     if (__DEV__) { console.log(`[OfflineCache] Successfully cleared all MMKV storage`) }
 };
-export const saveTrackerCache = async (actions: unknown[]) => {
-    const cache = {
-        items: actions,
-        timestamp: Date.now(),
-    };
-    setJSON(getTRACKER_CACHE_KEY(), cache);
-};
+export const saveTrackerCache = async (actions: unknown[]) =>
+    saveTimestampedJson(getTRACKER_CACHE_KEY(), { items: actions });
 
-export const readTrackerCache = async (): Promise<{ items: unknown[], timestamp: number } | null> => {
-    return getJSON(getTRACKER_CACHE_KEY());
-};
+export const readTrackerCache = async (): Promise<{ items: unknown[], timestamp: number } | null> =>
+    readJson<{ items: unknown[], timestamp: number }>(getTRACKER_CACHE_KEY());
 
-export const readTrackerCacheSync = (): { items: unknown[], timestamp: number } | null => {
-    return getJSON(getTRACKER_CACHE_KEY());
-};
+export const readTrackerCacheSync = (): { items: unknown[], timestamp: number } | null =>
+    readJson<{ items: unknown[], timestamp: number }>(getTRACKER_CACHE_KEY());
 
-export const saveContributionsCache = async (contributions: unknown[], user: unknown) => {
-    const cache = {
-        items: contributions,
-        user,
-        timestamp: Date.now(),
-    };
-    setJSON(getCONTRIBUTIONS_CACHE_KEY(), cache);
-};
+export const saveContributionsCache = async (contributions: unknown[], user: unknown) =>
+    saveTimestampedJson(getCONTRIBUTIONS_CACHE_KEY(), { items: contributions, user });
 
-export const readContributionsCache = async (): Promise<{ items: unknown[], user: unknown, timestamp: number } | null> => {
-    return getJSON(getCONTRIBUTIONS_CACHE_KEY());
-};
+export const readContributionsCache = async (): Promise<{ items: unknown[], user: unknown, timestamp: number } | null> =>
+    readJson<{ items: unknown[], user: unknown, timestamp: number }>(getCONTRIBUTIONS_CACHE_KEY());
 
-export const saveInvitesCache = async (invites: unknown[], stats: unknown, metadata: Record<string, unknown>) => {
-    const cache = {
-        items: invites,
-        stats,
-        ...metadata,
-        timestamp: Date.now(),
-    };
-    setJSON(getINVITES_CACHE_KEY(), cache);
-};
+export const saveInvitesCache = async (invites: unknown[], stats: unknown, metadata: Record<string, unknown>) =>
+    saveTimestampedJson(getINVITES_CACHE_KEY(), { items: invites, stats, ...metadata });
 
-export const readInvitesCache = async (): Promise<{ items: unknown[], stats: unknown, timestamp: number } | null> => {
-    return getJSON(getINVITES_CACHE_KEY());
-};
+export const readInvitesCache = async (): Promise<{ items: unknown[], stats: unknown, timestamp: number } | null> =>
+    readJson<{ items: unknown[], stats: unknown, timestamp: number }>(getINVITES_CACHE_KEY());
 
 export const saveReportedJobLocally = (opportunityId: string) => {
     const reported = getJSON<string[]>(getREPORTED_JOBS_KEY()) || [];

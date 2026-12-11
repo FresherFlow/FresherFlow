@@ -7,8 +7,11 @@ import {
   TouchableOpacity,
   StatusBar,
   Platform,
+  type NativeSyntheticEvent,
+  type NativeScrollEvent,
 } from 'react-native';
-import { FlashList } from '@shopify/flash-list';
+import { Opportunity } from '@fresherflow/types';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Search from 'lucide-react-native/dist/esm/icons/search';
 import X from 'lucide-react-native/dist/esm/icons/x';
@@ -40,7 +43,7 @@ interface CompanyListItem {
   name: string;
   logoUrl?: string;
   website?: string;
-  opportunity: any;
+  opportunity: Opportunity | undefined;
 }
 
 const FollowedCompaniesScreen: React.FC<Props> = memo(({ navigation }: Props) => {
@@ -59,7 +62,7 @@ const FollowedCompaniesScreen: React.FC<Props> = memo(({ navigation }: Props) =>
     }
   }, [hasHydrated, hydrate]);
   const isAnonymous = !user || user.isAnonymous;
-  const listRef = useRef<any>(null);
+  const listRef = useRef<FlashListRef<CompanyListItem>>(null);
   
   const scrollOffset = useRef(0);
   const [showScrollTop, setShowScrollTop] = useState(false);
@@ -76,7 +79,7 @@ const FollowedCompaniesScreen: React.FC<Props> = memo(({ navigation }: Props) =>
   const scrollToTopRef = useRef({ scrollToTop: smoothScrollToTop });
   useScrollToTop(scrollToTopRef);
 
-  const handleScroll = useCallback((event: any) => {
+  const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const currentOffset = event.nativeEvent.contentOffset.y;
     const direction = currentOffset > scrollOffset.current ? 'down' : 'up';
 
@@ -322,7 +325,7 @@ const FollowedCompaniesScreen: React.FC<Props> = memo(({ navigation }: Props) =>
 
         {/* Companies List */}
         <FlashList
-          ref={listRef as any}
+          ref={listRef}
           data={filteredCompanies}
           keyExtractor={(item) => item.key}
           renderItem={renderItem}

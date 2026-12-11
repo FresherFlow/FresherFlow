@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useLinkPreview } from '@/hooks/useLinkPreview';
@@ -16,7 +16,7 @@ import { mScale } from '@/system/constants/dimensions';
 
 interface ResourcePreviewCardProps {
     url: string;
-    style?: any;
+    style?: StyleProp<ViewStyle>;
     isSaved?: boolean;
     onSave?: () => void;
     addedByUsername?: string | null;
@@ -58,8 +58,8 @@ function PlatformIcon({ platform, size, color }: { platform: Platform; size: num
 
 function getPlatformConfig(platform: Platform, themeMuted: string, themeText: string): PlatformConfig {
     switch (platform) {
-        case 'youtube': return { color: '#FF0000', label: 'YouTube' };
-        case 'drive':   return { color: '#1FA463', label: 'Google Drive' };
+        case 'youtube': return { color: /* exempt: YouTube brand red */ '#FF0000', label: 'YouTube' };
+        case 'drive':   return { color: /* exempt: Google Drive brand green */ '#1FA463', label: 'Google Drive' };
         case 'github':  return { color: themeText,  label: 'GitHub' };
         case 'notion':  return { color: themeText,  label: 'Notion' };
         default:        return { color: themeMuted,  label: '' };
@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
     },
     image: {
         width: '100%',
-        backgroundColor: '#f0f0f0',
+        backgroundColor: 'transparent',
     },
     content: {
         padding: 12,

@@ -19,10 +19,96 @@ import { openExternalURL } from '@/utils/browser';
 import { parseISO } from 'date-fns/parseISO';
 import { isValid } from 'date-fns/isValid';
 import { format } from 'date-fns/format';
+import { Opportunity } from '@fresherflow/types';
+
+// Precise shapes for the JSON fields read by this section. GovernmentJobDetails
+// types most of these loosely in @fresherflow/types, so narrow to the fields
+// actually rendered here (mirrors the web GovernmentJobDetailView shapes).
+interface ImportantDateItem {
+  label?: string;
+  title?: string;
+  date?: string;
+  description?: string;
+  notes?: string;
+}
+
+interface NormalizedTimelineItem {
+  label: string;
+  date: string;
+  description?: string;
+}
+
+interface FeeRow {
+  category: string;
+  amount: string | number;
+}
+
+interface FeeBreakdownDetails {
+  rows?: FeeRow[];
+  paymentModes?: string[];
+  notes?: string;
+  // Category-keyed fee amounts (e.g. General/OBC/SC) for the legacy map shape.
+  [category: string]: unknown;
+}
+
+interface AgeRelaxationRule {
+  category?: string;
+  relaxation?: string | number;
+  relaxationYears?: string | number;
+  notes?: string;
+}
+
+interface PhysicalStandardRow {
+  category?: string;
+  value?: string | number;
+}
+
+interface PhysicalRunningRow {
+  category?: string;
+  distance?: string | number;
+  time?: string | number;
+  duration?: string | number;
+}
+
+interface PhysicalVisionRow {
+  standard?: string;
+  category?: string;
+  value?: string | number;
+  distant?: string | number;
+  near?: string | number;
+}
+
+interface PhysicalStandardsDetails {
+  height?: PhysicalStandardRow[];
+  chest?: PhysicalStandardRow[];
+  weight?: PhysicalStandardRow[];
+  running?: PhysicalRunningRow[];
+  vision?: PhysicalVisionRow[];
+  medical?: string;
+  notes?: string;
+}
+
+interface GovtOverviewData {
+  requiredDocuments?: string[];
+  importantDates?: ImportantDateItem[] | Record<string, unknown>;
+  feeBreakdown?: FeeBreakdownDetails;
+  ageMin?: number;
+  ageMax?: number;
+  ageRelaxationRules?: AgeRelaxationRule[];
+  physicalStandards?: PhysicalStandardsDetails;
+  notificationPdfUrl?: string;
+  officialNotificationUrl?: string;
+  admitCardUrl?: string;
+  resultUrl?: string;
+  answerKeyUrl?: string;
+  syllabusUrl?: string;
+  previousPapersUrl?: string;
+  officialWebsiteUrl?: string;
+}
 
 interface Props {
-  govtData: any;
-  opportunity: any;
+  govtData: GovtOverviewData;
+  opportunity: Pick<Opportunity, 'companyWebsite'>;
   expiryInfo: { label: string; color: string; type: string } | null;
 }
 
@@ -41,13 +127,13 @@ const dateLabelMap: Record<string, string> = {
 export const GovtOverviewSection: React.FC<Props> = memo(({ govtData, opportunity, expiryInfo }) => {
   const { currentTheme } = useTheme();
 
-  const getNormalizedTimeline = useCallback((importantDates: any) => {
+  const getNormalizedTimeline = useCallback((importantDates: unknown): NormalizedTimelineItem[] => {
     if (!importantDates) return [];
     if (Array.isArray(importantDates)) {
-      return importantDates;
+      return importantDates as NormalizedTimelineItem[];
     }
-    const timeline: { label: string; date: string; description?: string }[] = [];
-    for (const [key, value] of Object.entries(importantDates)) {
+    const timeline: NormalizedTimelineItem[] = [];
+    for (const [key, value] of Object.entries(importantDates as Record<string, unknown>)) {
       if (value !== null && value !== undefined && value !== '') {
         timeline.push({
           label: dateLabelMap[key] || toTitleCase(key.replace(/([A-Z])/g, ' $1')),
@@ -65,16 +151,17 @@ export const GovtOverviewSection: React.FC<Props> = memo(({ govtData, opportunit
     return timeline;
   }, []);
 
-  const getNormalizedFees = useCallback((feeBreakdown: any) => {
+  const getNormalizedFees = useCallback((feeBreakdown: unknown): FeeRow[] => {
     if (!feeBreakdown) return [];
-    if (Array.isArray(feeBreakdown.rows)) {
-      return feeBreakdown.rows;
+    const feeRows = (feeBreakdown as { rows?: unknown }).rows;
+    if (Array.isArray(feeRows)) {
+      return feeRows as FeeRow[];
     }
     if (Array.isArray(feeBreakdown)) {
-      return feeBreakdown;
+      return feeBreakdown as FeeRow[];
     }
-    const normalized: { category: string; amount: string | number }[] = [];
-    for (const [key, value] of Object.entries(feeBreakdown)) {
+    const normalized: FeeRow[] = [];
+    for (const [key, value] of Object.entries(feeBreakdown as Record<string, unknown>)) {
       if (key !== 'rows' && key !== 'paymentModes' && key !== 'notes') {
         normalized.push({
           category: toTitleCase(key.replace(/([A-Z])/g, ' $1')),
@@ -106,7 +193,7 @@ export const GovtOverviewSection: React.FC<Props> = memo(({ govtData, opportunit
     return dateStr;
   }, []);
 
-  const getRelaxationText = (rule: any) => {
+  const getRelaxationText = (rule: AgeRelaxationRule) => {
     if (rule.relaxation) return rule.relaxation;
     if (rule.relaxationYears) return `+${rule.relaxationYears} Years`;
     return '';
@@ -178,7 +265,7 @@ export const GovtOverviewSection: React.FC<Props> = memo(({ govtData, opportunit
       {normalizedDates.length > 0 && (
         <Section title="Recruitment Timeline">
           <SurfaceCard style={styles.timelineCard}>
-            {normalizedDates.map((item: any, idx: number) => {
+            {normalizedDates.map((item, idx) => {
               const isPast = isDatePast(item.date);
               return (
                 <View key={idx} style={[styles.timelineItem, idx === normalizedDates.length - 1 && { borderBottomWidth: 0 }]}>
@@ -214,7 +301,7 @@ export const GovtOverviewSection: React.FC<Props> = memo(({ govtData, opportunit
         <Section title="Application Fee Structure">
           <SurfaceCard style={styles.feeCard}>
             <View style={styles.feeTable}>
-              {normalizedFees.map((item: any, idx: number) => {
+              {normalizedFees.map((item, idx) => {
                 const amountVal = item.amount;
                 const isExempted = amountVal === 0 || String(amountVal).toLowerCase() === 'free' || String(amountVal).toLowerCase() === '0' || String(amountVal).toLowerCase() === 'exempted';
                 const displayAmount = isExempted ? 'Exempted' : (String(amountVal).startsWith('₹') ? amountVal : `₹${amountVal}`);
@@ -271,7 +358,7 @@ export const GovtOverviewSection: React.FC<Props> = memo(({ govtData, opportunit
               <View style={{ marginTop: 16 }}>
                 <Text style={{ fontSize: 12, fontWeight: '700', color: currentTheme.colors.textMuted, marginBottom: 8 }}>Category Relaxation</Text>
                 <View style={{ gap: 8 }}>
-                  {govtData.ageRelaxationRules.map((rule: any, i: number) => (
+                  {govtData.ageRelaxationRules.map((rule, i) => (
                     <View key={i} style={[
                       styles.govtVacancyItem,
                       {
@@ -307,14 +394,14 @@ export const GovtOverviewSection: React.FC<Props> = memo(({ govtData, opportunit
       )}
 
       {/* Physical Standards */}
-      {hasPhysicalStandards && (
+      {hasPhysicalStandards && govtData.physicalStandards && (
         <Section title="Physical Standards & Tests">
           <SurfaceCard style={styles.requirementCard}>
             <View style={{ gap: 16 }}>
               {Array.isArray(govtData.physicalStandards.height) && govtData.physicalStandards.height.length > 0 && (
                 <View style={{ gap: 8 }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: currentTheme.colors.text }}>Height Requirements</Text>
-                  {govtData.physicalStandards.height.map((item: any, i: number) => (
+                  {govtData.physicalStandards.height.map((item, i) => (
                     <View key={`h_${i}`} style={styles.physicalRow}>
                       <Text style={[styles.physicalLabel, { color: currentTheme.colors.textMuted }]}>{item.category}</Text>
                       <Text style={[styles.physicalValue, { color: currentTheme.colors.text }]}>{item.value}</Text>
@@ -325,7 +412,7 @@ export const GovtOverviewSection: React.FC<Props> = memo(({ govtData, opportunit
               {Array.isArray(govtData.physicalStandards.chest) && govtData.physicalStandards.chest.length > 0 && (
                 <View style={{ gap: 8, marginTop: 4 }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: currentTheme.colors.text }}>Chest Measurements (Males)</Text>
-                  {govtData.physicalStandards.chest.map((item: any, i: number) => (
+                  {govtData.physicalStandards.chest.map((item, i) => (
                     <View key={`c_${i}`} style={styles.physicalRow}>
                       <Text style={[styles.physicalLabel, { color: currentTheme.colors.textMuted }]}>{item.category}</Text>
                       <Text style={[styles.physicalValue, { color: currentTheme.colors.text }]}>{item.value}</Text>
@@ -336,7 +423,7 @@ export const GovtOverviewSection: React.FC<Props> = memo(({ govtData, opportunit
               {Array.isArray(govtData.physicalStandards.weight) && govtData.physicalStandards.weight.length > 0 && (
                 <View style={{ gap: 8, marginTop: 4 }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: currentTheme.colors.text }}>Weight Standards</Text>
-                  {govtData.physicalStandards.weight.map((item: any, i: number) => (
+                  {govtData.physicalStandards.weight.map((item, i) => (
                     <View key={`w_${i}`} style={styles.physicalRow}>
                       <Text style={[styles.physicalLabel, { color: currentTheme.colors.textMuted }]}>{item.category}</Text>
                       <Text style={[styles.physicalValue, { color: currentTheme.colors.text }]}>{item.value}</Text>
@@ -347,7 +434,7 @@ export const GovtOverviewSection: React.FC<Props> = memo(({ govtData, opportunit
               {Array.isArray(govtData.physicalStandards.running) && govtData.physicalStandards.running.length > 0 && (
                 <View style={{ gap: 8, marginTop: 4 }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: currentTheme.colors.text }}>Physical Endurance Test (PET)</Text>
-                  {govtData.physicalStandards.running.map((item: any, i: number) => (
+                  {govtData.physicalStandards.running.map((item, i) => (
                     <View key={`r_${i}`} style={styles.physicalRow}>
                       <Text style={[styles.physicalLabel, { color: currentTheme.colors.textMuted }]}>{item.category}</Text>
                       <Text style={[styles.physicalValue, { color: currentTheme.colors.text }]}>
@@ -360,7 +447,7 @@ export const GovtOverviewSection: React.FC<Props> = memo(({ govtData, opportunit
               {Array.isArray(govtData.physicalStandards.vision) && govtData.physicalStandards.vision.length > 0 && (
                 <View style={{ gap: 8, marginTop: 4 }}>
                   <Text style={{ fontSize: 12, fontWeight: '800', color: currentTheme.colors.text }}>Eye Vision Standards</Text>
-                  {govtData.physicalStandards.vision.map((item: any, i: number) => (
+                  {govtData.physicalStandards.vision.map((item, i) => (
                     <View key={`v_${i}`} style={styles.physicalRow}>
                       <Text style={[styles.physicalLabel, { color: currentTheme.colors.textMuted }]}>{item.standard || item.category}</Text>
                       <Text style={[styles.physicalValue, { color: currentTheme.colors.text }]}>{item.value || item.distant || item.near}</Text>

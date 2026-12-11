@@ -10,8 +10,9 @@ import {
     ScrollView,
     FlatList,
     Animated,
+    type NativeSyntheticEvent,
+    type NativeScrollEvent,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FlashList } from '@shopify/flash-list';
 import { PremiumPopup } from '@/system/components/PremiumPopup';
 import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase';
@@ -35,6 +36,7 @@ import { useSectorStore } from '@/store/useSectorStore';
 import { ActionType, Opportunity } from '@fresherflow/types';
 import { Share } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { NavigationProp } from '@react-navigation/native';
 import { RootStackParamList } from '@/navigation/types';
 import { alpha } from '@/theme';
 
@@ -42,9 +44,10 @@ import { alpha } from '@/theme';
 import { Screen } from '@/system/layout/Layout';
 import { SecondaryHeader, SurfaceCard, PremiumRefreshControl } from '@/system/components/PremiumPrimitives';
 import { CompanyLogo } from '@fresherflow/ui/src/CompanyLogo';
-import { SCREEN_WIDTH } from '@/system/constants/dimensions';
+import { SCREEN_WIDTH, SPACING, RADIUS } from '@/system/constants/dimensions';
 import { TrackerStatusSheet, TrackerStatusSheetRef } from '@/system/components/TrackerStatusSheet';
 import { useToast } from '@/contexts/ToastContext';
+import { getStatusLabel, STATUS_COLORS, getRelativeTime } from './applicationTrackerUtils';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ApplicationTracker'>;
 
@@ -63,63 +66,6 @@ const STATUS_ORDER: ActionType[] = [
     ActionType.SELECTED,
     ActionType.REJECTED,
 ];
-
-const STATUS_LABEL: Record<string, string> = {
-    PLANNED: 'Planned',
-    APPLIED: 'Applied',
-    OA: 'Assessed',
-    INTERVIEWED: 'Interview',
-    SELECTED: 'Offer',
-    REJECTED: 'Rejected',
-};
-
-const getStatusLabel = (status: string, isGovt: boolean): string => {
-    if (isGovt) {
-        const GOVT_STATUS_LABEL: Record<string, string> = {
-            PLANNED: 'Notified',
-            APPLIED: 'Applied',
-            OA: 'Written Exam',
-            INTERVIEWED: 'Interview/DV',
-            SELECTED: 'Merit List',
-            REJECTED: 'Not Qualified',
-        };
-        return GOVT_STATUS_LABEL[status] || status;
-    }
-    return STATUS_LABEL[status] || status;
-};
-
-const STATUS_COLORS = (theme: AppTheme) => ({
-    PLANNED: {
-        bg: alpha(theme.colors.textMuted, 0.08),
-        text: theme.colors.textMuted,
-        border: alpha(theme.colors.textMuted, 0.15),
-    },
-    APPLIED: {
-        bg: alpha(theme.colors.indigo || '#6366F1', 0.1),
-        text: theme.colors.indigo || '#6366F1',
-        border: alpha(theme.colors.indigo || '#6366F1', 0.2),
-    },
-    OA: {
-        bg: alpha(theme.colors.accent || '#3B82F6', 0.1),
-        text: theme.colors.accent || '#3B82F6',
-        border: alpha(theme.colors.accent || '#3B82F6', 0.2),
-    },
-    INTERVIEWED: {
-        bg: alpha(theme.colors.warning || '#FBBF24', 0.12),
-        text: theme.colors.warning || '#FBBF24',
-        border: alpha(theme.colors.warning || '#FBBF24', 0.25),
-    },
-    SELECTED: {
-        bg: alpha(theme.colors.success || '#4ADE80', 0.12),
-        text: theme.colors.success || '#4ADE80',
-        border: alpha(theme.colors.success || '#4ADE80', 0.25),
-    },
-    REJECTED: {
-        bg: alpha(theme.colors.error || '#FF5252', 0.08),
-        text: theme.colors.error || '#FF5252',
-        border: alpha(theme.colors.error || '#FF5252', 0.18),
-    },
-});
 
 const getStatusIcon = (status: ActionType, size = 16, color?: string) => {
     switch (status) {
@@ -140,27 +86,6 @@ const getStatusIcon = (status: ActionType, size = 16, color?: string) => {
     }
 };
 
-const getRelativeTime = (dateInput: string | Date | undefined) => {
-    if (!dateInput) return '';
-    try {
-        const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
-        const now = new Date();
-        const diffMs = now.getTime() - date.getTime();
-        const diffMins = Math.floor(diffMs / 60000);
-        const diffHours = Math.floor(diffMs / 3600000);
-        const diffDays = Math.floor(diffMs / 86400000);
-
-        if (diffMins < 1) return 'Just now';
-        if (diffMins < 60) return `${diffMins}m ago`;
-        if (diffHours < 24) return `${diffHours}h ago`;
-        if (diffDays === 1) return 'Yesterday';
-        if (diffDays < 7) return `${diffDays}d ago`;
-        return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-    } catch {
-        return '';
-    }
-};
-
 interface TrackerTabContentProps {
     status: ActionType;
     items: ActionRecord[];
@@ -169,12 +94,11 @@ interface TrackerTabContentProps {
     actionsLength: number;
     refresh: () => void;
     refreshing: boolean;
-    currentTheme: any;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    onScroll: any;
+    currentTheme: AppTheme;
+    onScroll: ((event: NativeSyntheticEvent<NativeScrollEvent>) => void) | null;
     contentPaddingTop: number;
     isGovt: boolean;
-    navigation: any;
+    navigation: NavigationProp<RootStackParamList>;
 }
 
 import { MotiView } from 'moti';
@@ -193,7 +117,7 @@ const TrackerTabContent = memo(({ status, items, renderItem, loading, actionsLen
                     renderItem={renderItem}
                     // @ts-expect-error - FlashList typing bug with estimatedItemSize
                     estimatedItemSize={140}
-                    onScroll={onScroll}
+                    onScroll={onScroll as ((event: NativeSyntheticEvent<NativeScrollEvent>) => void) | undefined}
                     scrollEventThrottle={16}
                     contentContainerStyle={[styles.listContent, { paddingTop: contentPaddingTop }]}
                     ListEmptyComponent={
@@ -220,7 +144,7 @@ const TrackerTabContent = memo(({ status, items, renderItem, loading, actionsLen
                             <TouchableOpacity
                                 onPress={() => {
                                     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                                    navigation.navigate('Main', { screen: isGovt ? 'Explore' : 'Feed' });
+                                    (navigation.navigate as (screen: 'Main', params: { screen: 'Explore' | 'Feed' }) => void)('Main', { screen: isGovt ? 'Explore' : 'Feed' });
                                 }}
                                 style={[styles.emptyCta, { backgroundColor: currentTheme.colors.primary }]}
                                 activeOpacity={0.8}
@@ -241,8 +165,7 @@ const TrackerTabContent = memo(({ status, items, renderItem, loading, actionsLen
     );
 });
 
-const ApplicationTrackerScreen: React.FC<Props> = memo(({ navigation }: Props) => {
-    const insets = useSafeAreaInsets();
+export const TrackerBody: React.FC<{ navigation: NavigationProp<RootStackParamList> }> = memo(({ navigation }) => {
     const { currentTheme } = useTheme();
     const { sector } = useSectorStore();
     const {
@@ -299,11 +222,11 @@ const ApplicationTrackerScreen: React.FC<Props> = memo(({ navigation }: Props) =
         try {
             if (isGovt) {
                 await Share.share({
-                    message: `I just got selected in the merit list of ${celebrateJob.company} for the ${celebrateJob.title} exam! 🎉 Thanks to the FresherFlow app for helping me track my prep. #FresherFlow #Selected #GovtJobs`,
+                    message: `I just got selected in the merit list of ${celebrateJob.company} for the ${celebrateJob.title} exam!  Thanks to the FresherFlow app for helping me track my prep. #FresherFlow #Selected #GovtJobs`,
                 });
             } else {
                 await Share.share({
-                    message: `I just got an offer from ${celebrateJob.company} for the ${celebrateJob.title} role! 🎉 Thanks to the FresherFlow app for helping me track and discover this amazing opportunity. #FresherFlow #Hired #Tech`,
+                    message: `I just got an offer from ${celebrateJob.company} for the ${celebrateJob.title} role!  Thanks to the FresherFlow app for helping me track and discover this amazing opportunity. #FresherFlow #Hired #Tech`,
                 });
             }
         } catch (error) {
@@ -424,7 +347,7 @@ const ApplicationTrackerScreen: React.FC<Props> = memo(({ navigation }: Props) =
         if (!opp) return null;
 
         const colorsMap = STATUS_COLORS(currentTheme);
-        const statusColors = (colorsMap as Record<string, any>)[item.actionType] || colorsMap.PLANNED;
+        const statusColors = colorsMap[item.actionType as keyof typeof colorsMap] || colorsMap.PLANNED;
         const statusLabel = getStatusLabel(item.actionType, isGovt);
         const relativeTime = getRelativeTime(item.createdAt);
 
@@ -525,16 +448,9 @@ const ApplicationTrackerScreen: React.FC<Props> = memo(({ navigation }: Props) =
     }, [currentTheme, navigation, handleCardLongPress, handleRemove]);
 
     return (
-        <Screen safe={true} style={{ backgroundColor: currentTheme.colors.background }}>
-            <View style={{ 
-                backgroundColor: currentTheme.colors.background,
-            }}>
-                <View style={{ paddingTop: 10 }}>
-                    <SecondaryHeader 
-                        title={isGovt ? "Govt Exam Tracker" : "Job Tracker"} 
-                        onBack={() => navigation.goBack()}
-                    />
-                    <View style={[styles.tabContainer, { borderBottomColor: alpha(currentTheme.colors.border, 0.08) }]}>
+        <>
+            <View style={{ backgroundColor: currentTheme.colors.background }}>
+                <View style={[styles.tabContainer, { borderBottomColor: alpha(currentTheme.colors.border, 0.08) }]}>
                         <ScrollView 
                             ref={tabListRef}
                             horizontal 
@@ -544,8 +460,8 @@ const ApplicationTrackerScreen: React.FC<Props> = memo(({ navigation }: Props) =
                             {STATUS_ORDER.map((status, index) => {
                                 const isActive = activeStatus === status;
                                 const count = grouped[status]?.length || 0;
-                                const colorsMap = STATUS_COLORS(currentTheme) as Record<string, any>;
-                                const activeColor = colorsMap[status]?.text || currentTheme.colors.primary;
+                                const colorsMap = STATUS_COLORS(currentTheme);
+                                const activeColor = colorsMap[status as keyof typeof colorsMap]?.text || currentTheme.colors.primary;
 
                                 return (
                                     <TouchableOpacity
@@ -574,7 +490,6 @@ const ApplicationTrackerScreen: React.FC<Props> = memo(({ navigation }: Props) =
                                 );
                             })}
                         </ScrollView>
-                    </View>
                 </View>
             </View>
 
@@ -629,16 +544,16 @@ const ApplicationTrackerScreen: React.FC<Props> = memo(({ navigation }: Props) =
                         styles.celebrateCard,
                         {
                             backgroundColor: currentTheme.colors.surface,
-                            borderColor: alpha(currentTheme.colors.success || '#4ADE80', 0.2),
+                            borderColor: alpha(currentTheme.colors.success, 0.2),
                             borderWidth: 1.5,
                             transform: [{ scale: celebrateScale }],
                         }
                     ]}>
-                        <View style={[styles.celebrateIconBg, { backgroundColor: alpha(currentTheme.colors.success || '#4ADE80', 0.1) }]}>
-                            <Sparkles size={40} color={currentTheme.colors.success || '#4ADE80'} />
+                        <View style={[styles.celebrateIconBg, { backgroundColor: alpha(currentTheme.colors.success, 0.1) }]}>
+                            <Sparkles size={40} color={currentTheme.colors.success} />
                         </View>
                         
-                        <Text style={[styles.celebrateEmoji]}>🎉</Text>
+                        <Text style={[styles.celebrateEmoji]}></Text>
                         
                         <Text style={[styles.celebrateTitle, { color: currentTheme.colors.text }]}>
                             {isGovt ? "Exam Cleared!" : "You're Hired!"}
@@ -715,6 +630,25 @@ const ApplicationTrackerScreen: React.FC<Props> = memo(({ navigation }: Props) =
                     setRemovingOppId(null);
                 }}
             />
+        </>
+    );
+});
+
+const ApplicationTrackerScreen: React.FC<Props> = memo(({ navigation }: Props) => {
+    const { currentTheme } = useTheme();
+    const { sector } = useSectorStore();
+    const isGovt = sector === 'GOVERNMENT';
+    return (
+        <Screen safe={true} style={{ backgroundColor: currentTheme.colors.background }}>
+            <View style={{ backgroundColor: currentTheme.colors.background }}>
+                <View style={{ paddingTop: 10 }}>
+                    <SecondaryHeader
+                        title={isGovt ? "Govt Exam Tracker" : "Job Tracker"}
+                        onBack={() => navigation.goBack()}
+                    />
+                </View>
+            </View>
+            <TrackerBody navigation={navigation} />
         </Screen>
     );
 });
@@ -742,13 +676,13 @@ const styles = StyleSheet.create({
         letterSpacing: 0.3,
     },
     listContent: {
-        padding: 20,
-        paddingBottom: 40,
+        paddingHorizontal: SPACING.lg,
+        paddingBottom: SPACING.xxl,
     },
     jobCard: {
         padding: 0,
-        borderRadius: 16,
-        marginBottom: 16,
+        borderRadius: RADIUS.lg,
+        marginBottom: SPACING.md,
         overflow: 'hidden',
     },
     statusAccentBar: {
@@ -758,7 +692,7 @@ const styles = StyleSheet.create({
     cardHeader: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: 16,
+        padding: SPACING.md,
         justifyContent: 'space-between',
     },
     cardInfoContainer: {
@@ -804,8 +738,8 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        paddingHorizontal: 16,
-        paddingVertical: 12,
+        paddingHorizontal: SPACING.md,
+        paddingVertical: SPACING.sm,
         borderTopWidth: 1,
     },
     statusBadge: {
@@ -919,7 +853,7 @@ const styles = StyleSheet.create({
         marginBottom: 32,
     },
     shareLinkedInBtn: {
-        backgroundColor: '#0A66C2',
+        backgroundColor: /* exempt: LinkedIn official brand blue */ '#0A66C2',
         paddingHorizontal: 24,
         paddingVertical: 14,
         borderRadius: 12,

@@ -1,5 +1,6 @@
 import { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import { Animated, Keyboard, TextInput, BackHandler, ToastAndroid, Platform, ScrollView } from 'react-native';
+import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 import PagerView from 'react-native-pager-view';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from '@react-navigation/native';
@@ -9,7 +10,38 @@ import { useUI } from '@/contexts/UIContext';
 import { useAppPreferencesStore } from '@/store/useAppPreferencesStore';
 import { SCREEN_WIDTH } from '@/system/constants/dimensions';
 
-export function useFeedScreenLogic() {
+export interface FeedTabDefinition {
+  id: string | null;
+  label: string;
+}
+
+export interface UseFeedScreenLogicOptions {
+  /** Tabs to show instead of the private feed's built-in + custom tabs. */
+  tabs?: readonly FeedTabDefinition[];
+  /**
+   * Government feed: the null-id ('All') tab can never be hidden.
+   * Default (private feed): the null-id tab maps to 'for_you' for
+   * hidden-tab filtering, exactly as before.
+   */
+  alwaysShowNullTab?: boolean;
+  /**
+   * Private feed tracks search + filter analytics; the government
+   * screen historically does not. Default true preserves FeedScreen.
+   */
+  trackAnalytics?: boolean;
+  /**
+   * Private feed clears the unseen-feed badge on focus; the government
+   * screen historically does not. Default true preserves FeedScreen.
+   */
+  clearUnseenOnFocus?: boolean;
+  /** Extra focus side-effect (e.g. govt refreshBehavioralData). May return cleanup. */
+  onFocus?: () => void | (() => void);
+}
+
+export function useFeedScreenLogic(options?: UseFeedScreenLogicOptions) {
+  const trackAnalytics = options?.trackAnalytics ?? true;
+  const clearUnseenOnFocus = options?.clearUnseenOnFocus ?? true;
+  const onFocus = options?.onFocus;
   const { hideTabBar, showTabBar } = useUI();
   const { hiddenFeedTabs, customFeedTabs } = useAppPreferencesStore();
 
@@ -32,13 +64,14 @@ export function useFeedScreenLogic() {
 
   // --- Search Side Effects ---
   useEffect(() => {
+    if (!trackAnalytics) return;
     if (searchQuery.length >= 3) {
         const timer = setTimeout(() => {
             Analytics.trackEvent(EventNames.SEARCH_PERFORMED, { query: searchQuery });
         }, 1000);
         return () => clearTimeout(timer);
     }
-  }, [searchQuery]);
+  }, [searchQuery, trackAnalytics]);
 
   useEffect(() => {
       const sub = Keyboard.addListener('keyboardDidHide', () => {
@@ -61,11 +94,15 @@ export function useFeedScreenLogic() {
   // --- Focus Side Effects ---
   useFocusEffect(
     useCallback(() => {
-        void clearUnseenCount();
-        
+        if (clearUnseenOnFocus) {
+            void clearUnseenCount();
+        }
+
         // Ensure tab bar is visible when returning from an inner screen
         isTabBarVisible.current = true;
         showTabBar();
+
+        const onFocusCleanup = onFocus?.();
 
         // Handle back button to exit app on feed
         let backPressCount = 0;
@@ -85,13 +122,20 @@ export function useFeedScreenLogic() {
         };
 
         const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-        return () => subscription.remove();
-    }, [showTabBar])
+        return () => {
+            subscription.remove();
+            if (typeof onFocusCleanup === 'function') {
+                onFocusCleanup();
+            }
+        };
+    }, [showTabBar, clearUnseenOnFocus, onFocus])
   );
 
   // --- Tabs Definition ---
+  const overrideTabs = options?.tabs;
+  const alwaysShowNullTab = options?.alwaysShowNullTab ?? false;
   const feeds = useMemo(() => {
-    const allFeeds = [
+    const allFeeds: readonly FeedTabDefinition[] = overrideTabs ?? [
       { id: 'latest', label: 'Latest' },
       { id: null, label: 'For You' },
       { id: 'trending', label: 'Trending' },
@@ -102,8 +146,11 @@ export function useFeedScreenLogic() {
       { id: 'walkins', label: 'Walk-ins' },
       ...customFeedTabs,
     ];
-    return allFeeds.filter(f => !hiddenFeedTabs.includes((f.id || 'for_you') as any));
-  }, [hiddenFeedTabs, customFeedTabs]);
+    return allFeeds.filter(f => {
+      if (f.id === null && alwaysShowNullTab) return true;
+      return !hiddenFeedTabs.includes(f.id || 'for_you');
+    });
+  }, [hiddenFeedTabs, customFeedTabs, overrideTabs, alwaysShowNullTab]);
 
   // --- Indicator Animation Effect ---
   const isFirstLayout = useRef(true);
@@ -139,11 +186,13 @@ export function useFeedScreenLogic() {
   // --- Tab Visibility on switch ---
   useEffect(() => {
     showTabBar();
-    Analytics.trackEvent(EventNames.FILTER_CHANGED, { tab: feeds[activeTab].label });
-  }, [activeTab, feeds, showTabBar]);
+    if (trackAnalytics) {
+      Analytics.trackEvent(EventNames.FILTER_CHANGED, { tab: feeds[activeTab].label });
+    }
+  }, [activeTab, feeds, showTabBar, trackAnalytics]);
 
   // --- Scroll Tracking for Tab Bar ---
-  const handleScroll = useCallback((event: any) => {
+  const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const currentOffset = event.nativeEvent.contentOffset.y;
     const direction = currentOffset > scrollOffset.current ? 'down' : 'up';
 
@@ -199,7 +248,7 @@ export function useFeedScreenLogic() {
     }
   }, [activeTab, tabLayouts]);
 
-  const handleTabLayout = useCallback((index: number, e: any) => {
+  const handleTabLayout = useCallback((index: number, e: LayoutChangeEvent) => {
     const { x, width } = e.nativeEvent.layout;
     setTabLayouts(prev => ({ ...prev, [index]: { x, width, center: x + width / 2 - 0.5 } }));
   }, []);

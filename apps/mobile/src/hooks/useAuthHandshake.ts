@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { authApi, profileApi } from '@fresherflow/api-client';
-import { AuthResponse } from '@fresherflow/types';
+import { AuthResponse, Profile } from '@fresherflow/types';
 import { flushOfflineActions, secureStorage } from '@fresherflow/frontend-core';
 import { flushOnboardingSyncQueue } from '@/utils/onboardingState';
 import { saveLocalProfile } from '@/utils/cache/localProfile';
@@ -61,7 +61,7 @@ export const useAuthHandshake = () => {
                         if (!profile) {
                             // Firebase empty (new user or pre-Firebase feature) — pull from API and backfill Firebase
                             console.log('[Auth] No Firebase profile found, falling back to API');
-                            const profileRes = await profileApi.get() as { profile: any };
+                            const profileRes = await profileApi.get() as { profile: Profile | null };
                             profile = profileRes?.profile || null;
 
                             // Backfill Firebase so next login is fast

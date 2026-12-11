@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useMemo, useRef } from 'react';
-import { FlashList } from '@shopify/flash-list';
+import { FlashList, type FlashListRef } from '@shopify/flash-list';
 
 import {
     StyleSheet,
@@ -32,8 +32,7 @@ import { useScrollTracker } from '@/hooks/useScrollTracker';
 import { useSavedJobs } from '@/hooks/useSavedJobs';
 import { useSavedItems } from '@/hooks/useSavedItems';
 import { openExternalURL } from '@/utils/browser';
-import { Opportunity } from '@fresherflow/types';
-import { isGovernmentOpportunity } from '@/utils/taxonomy';
+import { Opportunity, type SharedResource } from '@fresherflow/types';
 import { JobCard } from '@/system/components/OpportunityCard';
 import { saveDetailCache } from '@/utils/cache/offlineCache';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -47,17 +46,16 @@ import { GovtJobCard } from '@/system/components/GovtJobCard';
 import { ResourcePreviewCard } from '@/system/components/ResourcePreviewCard';
 import { useFeedStore } from '@/store/useFeedStore';
 import { ResourceCollectionCard } from '@/system/components/ResourceCollectionCard';
+import { alpha } from './feedUtils';
+import { buildSavedListData, filterSavedJobsBySector, type SavedListItem } from './savedScreenUtils';
 
 // Premium System
 import { Screen } from '@/system/layout/Layout';
 import { PremiumHeader, PremiumRefreshControl, ScrollToTopButton, SurfaceCard } from '@/system/components/PremiumPrimitives';
+import { PillSegmentedControl } from '@/system/components/PillSegmentedControl';
+import { TrackerBody } from '@/screens/settings/ApplicationTrackerScreen';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SavedList'>;
-
-const alpha = (color: string, opacity: number) => {
-    if (color.startsWith('rgba')) return color;
-    return `${color}${Math.floor(opacity * 255).toString(16).padStart(2, '0')}`;
-};
 
 import { useUI } from '@/contexts/UIContext';
 import { useSaved } from '@fresherflow/frontend-core';
@@ -76,7 +74,8 @@ const SavedScreen: React.FC<Props> = memo(({ navigation }: Props) => {
     const openedIds = useFeedStore(s => s.openedIds);
     
     const [activeTab, setActiveTab] = React.useState<'JOBS' | 'RESOURCES'>('JOBS');
-    const flashListRef = React.useRef<any>(null);
+    const [librarySegment, setLibrarySegment] = React.useState<'saved' | 'tracker'>('saved');
+    const flashListRef = React.useRef<FlashListRef<SavedListItem>>(null);
 
     const { showScrollTop, handleScroll, scrollOffset } = useScrollTracker({
         threshold: 1200,
@@ -145,24 +144,15 @@ const SavedScreen: React.FC<Props> = memo(({ navigation }: Props) => {
         );
     }, [loading, currentTheme, navigation, activeTab]);
 
-    const filteredSavedJobs = React.useMemo(() => {
-        if (!savedJobs) return [];
-        return savedJobs.filter((job) => {
-            const isGov = isGovernmentOpportunity(job);
-            if (sector === 'GOVERNMENT') {
-                return isGov;
-            } else {
-                return !isGov;
-            }
-        });
-    }, [savedJobs, sector]);
+    const filteredSavedJobs = React.useMemo(
+        () => filterSavedJobsBySector(savedJobs, sector),
+        [savedJobs, sector],
+    );
 
-    const listData = React.useMemo(() => {
-        if (activeTab === 'RESOURCES') {
-            return [{ id: 'nudge-header-item', isHeader: true } as any, ...savedResources];
-        }
-        return [{ id: 'nudge-header-item', isHeader: true } as any, ...filteredSavedJobs];
-    }, [filteredSavedJobs, savedResources, activeTab]);
+    const listData = React.useMemo<SavedListItem[]>(
+        () => buildSavedListData({ activeTab, filteredSavedJobs, savedResources }),
+        [filteredSavedJobs, savedResources, activeTab],
+    );
 
     const handleGovtJobPress = useCallback((opportunity: Opportunity) => {
         void useFeedStore.getState().markAsOpened(opportunity.id);
@@ -174,8 +164,8 @@ const SavedScreen: React.FC<Props> = memo(({ navigation }: Props) => {
         navigation.navigate('JobDetail', { opportunity, opportunityId: opportunity.id });
     }, [navigation]);
 
-    const renderItem = useCallback(({ item, index }: { item: any, index: number }) => {
-        if (item.isHeader) {
+    const renderItem = useCallback(({ item, index }: { item: SavedListItem, index: number }) => {
+        if ('isHeader' in item && item.isHeader) {
             const currentList = activeTab === 'JOBS' ? filteredSavedJobs : savedResources;
             return (
                 <View style={{ paddingBottom: 16 }}>
@@ -230,7 +220,7 @@ const SavedScreen: React.FC<Props> = memo(({ navigation }: Props) => {
         }
 
         if (activeTab === 'RESOURCES') {
-            const res = item;
+            const res = item as SharedResource;
             return (
                 <View style={{ paddingHorizontal: SPACING.lg }}>
                     <ResourceCollectionCard
@@ -249,7 +239,7 @@ const SavedScreen: React.FC<Props> = memo(({ navigation }: Props) => {
         if (sector === 'GOVERNMENT') {
             return (
                 <GovtJobCard
-                    opportunity={item}
+                    opportunity={item as Opportunity}
                     index={index - 1}
                     onPress={handleGovtJobPress}
                     isSaved={isSaved(item.id)}
@@ -261,7 +251,7 @@ const SavedScreen: React.FC<Props> = memo(({ navigation }: Props) => {
 
         return (
             <JobCard
-                opportunity={item}
+                opportunity={item as Opportunity}
                 index={index - 1}
                 onPress={handleJobPress}
                 isSaved={isSaved(item.id)}
@@ -278,7 +268,46 @@ const SavedScreen: React.FC<Props> = memo(({ navigation }: Props) => {
         <Screen safe={false}>
             <StatusBar barStyle={currentTheme.mode === 'dark' ? 'light-content' : 'dark-content'} />
 
-            <FlashList<Opportunity & { isHeader?: boolean }>
+            <View style={{
+                backgroundColor: currentTheme.colors.background,
+                paddingTop: insets.top,
+                paddingBottom: 4,
+            }}>
+                <PremiumHeader
+                    title="Library"
+                    rightSlot={
+                        <TouchableOpacity
+                            onPress={() => navigation.navigate('Notifications')}
+                            style={styles.notificationBtn}
+                        >
+                            <Bell size={24} color={currentTheme.colors.text} />
+                            {unreadCount > 0 && (
+                                <View style={[styles.badge, { backgroundColor: currentTheme.colors.primary, borderColor: currentTheme.colors.background }]} />
+                            )}
+                        </TouchableOpacity>
+                    }
+                />
+                <View style={{ paddingHorizontal: SPACING.lg, paddingTop: SPACING.xs }}>
+                    <PillSegmentedControl
+                        options={[
+                            { id: 'saved', label: 'Saved' },
+                            { id: 'tracker', label: 'Tracker' },
+                        ]}
+                        selectedId={librarySegment}
+                        onPress={(id) => {
+                            setLibrarySegment(id === 'tracker' ? 'tracker' : 'saved');
+                        }}
+                    />
+                </View>
+            </View>
+
+            {librarySegment === 'tracker' ? (
+                <View style={{ flex: 1 }}>
+                    <TrackerBody navigation={navigation} />
+                </View>
+            ) : (
+                <>
+            <FlashList<SavedListItem>
                 ref={flashListRef}
                 data={listData}
                 extraData={extraData}
@@ -290,28 +319,6 @@ const SavedScreen: React.FC<Props> = memo(({ navigation }: Props) => {
                 estimatedItemSize={180}
                 drawDistance={500}
                 renderItem={renderItem}
-                ListHeaderComponent={
-                    <View style={{
-                        backgroundColor: currentTheme.colors.background,
-                        paddingTop: insets.top,
-                        paddingBottom: 4,
-                    }}>
-                        <PremiumHeader
-                            title="Library"
-                            rightSlot={
-                                <TouchableOpacity 
-                                    onPress={() => navigation.navigate('Notifications')}
-                                    style={styles.notificationBtn}
-                                >
-                                    <Bell size={24} color={currentTheme.colors.text} />
-                                    {unreadCount > 0 && (
-                                        <View style={[styles.badge, { backgroundColor: currentTheme.colors.primary, borderColor: currentTheme.colors.background }]} />
-                                    )}
-                                </TouchableOpacity>
-                            }
-                        />
-                    </View>
-                }
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
                 refreshControl={
@@ -319,7 +326,12 @@ const SavedScreen: React.FC<Props> = memo(({ navigation }: Props) => {
                 }
             />
 
-            <ScrollToTopButton visible={showScrollTop} onPress={smoothScrollToTop} bottomOffset={insets.bottom + 110} />
+                </>
+            )}
+
+            {librarySegment === 'saved' && (
+                <ScrollToTopButton visible={showScrollTop} onPress={smoothScrollToTop} bottomOffset={insets.bottom + 110} />
+            )}
         </Screen>
     );
 });

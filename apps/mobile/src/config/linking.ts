@@ -22,11 +22,6 @@ export const linking: LinkingOptions<RootStackParamList> = {
               ExploreMain: 'explore',
             },
           },
-          Share: {
-            screens: {
-              ShareMain: 'share',
-            },
-          },
           Saved: {
             screens: {
               SavedList: 'saved',
@@ -38,6 +33,10 @@ export const linking: LinkingOptions<RootStackParamList> = {
               EditEducation: 'profile/education',
               EditSkills: 'profile/skills',
               EditPreferences: 'profile/preferences',
+              // ShareMain moved out of the removed Share tab into the Profile
+              // stack (MainTabNavigator); 'share' stays reserved in
+              // getStateFromPath below so /share is not rewritten to a job path.
+              ShareMain: 'share',
             },
           },
         },
@@ -161,7 +160,7 @@ export const linking: LinkingOptions<RootStackParamList> = {
       if (!hasMain) {
         state.routes.unshift({
           name: 'Main'
-        } as any);
+        });
       }
     }
     return state;

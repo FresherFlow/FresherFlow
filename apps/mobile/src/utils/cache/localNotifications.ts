@@ -168,7 +168,7 @@ async function firePush(
 ): Promise<void> {
   let title: string;
   let body: string;
-  let data: any = {};
+  let data: Record<string, unknown> = {};
   let companyLogoUrl: string | undefined;
 
   if (kind === 'GROUPED' && 'count' in job) {
@@ -211,7 +211,7 @@ async function firePush(
         smallIcon: '@drawable/notification_icon',
         largeIcon: companyLogoUrl,
       },
-    } as any,
+    } as Notifications.NotificationContentInput & { android: { channelId: string; smallIcon: string; largeIcon?: string } },
     trigger: null,
   });
 }
@@ -457,7 +457,7 @@ export async function processNextDripAlertIfNeeded(): Promise<boolean> {
       return false;
     }
 
-    const kind: AlertKind = (nextOpportunity as any)._alertKind || 'NEW_JOB';
+    const kind: AlertKind = (nextOpportunity as AlertOpportunity & { _alertKind?: AlertKind })._alertKind || 'NEW_JOB';
     await saveLocalAlerts([nextOpportunity], kind);
     await markAsSent([nextOpportunity.id]);
     await recordDripTrigger();

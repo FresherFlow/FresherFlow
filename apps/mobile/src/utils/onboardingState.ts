@@ -183,10 +183,10 @@ export async function flushOnboardingSyncQueue(userId: string, firebaseUid?: str
       if (__DEV__) { console.log('[onboardingState] Flushed sync item:', item.kind) }
     } catch (error) {
       if (isPermanentSyncError(error, item.kind)) {
-        if (__DEV__) { console.warn('[onboardingState] Dropping permanent sync failure:', item.kind, (error as any)?.status) }
+        if (__DEV__) { console.warn('[onboardingState] Dropping permanent sync failure:', item.kind, (error as { status?: number })?.status) }
       } else {
         // Auth/network/server error — keep in queue for next flush
-        if (__DEV__) { console.warn('[onboardingState] Keeping sync item for retry:', item.kind, (error as any)?.status) }
+        if (__DEV__) { console.warn('[onboardingState] Keeping sync item for retry:', item.kind, (error as { status?: number })?.status) }
         remaining.push(item);
       }
     }
@@ -209,7 +209,7 @@ export async function flushOnboardingSyncQueue(userId: string, firebaseUid?: str
     } catch (error) {
       // Best-effort: never block the flush on activation. The user can reactivate
       // from their profile, and the next flush will try again.
-      if (__DEV__) { console.warn('[onboardingState] Page activation failed:', (error as any)?.status) }
+      if (__DEV__) { console.warn('[onboardingState] Page activation failed:', (error as { status?: number })?.status) }
     }
   }
 

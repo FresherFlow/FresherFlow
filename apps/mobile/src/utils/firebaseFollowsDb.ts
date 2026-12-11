@@ -1,4 +1,5 @@
 import { getFirebaseDatabaseUrl } from '@/config/firebase';
+import type { FirebaseDbInstance } from './firebaseDbCompat';
 
 export interface FirebaseFollowsRecord {
   tags?: string[];
@@ -7,15 +8,12 @@ export interface FirebaseFollowsRecord {
   updatedAt?: number;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyRef = any;
+let databaseInstance: FirebaseDbInstance | null | undefined;
 
-let databaseInstance: any;
-
-function getDb() {
+function getDb(): FirebaseDbInstance | null {
   if (databaseInstance !== undefined) return databaseInstance;
   try {
-    const { createFirebaseDb } = require('./firebaseDbCompat');
+    const { createFirebaseDb } = require('./firebaseDbCompat') as typeof import('./firebaseDbCompat');
     databaseInstance = createFirebaseDb(getFirebaseDatabaseUrl());
   } catch (error) {
     console.warn('[firebaseFollowsDb] Firebase Database unavailable:', error);
@@ -43,7 +41,7 @@ export async function readFirebaseFollows(userId: string): Promise<FirebaseFollo
     });
 
     const snapshot = await Promise.race([snapshotPromise, timeoutPromise]);
-    return snapshot?.val() || null;
+    return (snapshot?.val() as FirebaseFollowsRecord | null) || null;
   } catch (error) {
     console.warn('[firebaseFollowsDb] Failed to read follows record:', error);
     return null;
@@ -99,12 +97,12 @@ export function subscribeToFirebaseFollows(
   }, 5000);
 
   try {
-    ref.on('value', (snapshot: any) => {
+    ref.on('value', (snapshot) => {
       if (!settled) {
         settled = true;
         clearTimeout(timeout);
       }
-      const val = snapshot.val();
+      const val = snapshot.val() as FirebaseFollowsRecord | null;
       onUpdate(val || {});
     });
 

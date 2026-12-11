@@ -121,8 +121,8 @@ export function configureApiClientForSector(sector: string | null) {
     const { useAuthStore } = require('../store/useAuthStore');
 
     configureClient(finalApiUrl, secureStorage, {
-      onError: (err: any) => {
-        if (err instanceof HttpError && err.status === 401) {
+      onError: (err: unknown) => {
+        if (err instanceof HttpError && (err as { status?: number }).status === 401) {
           const { isAuthenticated, triggerHandshake } = useAuthStore.getState();
           if (isAuthenticated) {
             console.log('[Auth] Detected 401 Unauthorized, triggering re-handshake...');

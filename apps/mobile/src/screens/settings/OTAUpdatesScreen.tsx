@@ -35,8 +35,13 @@ import { Screen } from '@/system/layout/Layout';
 import { SurfaceCard, SecondaryHeader } from '@/system/components/PremiumPrimitives';
 import { alpha } from '@/theme';
 import { version as appVersion } from '../../../package.json';
-
-type UpdateState = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'no-update' | 'error';
+import {
+    buildUpdateMetadataFromManifest,
+    formatOtaDate,
+    getPendingUpdateMetadata,
+    isUpdateCheckRejection,
+} from './otaUpdatesScreenUtils';
+import type { OtaManifest, OtaUpdateMetadata, UpdateState } from './otaUpdatesScreenUtils';
 
 export const OTAUpdatesScreen: React.FC = memo(() => {
     const insets = useSafeAreaInsets();
@@ -49,15 +54,9 @@ export const OTAUpdatesScreen: React.FC = memo(() => {
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
     const [simulatedPopupVisible, setSimulatedPopupVisible] = useState(false);
     const [readyPopupVisible, setReadyPopupVisible] = useState(isUpdatePending);
-    const [updateMetadata, setUpdateMetadata] = useState<{
-        version: string;
-        createdAt: string;
-        message: string;
-    } | null>(isUpdatePending ? {
-        version: 'New Version Available',
-        createdAt: new Date().toLocaleDateString(undefined, { dateStyle: 'medium' }),
-        message: 'A background update has been downloaded and is ready to apply.'
-    } : null);
+    const [updateMetadata, setUpdateMetadata] = useState<OtaUpdateMetadata | null>(
+        isUpdatePending ? getPendingUpdateMetadata() : null
+    );
 
     // If a background update becomes available while on this screen
     React.useEffect(() => {
@@ -65,11 +64,7 @@ export const OTAUpdatesScreen: React.FC = memo(() => {
             setStatus('ready');
             setReadyPopupVisible(true);
             if (!updateMetadata) {
-                setUpdateMetadata({
-                    version: 'New Version Available',
-                    createdAt: new Date().toLocaleDateString(undefined, { dateStyle: 'medium' }),
-                    message: 'A background update has been downloaded and is ready to apply.'
-                });
+                setUpdateMetadata(getPendingUpdateMetadata());
             }
         }
     }, [isUpdatePending]);
@@ -104,7 +99,7 @@ export const OTAUpdatesScreen: React.FC = memo(() => {
         : (appEnv === 'staging' ? 'Staging-Build' : (__DEV__ ? 'Dev-Client' : 'Production-Build'));
     const currentChannel = Updates.channel || appEnv;
     const currentCreatedAt = Updates.createdAt 
-        ? new Date(Updates.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' })
+        ? formatOtaDate(Updates.createdAt)
         : 'Running Locally';
 
     // True simulation only in Expo Go / metro dev mode, NOT in standalone APKs
@@ -147,18 +142,12 @@ export const OTAUpdatesScreen: React.FC = memo(() => {
             
             if (check.isAvailable) {
                 setStatus('available');
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                const manifest = check.manifest as any;
-                const version = manifest?.metadata?.version || manifest?.extra?.expoClient?.version || Constants.expoConfig?.version || appVersion;
-                const createdAt = manifest?.createdAt 
-                    ? new Date(manifest.createdAt).toLocaleDateString(undefined, { dateStyle: 'medium' })
-                    : new Date().toLocaleDateString(undefined, { dateStyle: 'medium' });
-
-                setUpdateMetadata({
-                    version: manifest?.id ? `${version} (${manifest.id.substring(0, 8)})` : version,
-                    createdAt: createdAt,
-                    message: manifest?.message || manifest?.extra?.eas?.message || 'New update version released.'
-                });
+                setUpdateMetadata(
+                    buildUpdateMetadataFromManifest(
+                        check.manifest as OtaManifest,
+                        Constants.expoConfig?.version || appVersion,
+                    ),
+                );
                 void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             } else {
                 setStatus('no-update');
@@ -170,7 +159,7 @@ export const OTAUpdatesScreen: React.FC = memo(() => {
             
             // If the server rejects the request (e.g. embedded bundle is newer than the server's bundle),
             // we should gracefully tell the user they are up to date instead of throwing a scary error.
-            if (rawMsg.includes('rejected') || rawMsg.includes('Failed to check for update')) {
+            if (isUpdateCheckRejection(rawMsg)) {
                 setStatus('no-update');
                 void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                 return;

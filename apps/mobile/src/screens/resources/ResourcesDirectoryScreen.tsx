@@ -42,7 +42,9 @@ import { openExternalURL } from '@/utils/browser';
 import { Screen } from '@/system/layout/Layout';
 import { PremiumHeader, SurfaceCard } from '@/system/components/PremiumPrimitives';
 import { ShareResourceModal } from './ShareResourceModal';
+import { getColorByUrl, getDomainInfo } from './resourcesDirectoryUtils';
 import { ResourceCollectionCard } from '@/system/components/ResourceCollectionCard';
+import type { SharedResource } from '@fresherflow/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ResourcesDirectory'>;
 
@@ -78,7 +80,7 @@ export const ResourcesDirectoryScreen: React.FC<Props> = ({ route, navigation })
     );
   }, [resources, activeFilterSkills]);
 
-  const renderCollectionCard = (item: any) => {
+  const renderCollectionCard = (item: SharedResource) => {
     return (
       <ResourceCollectionCard
         key={item.id}
@@ -93,51 +95,9 @@ export const ResourcesDirectoryScreen: React.FC<Props> = ({ route, navigation })
     );
   };
 
-  const getDomainFromUrl = (url: string): string => {
-    try {
-      return url.replace(/^(https?:\/\/)?(www\.)?/, '').split('/')[0];
-    } catch {
-      return 'link';
-    }
-  };
-
-  const getDomainInfo = (urlStr: string) => {
-    try {
-      const normalized = urlStr.indexOf('://') !== -1 ? urlStr : `https://${urlStr}`;
-      const parsed = new URL(normalized);
-      return {
-        host: parsed.hostname.toLowerCase(),
-        pathname: parsed.pathname.toLowerCase(),
-        search: parsed.search.toLowerCase()
-      };
-    } catch {
-      return { host: '', pathname: '', search: '' };
-    }
-  };
-
-  // Derive colour from URL or Type
-  const getColorByUrl = (url: string, type?: string, opacity: number = 1) => {
-    const { host, pathname } = getDomainInfo(url);
-    let hex = currentTheme.colors.primary;
-    if (type === 'YOUTUBE' || host === 'youtube.com' || host.endsWith('.youtube.com') || host === 'youtu.be') hex = '#EF4444';
-    else if (type === 'PDF' || pathname.endsWith('.pdf')) hex = '#EA580C';
-    else if (type === 'ROADMAP' || host === 'roadmap.sh' || host.endsWith('.roadmap.sh')) hex = '#3B82F6';
-    else if (
-      type === 'FOLDER' ||
-      type === 'FILE' ||
-      host === 'drive.google.com' || host.endsWith('.drive.google.com') ||
-      host === 'dropbox.com' || host.endsWith('.dropbox.com') ||
-      host.split('.').includes('onedrive') ||
-      host === 'box.com' || host.endsWith('.box.com') ||
-      host.split('.').includes('sharepoint')
-    ) hex = '#10B981';
-    else hex = '#8B5CF6';
-    return alpha(hex, opacity);
-  };
-
   const getIconByUrl = (url: string, type?: string, size = 18) => {
     const { host, pathname, search } = getDomainInfo(url);
-    const color = getColorByUrl(url, type, 1);
+    const color = getColorByUrl(url, type, 1, currentTheme);
     if (type === 'YOUTUBE' || host === 'youtube.com' || host.endsWith('.youtube.com') || host === 'youtu.be') return <PlayCircle size={size} color={color} />;
     if (type === 'PDF' || pathname.endsWith('.pdf')) return <FileText size={size} color={color} />;
     if (type === 'ROADMAP' || host === 'roadmap.sh' || host.endsWith('.roadmap.sh')) return <Compass size={size} color={color} />;
@@ -310,7 +270,7 @@ export const ResourcesDirectoryScreen: React.FC<Props> = ({ route, navigation })
                             style={{ marginBottom: 10 }}
                           >
                             <SurfaceCard style={[styles.searchResultCard, { borderWidth: 1, borderColor: alpha(currentTheme.colors.border, 0.05) }]}>
-                              <View style={[styles.iconWrapper, { backgroundColor: getColorByUrl(representativeUrl, representativeType, 0.08) }]}>
+                              <View style={[styles.iconWrapper, { backgroundColor: getColorByUrl(representativeUrl, representativeType, 0.08, currentTheme) }]}>
                                 {getIconByUrl(representativeUrl, representativeType)}
                               </View>
                               <View style={{ flex: 1, marginLeft: 12 }}>
@@ -318,7 +278,7 @@ export const ResourcesDirectoryScreen: React.FC<Props> = ({ route, navigation })
                                   {item.title}
                                 </Text>
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                                  <Text style={[styles.resultBadge, { color: getColorByUrl(representativeUrl, representativeType, 1), backgroundColor: getColorByUrl(representativeUrl, representativeType, 0.08) }]}>
+                                  <Text style={[styles.resultBadge, { color: getColorByUrl(representativeUrl, representativeType, 1, currentTheme), backgroundColor: getColorByUrl(representativeUrl, representativeType, 0.08, currentTheme) }]}>
                                     {item.items?.length ?? 0} resources
                                   </Text>
                                   <Text style={{ fontSize: 11, fontWeight: '700', color: currentTheme.colors.textMuted }}>
@@ -355,7 +315,7 @@ export const ResourcesDirectoryScreen: React.FC<Props> = ({ route, navigation })
                             style={{ marginBottom: 10 }}
                           >
                             <SurfaceCard style={[styles.searchResultCard, { borderWidth: 1, borderColor: alpha(currentTheme.colors.border, 0.05) }]}>
-                              <View style={[styles.iconWrapper, { backgroundColor: getColorByUrl(representativeUrl, representativeType, 0.08) }]}>
+                              <View style={[styles.iconWrapper, { backgroundColor: getColorByUrl(representativeUrl, representativeType, 0.08, currentTheme) }]}>
                                 {getIconByUrl(representativeUrl, representativeType)}
                               </View>
                               <View style={{ flex: 1, marginLeft: 12 }}>
@@ -363,7 +323,7 @@ export const ResourcesDirectoryScreen: React.FC<Props> = ({ route, navigation })
                                   {item.title}
                                 </Text>
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                                  <Text style={[styles.resultBadge, { color: getColorByUrl(representativeUrl, representativeType, 1), backgroundColor: getColorByUrl(representativeUrl, representativeType, 0.08) }]}>
+                                  <Text style={[styles.resultBadge, { color: getColorByUrl(representativeUrl, representativeType, 1, currentTheme), backgroundColor: getColorByUrl(representativeUrl, representativeType, 0.08, currentTheme) }]}>
                                     {item.items?.length ?? 0} resources
                                   </Text>
                                   {item.skills.length > 0 && (

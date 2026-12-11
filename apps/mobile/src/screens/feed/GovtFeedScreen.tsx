@@ -1,94 +1,84 @@
-import React, { useCallback, memo, useState, useMemo, useRef, useEffect } from 'react';
+import React, { useCallback, memo, useRef, useState, useMemo, useEffect } from 'react';
 import { MotiView } from 'moti';
 import { FlashList } from '@shopify/flash-list';
 import {
+  Pressable,
   StyleSheet,
   Text,
   View,
-  TouchableOpacity,
-  ScrollView,
-  ActivityIndicator,
-  Platform,
-  BackHandler,
-  ToastAndroid,
-  ViewToken,
   TextInput,
-  Animated,
-  Keyboard,
   InteractionManager,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import PagerView from 'react-native-pager-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
 import Shield from 'lucide-react-native/dist/esm/icons/shield';
 import Search from 'lucide-react-native/dist/esm/icons/search';
 import X from 'lucide-react-native/dist/esm/icons/x';
-import * as Haptics from 'expo-haptics';
-import { haptic } from '@/utils/haptics';
+import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase';
+import Landmark from 'lucide-react-native/dist/esm/icons/landmark';
 import { useSaved } from '@fresherflow/frontend-core';
 
 import { useGovtFeed, GOVT_FEED_TABS } from '@/hooks/useGovtFeed';
 import { useFeedStore } from '@/store/useFeedStore';
-import { useScrollTracker } from '@/hooks/useScrollTracker';
-import { useAppPreferencesStore } from '@/store/useAppPreferencesStore';
-import Fuse from 'fuse.js';
+
+import { useFeedScreenLogic } from './hooks/useFeedScreenLogic';
+import { useFeedListScroll } from './hooks/useFeedListScroll';
+import { alpha } from './feedUtils';
+import {
+  buildGovtFeedListData,
+  createGovtSearchIndex,
+  filterGovtOpportunities,
+  type GovtFeedItem,
+} from './govtFeedScreenUtils';
 
 import { Opportunity } from '@fresherflow/types';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/types';
 
 import { Screen } from '@/system/layout/Layout';
-import { PremiumHeader, PremiumRefreshControl, ScrollToTopButton } from '@/system/components/PremiumPrimitives';
+import { PremiumRefreshControl, ScrollToTopButton } from '@/system/components/PremiumPrimitives';
 import { GovtJobCard } from '@/system/components/GovtJobCard';
-import { SectorSwitchCard } from '@/system/components/SectorSwitchCard';
+import { TopBar } from '@/system/components/chrome/TopBar';
+import { PillSegmentedControl } from '@/system/components/PillSegmentedControl';
+import { SectorSheet, SectorSheetRef } from '@/system/components/sheets/SectorSheet';
 import { mScale, SPACING, RADIUS, SCREEN_WIDTH } from '@/system/constants/dimensions';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useUI } from '@/contexts/UIContext';
+import { useSectorStore } from '@/store/useSectorStore';
+import { haptic } from '@/utils/haptics';
+import { formatRelativeAge } from '@/utils/formatters';
+import { FEED_CACHE_STALE_AFTER_MS } from '@/utils/cache/offlineCache';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'FeedList'>;
-
-const alpha = (color: string, opacity: number) => {
-    if (color.startsWith('rgba')) return color;
-    return `${color}${Math.floor(opacity * 255).toString(16).padStart(2, '0')}`;
-};
-
-type GovtFeedItem =
-  | { type: 'opportunity'; data: Opportunity; index: number; key: string }
-  | { type: 'skeleton'; key: string }
-  | { type: 'empty'; key: string };
 
 interface FeedTabContentProps {
     tabId: string | null;
     navigation: NativeStackScreenProps<RootStackParamList, 'FeedList'>['navigation'];
     isSaved: (id: string) => boolean;
     toggleSave: (opportunity: Opportunity) => void;
-    handleScroll?: any;
+    handleScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
     searchQuery: string;
 }
 
 const GovtFeedTabContent = memo(({ tabId, navigation, isSaved, toggleSave, handleScroll, searchQuery }: FeedTabContentProps) => {
   const insets = useSafeAreaInsets();
-  const listRef = useRef<any>(null);
   const { currentTheme } = useTheme();
+  const { updateNavLabelVisibilityForScroll } = useUI();
 
-  const { showScrollTop, handleScroll: localHandleScroll, scrollOffset } = useScrollTracker({
-    threshold: 1200,
-    scrollUpRequired: 200,
-    onScrollPropagation: handleScroll
-  });
+  const { listRef, showScrollTop, localHandleScroll, scrollOffset, smoothScrollToTop } =
+    useFeedListScroll<GovtFeedItem>(handleScroll);
 
-  const smoothScrollToTop = useCallback(() => {
-    if (!listRef.current) return;
-    if (scrollOffset.current > 2000) {
-      listRef.current.scrollToOffset({ offset: 0, animated: false });
-    } else {
-      listRef.current.scrollToOffset({ offset: 0, animated: true });
-    }
-  }, []);
-
-  const scrollToTopRef = useRef({ scrollToTop: smoothScrollToTop });
-  useScrollToTop(scrollToTopRef);
+  // Same scroll-stream wiring as the private feed's FeedTabContent: this
+  // wraps the existing onScroll handler (which propagates to
+  // useFeedScreenLogic.handleScroll for tab-bar hide/show) and also feeds
+  // the FloatingNav label-collapse fraction in UIContext.
+  const handleListScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      updateNavLabelVisibilityForScroll(event.nativeEvent.contentOffset.y);
+      localHandleScroll(event);
+  }, [localHandleScroll, updateNavLabelVisibilityForScroll]);
 
   const govtOpportunities = useGovtFeed(tabId);
   const { isBootstrapping, isRefreshing, performSync, refreshBehavioralData, isSyncing, openedIds } = useFeedStore();
@@ -99,29 +89,15 @@ const GovtFeedTabContent = memo(({ tabId, navigation, isSaved, toggleSave, handl
     return () => clearTimeout(t);
   }, [searchQuery]);
 
-  const fuseIndex = useMemo(() => {
-    if (govtOpportunities.length === 0 || debouncedSearchQuery.trim().length < 2) return null;
-    return new Fuse(govtOpportunities, {
-      keys: [
-        'title',
-        'company',
-        'governmentJobDetails.examName',
-        'governmentJobDetails.recruitingBody',
-        'governmentJobDetails.posts.name',
-        'jobFunction',
-        'locations'
-      ],
-      threshold: 0.3,
-    });
-  }, [govtOpportunities, debouncedSearchQuery]);
+  const fuseIndex = useMemo(
+    () => createGovtSearchIndex(govtOpportunities, debouncedSearchQuery),
+    [govtOpportunities, debouncedSearchQuery]
+  );
 
-  const filteredOpportunities = useMemo(() => {
-    if (!searchQuery.trim()) return govtOpportunities;
-    if (fuseIndex && debouncedSearchQuery.trim().length >= 2) {
-      return fuseIndex.search(debouncedSearchQuery).map(r => r.item);
-    }
-    return govtOpportunities;
-  }, [govtOpportunities, searchQuery, debouncedSearchQuery, fuseIndex]);
+  const filteredOpportunities = useMemo(
+    () => filterGovtOpportunities(govtOpportunities, searchQuery, debouncedSearchQuery, fuseIndex),
+    [govtOpportunities, searchQuery, debouncedSearchQuery, fuseIndex]
+  );
 
   const handleRefresh = useCallback(() => {
       if (scrollOffset.current > 10) return;
@@ -131,28 +107,15 @@ const GovtFeedTabContent = memo(({ tabId, navigation, isSaved, toggleSave, handl
 
 
 
-  const listData = useMemo(() => {
-    const data: GovtFeedItem[] = [];
-    
-    if ((isBootstrapping || (filteredOpportunities.length === 0 && isSyncing)) && !isRefreshing) {
-      [1, 2, 3].forEach(i => data.push({ type: 'skeleton', key: `skeleton-${i}` }));
-      return data;
-    }
-
-    if (filteredOpportunities.length === 0) {
-      data.push({ type: 'empty', key: 'empty' });
-    } else {
-      const seenIds = new Set<string>();
-      filteredOpportunities.forEach((item, index) => {
-        if (!seenIds.has(item.id)) {
-          seenIds.add(item.id);
-          data.push({ type: 'opportunity', data: item, index, key: `govt-job-${item.id}` });
-        }
-      });
-    }
-
-    return data;
-  }, [isBootstrapping, filteredOpportunities, isRefreshing, isSyncing]);
+  const listData = useMemo(
+    () => buildGovtFeedListData({
+      isBootstrapping,
+      filteredOpportunities,
+      isRefreshing,
+      isSyncing,
+    }),
+    [isBootstrapping, filteredOpportunities, isRefreshing, isSyncing]
+  );
   const handleJobPress = useCallback((opportunity: Opportunity) => {
       void useFeedStore.getState().markAsOpened(opportunity.id);
       navigation.navigate('GovtJobDetail', { opportunity, opportunityId: opportunity.id });
@@ -262,17 +225,12 @@ const GovtFeedTabContent = memo(({ tabId, navigation, isSaved, toggleSave, handl
             showsVerticalScrollIndicator={false}
 
             contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + mScale(60) }]}
-            onScroll={localHandleScroll}
+            onScroll={handleListScroll}
             scrollEventThrottle={16}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             refreshControl={
                 <PremiumRefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />
-            }
-            ListHeaderComponent={
-                <View style={{ paddingHorizontal: SPACING.lg, marginTop: SPACING.sm }}>
-                    <SectorSwitchCard navigation={navigation} />
-                </View>
             }
         />
 
@@ -286,132 +244,62 @@ const GovtFeedScreen: React.FC<Props> = memo(({ navigation }: Props) => {
   const { currentTheme } = useTheme();
   const { showSuccess } = useToast();
   const { isSaved, toggleSave } = useSaved();
-  const { hideTabBar, showTabBar } = useUI();
-  const [activeTab, setActiveTab] = useState(0);
-  const activeTabRef = useRef(0);
-  const pagerRef = useRef<PagerView>(null);
-  const tabListRef = useRef<ScrollView>(null);
-  const indicatorLeft = useRef(new Animated.Value(0)).current;
-  const indicatorWidth = useRef(new Animated.Value(0)).current;
-  const [indicatorReady, setIndicatorReady] = useState(false);
+  const sectorSheetRef = useRef<SectorSheetRef>(null);
+  const sector = useSectorStore((s) => s.sector);
+  const feedBuiltAt = useFeedStore((s) => s.feedBuiltAt);
+  const feedCachedAt = useFeedStore((s) => s.feedCachedAt);
 
-  // Search State
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isSearching, setIsSearching] = useState(false);
-  const searchInputRef = useRef<TextInput>(null);
-
-  const { hiddenFeedTabs } = useAppPreferencesStore();
-  const visibleTabs = useMemo(() => {
-    return GOVT_FEED_TABS.filter((feed) => {
-        if (feed.id === null) return true; // 'All' tab cannot be hidden
-        return !hiddenFeedTabs.includes(feed.id as any);
+  // Government-specific focus work, historically on this screen (the
+  // private feed refreshes behavioral data per tab content instead):
+  // refresh behavioral data after interactions, cancel on blur.
+  const handleGovtFocus = useCallback(() => {
+    const task = InteractionManager.runAfterInteractions(() => {
+      void useFeedStore.getState().refreshBehavioralData();
     });
-  }, [hiddenFeedTabs]);
-
-  useEffect(() => {
-      const sub = Keyboard.addListener('keyboardDidHide', () => {
-          searchInputRef.current?.blur();
-      });
-      return () => sub.remove();
+    return () => task.cancel();
   }, []);
 
-  const toggleSearch = useCallback(() => {
-    if (isSearching) {
-        setSearchQuery('');
-        setIsSearching(false);
-    } else {
-        setIsSearching(true);
-        setTimeout(() => searchInputRef.current?.focus(), 100);
-    }
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  }, [isSearching]);
+  const {
+    activeTab,
+    pagerRef,
+    searchQuery,
+    setSearchQuery,
+    isSearching,
+    searchInputRef,
+    toggleSearch,
+    feeds: visibleTabs,
+    handleScroll,
+    handlePageSelected,
+    handleTabPress,
+  } = useFeedScreenLogic({
+    tabs: GOVT_FEED_TABS,
+    alwaysShowNullTab: true,
+    trackAnalytics: false,
+    clearUnseenOnFocus: false,
+    onFocus: handleGovtFocus,
+  });
 
-  useFocusEffect(
-    useCallback(() => {
-        isTabBarVisible.current = true;
-        showTabBar();
-        const task = InteractionManager.runAfterInteractions(() => {
-            void useFeedStore.getState().refreshBehavioralData();
-        });
+  // Same freshness subtitle as the private Home header: the feed store's
+  // built/cached timestamps are sector-aware (hydrated via
+  // getFeedBuiltAtSync(sector) and set by performSync), and govt rows come
+  // from the same cachedItems snapshot filtered to government jobs.
+  const dataTimestamp = feedBuiltAt ?? feedCachedAt;
+  const dataAge = formatRelativeAge(dataTimestamp);
+  const isStale = dataTimestamp !== null && Date.now() - dataTimestamp > FEED_CACHE_STALE_AFTER_MS;
+  const freshnessLabel = dataAge
+    ? (isStale ? 'Showing jobs updated ' + dataAge : 'Jobs updated ' + dataAge)
+    : null;
 
-        let backPressCount = 0;
-        const onBackPress = () => {
-            if (backPressCount === 0) {
-                backPressCount++;
-                if (Platform.OS === 'android') {
-                    ToastAndroid.show('Press back again to exit', ToastAndroid.SHORT);
-                }
-                setTimeout(() => {
-                    backPressCount = 0;
-                }, 2000);
-                return true;
-            }
-            BackHandler.exitApp();
-            return true;
-        };
+  const isPrivate = sector !== 'GOVERNMENT';
+  const segmentedOptions = visibleTabs.map((feed, index) => ({
+    id: (feed.id ?? 'all') + '-' + index,
+    label: feed.label,
+  }));
 
-        const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-        return () => {
-            task.cancel();
-            subscription.remove();
-        };
-    }, [])
-  );
-
-  const [tabLayouts, setTabLayouts] = useState<{[key: number]: {x: number, width: number, center: number}}>({});
-
-  // Animate indicator position when tab changes. On first layout, snap instantly and reveal.
-  const isFirstLayout = useRef(true);
-  useEffect(() => {
-    if (!tabLayouts[activeTab]) return;
-    const targetX = tabLayouts[activeTab].center || tabLayouts[activeTab].x;
-    const targetW = tabLayouts[activeTab].width;
-
-    if (isFirstLayout.current) {
-      indicatorLeft.setValue(targetX);
-      indicatorWidth.setValue(targetW);
-      isFirstLayout.current = false;
-      setIndicatorReady(true);
-    } else {
-      Animated.parallel([
-        Animated.spring(indicatorLeft, {
-          toValue: targetX,
-          useNativeDriver: true,
-          bounciness: 0,
-          speed: 20,
-        }),
-        Animated.spring(indicatorWidth, {
-          toValue: targetW,
-          useNativeDriver: true,
-          bounciness: 0,
-          speed: 20,
-        }),
-      ]).start();
-    }
-  }, [tabLayouts, activeTab]);
-
-  useEffect(() => {
-    showTabBar();
-  }, [activeTab]);
-
-  const scrollOffset = useRef(0);
-  const isTabBarVisible = useRef(true);
-
-  const handleScroll = useCallback((event: any) => {
-    const currentOffset = event.nativeEvent.contentOffset.y;
-    const direction = currentOffset > scrollOffset.current ? 'down' : 'up';
-
-    if (Math.abs(currentOffset - scrollOffset.current) > 30) {
-        if (direction === 'down' && currentOffset > 100 && isTabBarVisible.current) {
-            isTabBarVisible.current = false;
-            hideTabBar();
-        } else if ((direction === 'up' || currentOffset < 50) && !isTabBarVisible.current) {
-            isTabBarVisible.current = true;
-            showTabBar();
-        }
-        scrollOffset.current = currentOffset;
-    }
-  }, [hideTabBar, showTabBar]);
+  const handleSectorPress = () => {
+    haptic.light();
+    sectorSheetRef.current?.present();
+  };
 
   const handleToggleSave = useCallback((opportunity: Opportunity) => {
     const wasSaved = isSaved(opportunity.id);
@@ -419,142 +307,93 @@ const GovtFeedScreen: React.FC<Props> = memo(({ navigation }: Props) => {
     showSuccess(wasSaved ? 'Opportunity removed from saved' : 'Opportunity saved successfully!');
   }, [isSaved, toggleSave, showSuccess]);
 
-  const handlePageSelected = useCallback((index: number) => {
-    if (index >= 0 && index < visibleTabs.length && index !== activeTabRef.current) {
-        activeTabRef.current = index;
-
-        requestAnimationFrame(() => {
-            setActiveTab(index);
-        });
-        
-        if (tabLayouts[index] && tabListRef.current) {
-            const centerOffset = tabLayouts[index].x - (SCREEN_WIDTH / 2) + (tabLayouts[index].width / 2);
-            tabListRef.current.scrollTo({ x: Math.max(0, centerOffset), animated: true });
-        }
-    }
-  }, [tabLayouts]);
-
-  const handleTabPress = useCallback((index: number) => {
-    if (index === activeTabRef.current) return;
-
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
-    activeTabRef.current = index;
-    setActiveTab(index);
-
-    pagerRef.current?.setPageWithoutAnimation(index);
-
-    if (tabLayouts[index] && tabListRef.current) {
-        const centerOffset =
-            tabLayouts[index].x -
-            (SCREEN_WIDTH / 2) +
-            (tabLayouts[index].width / 2);
-
-        tabListRef.current.scrollTo({
-            x: Math.max(0, centerOffset),
-            animated: true,
-        });
-    }
-  }, [tabLayouts]);
-
   return (
     <Screen safe={false}>
-      <View style={{ 
-          backgroundColor: currentTheme.colors.background,
-      }}>
-        <View style={{ paddingTop: insets.top + 30 }}>
-            <PremiumHeader
-                title={isSearching ? "" : "Government Jobs"}
-                style={{ paddingBottom: SPACING.md }}
-                leftSlot={isSearching ? (
-                    <View style={[styles.searchContainer, { backgroundColor: alpha(currentTheme.colors.text, 0.05) }]}>
-                        <Search size={18} color={currentTheme.colors.textMuted} />
-                        <TextInput
-                            ref={searchInputRef}
-                            style={[styles.searchInput, { color: currentTheme.colors.text }]}
-                            placeholder="Search exams, recruiting bodies..."
-                            placeholderTextColor={currentTheme.colors.textMuted}
-                            value={searchQuery}
-                            onChangeText={setSearchQuery}
-                            autoCorrect={false}
-                            autoFocus={false}
-                        />
-                        {searchQuery.length > 0 && (
-                            <TouchableOpacity onPress={() => setSearchQuery('')}>
-                                <X size={18} color={currentTheme.colors.textMuted} />
-                            </TouchableOpacity>
-                        )}
-                    </View>
-                ) : null}
-                rightSlot={
-                    <View style={styles.headerActions}>
-                        <TouchableOpacity 
-                            onPress={toggleSearch}
-                            style={styles.actionBtn}
-                        >
-                            {isSearching ? (
-                                <Text style={[styles.cancelText, { color: currentTheme.colors.primary }]}>Cancel</Text>
-                            ) : (
-                                <Search size={24} color={currentTheme.colors.text} />
-                            )}
-                        </TouchableOpacity>
-                    </View>
-                }
-            />
-
-            <View style={styles.feedSelector}>
-                <ScrollView
-                    ref={tabListRef}
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.feedList}
-                >
-                    {visibleTabs.map((feed, index) => {
-                        const isActive = activeTab === index;
-                        const tabKey = `govt-tab-${feed.id || 'all'}-${index}`;
-                        
-                        return (
-                            <TouchableOpacity
-                                key={tabKey}
-                                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                                onLayout={(e) => {
-                                    const { x, width } = e.nativeEvent.layout;
-                                    setTabLayouts(prev => ({ ...prev, [index]: { x, width, center: x + width / 2 - 0.5 } }));
-                                }}
-                                style={styles.feedTab}
-                                onPress={() => handleTabPress(index)}
-                            >
-                                <Text style={[
-                                    styles.feedTabText,
-                                    {
-                                        color: isActive ? currentTheme.colors.primary : currentTheme.colors.textMuted,
-                                        opacity: isActive ? 1 : 0.55,
-                                    }
-                                ]}>
-                                    {feed.label}
-                                </Text>
-                            </TouchableOpacity>
-                        );
-                    })}
-                    <Animated.View
-                        style={[
-                            styles.tabIndicator,
-                            {
-                                width: 1,
-                                opacity: indicatorReady ? 1 : 0,
-                                transform: [
-                                    { translateX: indicatorLeft },
-                                    { scaleX: indicatorWidth }
-                                ],
-                                backgroundColor: currentTheme.colors.primary,
-                            }
-                        ]}
-                    />
-                </ScrollView>
+      <View style={{ backgroundColor: currentTheme.colors.background, paddingTop: insets.top }}>
+        <TopBar
+          title={isSearching ? undefined : 'Government Jobs'}
+          subtitle={isSearching ? undefined : freshnessLabel ?? undefined}
+          leftSlot={
+            isSearching ? (
+              <View style={[styles.searchContainer, { backgroundColor: alpha(currentTheme.colors.text, 0.05) }]}>
+                <Search size={18} color={currentTheme.colors.textMuted} />
+                <TextInput
+                  ref={searchInputRef}
+                  style={[styles.searchInput, { color: currentTheme.colors.text }]}
+                  placeholder="Search exams, recruiting bodies..."
+                  placeholderTextColor={currentTheme.colors.textMuted}
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  autoCorrect={false}
+                  autoFocus={false}
+                />
+                {searchQuery.length > 0 && (
+                  <Pressable
+                    onPress={() => setSearchQuery('')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear search"
+                    hitSlop={8}
+                  >
+                    <X size={18} color={currentTheme.colors.textMuted} />
+                  </Pressable>
+                )}
+              </View>
+            ) : undefined
+          }
+          rightSlot={
+            <View style={styles.headerActions}>
+              <Pressable
+                onPress={toggleSearch}
+                accessibilityRole="button"
+                accessibilityLabel={isSearching ? 'Cancel search' : 'Search jobs'}
+                style={styles.actionBtn}
+              >
+                {isSearching ? (
+                  <Text style={[styles.cancelText, { color: currentTheme.colors.primary }]}>Cancel</Text>
+                ) : (
+                  <Search size={24} color={currentTheme.colors.text} />
+                )}
+              </Pressable>
             </View>
+          }
+          style={styles.topBar}
+        />
+
+        <View style={styles.segmentedRow}>
+          <View style={styles.segmentedFlex}>
+            <PillSegmentedControl
+              options={segmentedOptions}
+              selectedIndex={activeTab}
+              onPress={(_id, index) => handleTabPress(index)}
+            />
+          </View>
+          <Pressable
+            onPress={handleSectorPress}
+            accessibilityRole="button"
+            accessibilityLabel={'Sector: ' + (isPrivate ? 'Private jobs' : 'Government exams') + '. Change sector'}
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.sectorChip,
+              {
+                backgroundColor: currentTheme.colors.surface,
+                borderColor: currentTheme.colors.borderHairline,
+              },
+              pressed && styles.pressed,
+            ]}
+          >
+            {isPrivate ? (
+              <Briefcase size={16} color={currentTheme.colors.text} />
+            ) : (
+              <Landmark size={16} color={currentTheme.colors.text} />
+            )}
+            <Text style={[styles.sectorChipLabel, { color: currentTheme.colors.text }]}>
+              {isPrivate ? 'Private' : 'Govt'}
+            </Text>
+          </Pressable>
         </View>
+
+        <SectorSheet ref={sectorSheetRef} />
       </View>
- 
       <PagerView
         ref={pagerRef}
         style={{ flex: 1 }}
@@ -586,10 +425,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     height: 44,
-    borderRadius: 22,
-    paddingHorizontal: 16,
-    width: SCREEN_WIDTH - 110,
-    marginLeft: -8,
+    borderRadius: RADIUS.full,
+    paddingHorizontal: SPACING.md,
+    width: SCREEN_WIDTH - 120,
   },
   searchInput: {
     flex: 1,
@@ -601,43 +439,50 @@ const styles = StyleSheet.create({
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.md,
   },
   actionBtn: {
-    height: 40,
-    justifyContent: 'center',
+    width: mScale(44),
+    height: mScale(44),
     alignItems: 'center',
+    justifyContent: 'center',
   },
   cancelText: {
     fontSize: mScale(14),
     fontWeight: '800',
   },
-  feedSelector: {
-    height: 40,
-    borderBottomWidth: 1.5,
-    borderBottomColor: 'transparent',
-    marginBottom: 8,
+  topBar: {
+    borderBottomWidth: 0,
   },
-  feedList: {
-    paddingHorizontal: SPACING.lg,
-    gap: SPACING.xl,
+  segmentedRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    height: '100%',
-  },
-  feedTab: {
-    height: '100%',
-    justifyContent: 'center',
+    gap: SPACING.sm,
+    paddingHorizontal: SPACING.lg,
+    marginTop: 4,
     paddingBottom: 4,
   },
-  feedTabText: {
-    fontSize: mScale(14),
-    fontWeight: '900',
+  segmentedFlex: {
+    flex: 1,
+    minWidth: 0,
   },
-  tabIndicator: {
-    position: 'absolute',
-    bottom: 0,
-    height: 3,
-    borderRadius: 1.5,
+  sectorChip: {
+    height: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    borderRadius: RADIUS.full,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexShrink: 0,
+  },
+  sectorChipLabel: {
+    fontSize: mScale(12),
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+  pressed: {
+    opacity: 0.7,
   },
   scrollContent: {
     paddingTop: SPACING.sm,

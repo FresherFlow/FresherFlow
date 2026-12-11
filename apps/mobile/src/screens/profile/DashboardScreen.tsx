@@ -28,10 +28,7 @@ import { RootStackParamList } from '@/navigation/types';
 import { Screen } from '@/system/layout/Layout';
 import { PremiumHeader, PremiumRefreshControl } from '@/system/components/PremiumPrimitives';
 
-const alpha = (color: string, opacity: number) => {
-    if (color.startsWith('rgba')) return color;
-    return `${color}${Math.floor(opacity * 255).toString(16).padStart(2, '0')}`;
-};
+import { alpha, getContributorRank } from './dashboardScreenUtils';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Dashboard'>;
 
@@ -49,14 +46,6 @@ import Flame from 'lucide-react-native/dist/esm/icons/flame';
 
 import { useAuthStore } from '@/store/useAuthStore';
 import { UsernameNudgeCard } from '@/system/components/UsernameNudgeCard';
-
-const getContributorRank = (sharesCount: number) => {
-    if (sharesCount === 0) return 'Newbie';
-    if (sharesCount < 5) return 'Seed';
-    if (sharesCount < 10) return 'Active';
-    if (sharesCount < 25) return 'Star';
-    return 'Champion';
-};
 
 const DashboardScreen: React.FC<Props> = memo(({ navigation }: Props) => {
     const insets = useSafeAreaInsets();
@@ -284,7 +273,7 @@ const DashboardScreen: React.FC<Props> = memo(({ navigation }: Props) => {
                                             {milestone.opportunity?.title || milestone.eventTitle}
                                         </Text>
                                         <Text style={{ fontSize: 11, fontWeight: '700', color: currentTheme.colors.primary }}>
-                                            📅 {milestone.eventTitle}: {formattedDate}
+                                             {milestone.eventTitle}: {formattedDate}
                                         </Text>
                                     </TouchableOpacity>
                                 );

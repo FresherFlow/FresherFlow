@@ -10,6 +10,7 @@ import {
   NativeScrollEvent,
   Image,
   Share,
+  Animated,
 } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -53,6 +54,7 @@ import { getDisplayHandle } from '@fresherflow/utils';
 import { ShareAppBottomSheet } from '@/system/components/ShareAppBottomSheet';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { formatRelativeAge } from '@/utils/formatters';
+import { formatCompanyKey } from './settingsScreenUtils';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProfileMain'>;
 
@@ -141,18 +143,6 @@ const SettingsScreen: React.FC<Props> = memo(({ navigation }: Props) => {
   const { follows, unfollow } = useFollows();
   const { hideTabBar, showTabBar } = useUI();
   const isAnonymous = !user || user.isAnonymous;
-
-  // Converts stored companyKey (e.g. "https://wipro.com") to a readable label ("wipro")
-  const formatCompanyKey = (key: string): string => {
-    try {
-      const url = key.startsWith('http') ? new URL(key) : new URL(`https://${key}`);
-      return url.hostname.replace(/^www\./, '').split('.')[0] ?? key;
-    } catch {
-      return key; // plain name fallback
-    }
-  };
-
-
 
   const onNavigate = (screen: keyof RootStackParamList) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -376,18 +366,18 @@ const SettingsScreen: React.FC<Props> = memo(({ navigation }: Props) => {
                   </SurfaceCard>
 
                   {/* CDN Stats Card */}
-                  <SurfaceCard style={{ marginTop: 24, padding: 20, flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' }}>
+                  <SurfaceCard style={{ marginTop: 20, padding: 16, flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' }}>
                       <View style={{ alignItems: 'center' }}>
-                          <Text style={{ fontSize: 28, fontWeight: '900', color: currentTheme.colors.text, letterSpacing: -1 }}>
+                          <Text style={{ fontSize: 22, fontWeight: '800', color: currentTheme.colors.text, letterSpacing: -0.5 }}>
                               {jobsStr}
                           </Text>
                           <Text style={{ fontSize: 12, fontWeight: '700', color: currentTheme.colors.textMuted, marginTop: 4, letterSpacing: 0.5 }}>
                               Active Jobs
                           </Text>
                       </View>
-                      <View style={{ width: 1, height: 40, backgroundColor: alpha(currentTheme.colors.border, 0.5) }} />
+                      <View style={{ width: 1, height: 32, backgroundColor: alpha(currentTheme.colors.border, 0.5) }} />
                       <View style={{ alignItems: 'center' }}>
-                          <Text style={{ fontSize: 28, fontWeight: '900', color: currentTheme.colors.text, letterSpacing: -1 }}>
+                          <Text style={{ fontSize: 22, fontWeight: '800', color: currentTheme.colors.text, letterSpacing: -0.5 }}>
                               {compStr}
                           </Text>
                           <Text style={{ fontSize: 12, fontWeight: '700', color: currentTheme.colors.textMuted, marginTop: 4, letterSpacing: 0.5 }}>
@@ -410,9 +400,9 @@ const SettingsScreen: React.FC<Props> = memo(({ navigation }: Props) => {
                   ) : null}
 
                   {/* Community Impact Card */}
-                  <SurfaceCard style={{ marginTop: 24, marginBottom: 24, padding: 24, alignItems: 'center', justifyContent: 'center' }}>
+                  <SurfaceCard style={{ marginTop: 16, marginBottom: 16, padding: 16, alignItems: 'center', justifyContent: 'center' }}>
                       <View style={{ marginBottom: 2 }}>
-                          <Text style={{ fontSize: 34, lineHeight: 40, fontWeight: '900', color: currentTheme.colors.text, letterSpacing: -1.2 }}>
+                          <Text style={{ fontSize: 24, lineHeight: 30, fontWeight: '800', color: currentTheme.colors.text, letterSpacing: -0.5 }}>
                               {globalStats.downloads > 0 ? globalStats.downloads.toLocaleString() : '- -'}
                           </Text>
                       </View>
@@ -425,9 +415,9 @@ const SettingsScreen: React.FC<Props> = memo(({ navigation }: Props) => {
                           onPress={handleShareApp}
                           activeOpacity={0.8}
                           style={{
-                              marginTop: 20,
+                              marginTop: 14,
                               backgroundColor: currentTheme.colors.primary,
-                              paddingVertical: 12,
+                              paddingVertical: 10,
                               paddingHorizontal: 28,
                               borderRadius: 24,
                               flexDirection: 'row',
@@ -460,25 +450,123 @@ interface MenuRowProps {
     currentTheme: AppTheme;
     destructive?: boolean;
     subtitle?: string;
+    /** Trailing slot (e.g. a check for choice rows). Defaults to a chevron. */
+    trailing?: React.ReactNode;
 }
 
-export const MenuRow = ({ icon: Icon, label, onPress, isLast, currentTheme, destructive, subtitle }: MenuRowProps) => (
+/**
+ * Shared settings ListRow (54dp): leading icon chip, title + subtitle,
+ * trailing chevron/check/value. Used by the Settings hub and choice rows
+ * in Appearance; AppPreferences and About consume it via this export.
+ */
+export const MenuRow = ({ icon: Icon, label, onPress, isLast, currentTheme, destructive, subtitle, trailing }: MenuRowProps) => (
     <TouchableOpacity
-        style={styles.menuRow}
+        style={[
+            styles.menuRow,
+            !isLast && {
+                borderBottomWidth: StyleSheet.hairlineWidth,
+                borderBottomColor: alpha(currentTheme.colors.border, 0.35),
+            },
+        ]}
         onPress={onPress}
         activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel={label}
     >
-        <View style={styles.rowLeftMenu}>
+        <View style={[styles.rowLeftMenu, { flex: 1 }]}>
             <View style={[styles.iconWrapper, { backgroundColor: alpha(destructive ? currentTheme.colors.error : currentTheme.colors.primary, 0.08) }]}>
                 <Icon size={18} color={destructive ? currentTheme.colors.error : currentTheme.colors.primary} strokeWidth={2} />
             </View>
-            <View>
-                <Text style={[styles.rowLabel, { color: destructive ? currentTheme.colors.error : currentTheme.colors.text }]}>{label}</Text>
-                {subtitle && <Text style={[styles.rowSubtitle, { color: currentTheme.colors.textMuted }]}>{subtitle}</Text>}
+            <View style={{ flex: 1 }}>
+                <Text style={[styles.rowLabel, { color: destructive ? currentTheme.colors.error : currentTheme.colors.text }]} numberOfLines={1}>{label}</Text>
+                {subtitle && <Text style={[styles.rowSubtitle, { color: currentTheme.colors.textMuted }]} numberOfLines={1}>{subtitle}</Text>}
             </View>
         </View>
+        {trailing ?? <ChevronRight size={18} color={currentTheme.colors.textMuted} />}
     </TouchableOpacity>
 );
+
+interface SettingsToggleRowProps {
+    icon: React.ElementType;
+    label: string;
+    subtitle?: string;
+    value: boolean;
+    onValueChange: (value: boolean) => void;
+    currentTheme: AppTheme;
+    disabled?: boolean;
+    isLast?: boolean;
+    onLongPress?: () => void;
+}
+
+/**
+ * Toggle variant of the settings ListRow (54dp): leading icon chip,
+ * title + subtitle, trailing switch. The whole row toggles (single press
+ * handler, no nested-switch double-fire); long-press is forwarded for
+ * destructive affordances such as deleting a custom feed tab.
+ */
+export const SettingsToggleRow = ({ icon: Icon, label, subtitle, value, onValueChange, currentTheme, disabled, isLast, onLongPress }: SettingsToggleRowProps) => {
+    const animValue = useRef(new Animated.Value(value ? 1 : 0)).current;
+
+    useEffect(() => {
+        Animated.spring(animValue, {
+            toValue: value ? 1 : 0,
+            useNativeDriver: true,
+            bounciness: 4,
+            speed: 12,
+        }).start();
+    }, [value, animValue]);
+
+    const translateX = animValue.interpolate({
+        inputRange: [0, 1],
+        outputRange: [0, 20],
+    });
+
+    return (
+        <TouchableOpacity
+            style={[
+                styles.menuRow,
+                !isLast && {
+                    borderBottomWidth: StyleSheet.hairlineWidth,
+                    borderBottomColor: alpha(currentTheme.colors.border, 0.35),
+                },
+                disabled && { opacity: 0.5 },
+            ]}
+            onPress={() => onValueChange(!value)}
+            onLongPress={onLongPress}
+            activeOpacity={0.9}
+            disabled={disabled}
+            accessibilityRole="switch"
+            accessibilityLabel={label}
+            accessibilityState={{ checked: value, disabled: !!disabled }}
+        >
+            <View style={[styles.rowLeftMenu, { flex: 1 }]}>
+                <View style={[styles.iconWrapper, { backgroundColor: alpha(currentTheme.colors.primary, 0.08) }]}>
+                    <Icon size={18} color={currentTheme.colors.primary} strokeWidth={2} />
+                </View>
+                <View style={{ flex: 1 }}>
+                    <Text style={[styles.rowLabel, { color: currentTheme.colors.text }]} numberOfLines={1}>{label}</Text>
+                    {subtitle && <Text style={[styles.rowSubtitle, { color: currentTheme.colors.textMuted }]} numberOfLines={2}>{subtitle}</Text>}
+                </View>
+            </View>
+            <View
+                style={[
+                    styles.switchTrack,
+                    { backgroundColor: value ? currentTheme.colors.primary : alpha(currentTheme.colors.text, 0.16) },
+                ]}
+            >
+                <Animated.View
+                    style={[
+                        styles.switchThumb,
+                        {
+                            backgroundColor: value ? currentTheme.colors.background : currentTheme.colors.textMuted,
+                            transform: [{ translateX }],
+                        },
+                    ]}
+                />
+            </View>
+        </TouchableOpacity>
+    );
+};
 
 const styles = StyleSheet.create({
     stickyHeader: {
@@ -679,7 +767,8 @@ const styles = StyleSheet.create({
     groupCard: {
         padding: 0,
         borderRadius: 16,
-        paddingVertical: 8,
+        paddingVertical: 0,
+        overflow: 'hidden',
     },
     simpleStatsCard: {
         marginTop: 24,
@@ -711,8 +800,22 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        paddingVertical: 13,
+        minHeight: 54,
+        paddingVertical: 8,
         paddingHorizontal: 16,
+    },
+    switchTrack: {
+        width: 48,
+        height: 28,
+        borderRadius: 14,
+        justifyContent: 'center',
+        marginLeft: 12,
+    },
+    switchThumb: {
+        width: 22,
+        height: 22,
+        borderRadius: 11,
+        marginLeft: 3,
     },
     rowLeftMenu: {
         flexDirection: 'row',
@@ -728,7 +831,7 @@ const styles = StyleSheet.create({
     },
     rowLabel: {
         fontSize: mScale(15),
-        fontWeight: '400',
+        fontWeight: '600',
     },
     rowSubtitle: {
         fontSize: mScale(13),

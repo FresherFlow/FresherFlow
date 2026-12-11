@@ -20,6 +20,7 @@ import type { JobSector } from '@/utils/storage/scopedKeys';
 import { calculateOpportunityMatch } from '@fresherflow/utils';
 import { MOBILE_SITE_URL } from '@/utils/runtime';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { NavigationProp } from '@react-navigation/native';
 import { RootStackParamList } from '@/navigation/types';
 import { useTheme } from '@/contexts/ThemeContext';
 import { incrementFirebaseJobView, incrementFirebaseJobClick, subscribeToFirebaseJobStats } from '@/utils/firebaseViewsDb';
@@ -37,7 +38,7 @@ export type ExtendedOpportunity = Opportunity & { matchScore?: number; matchReas
 export const useOpportunityDetail = (
     opportunityId: string | null,
     initialOpportunity: ExtendedOpportunity | null,
-    navigation: any
+    navigation: NavigationProp<RootStackParamList>
 ) => {
     const { currentTheme } = useTheme();
     const { isSaved, toggleSave } = useSaved();

@@ -6,7 +6,7 @@ import { BlurView } from 'expo-blur';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/contexts/ThemeContext';
-import { alpha } from '@/theme';
+import { alpha, theme } from '@/theme';
 import { mScale, SPACING, RADIUS } from '../constants/dimensions';
 import { TYPOGRAPHY } from '../constants/typography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -206,7 +206,7 @@ export const SecondaryHeader: React.FC<{
     };
 
     return (
-        <View style={[styles.header, { paddingTop: 18 }]}>
+        <View style={[styles.header, { paddingTop: SPACING.sm }]}>
             <View style={[styles.headerContent, { alignItems: 'center' }]}>
                 <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: SPACING.sm }}>
                     {showBack && (
@@ -250,8 +250,7 @@ export const AnimatedPremiumHeader: React.FC<{
     scrollY: Animated.Value;
     scrollDistance?: number;
     insetsTop?: number;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    style?: any;
+    style?: StyleProp<ViewStyle>;
 }> = (props) => {
     const { scrollY, scrollDistance = 40, insetsTop = 0, style, ...rest } = props;
     const { currentTheme } = useTheme();
@@ -446,18 +445,19 @@ const styles = StyleSheet.create({
     header: {
         paddingHorizontal: SPACING.lg,
         paddingTop: SPACING.xs,
-        paddingBottom: SPACING.md,
+        paddingBottom: SPACING.xs,
     },
     headerContent: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'flex-start',
+        minHeight: mScale(theme.layout.headerHeight),
     },
     headerTitle: {
-        fontSize: mScale(28),
-        fontWeight: '900',
-        letterSpacing: -1.0,
-        lineHeight: mScale(34),
+        fontSize: mScale(22),
+        fontWeight: '800',
+        letterSpacing: -0.5,
+        lineHeight: mScale(28),
     },
     headerSubtitle: {
         fontSize: mScale(13),
@@ -467,10 +467,10 @@ const styles = StyleSheet.create({
         opacity: 0.8,
     },
     secondaryTitle: {
-        fontSize: mScale(28),
-        fontWeight: '900',
-        letterSpacing: -1.0,
-        lineHeight: mScale(34),
+        fontSize: mScale(22),
+        fontWeight: '800',
+        letterSpacing: -0.5,
+        lineHeight: mScale(28),
     },
     backBtn: {
         width: 48,

@@ -1,4 +1,5 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo } from 'react';
+import { useDebouncedSearchQuery } from '@/hooks/useDebouncedSearchQuery';
 import { useFeedStore } from '@/store/useFeedStore';
 import { Opportunity, EducationLevel } from '@fresherflow/types';
 import Fuse from 'fuse.js';
@@ -75,11 +76,7 @@ export const useGovtExplore = (
 ): Opportunity[] => {
   const cachedItems = useFeedStore((state) => state.cachedItems);
 
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
-  useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearchQuery(searchQuery), 300);
-    return () => clearTimeout(t);
-  }, [searchQuery]);
+  const debouncedSearchQuery = useDebouncedSearchQuery(searchQuery);
 
   const govtOpportunities = useMemo(() => {
     return cachedItems.filter((job) => !!job.governmentJobDetails);

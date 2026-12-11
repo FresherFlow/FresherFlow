@@ -1,9 +1,35 @@
 // import * as Sentry from '@sentry/react-native';
+// Stub shapes for the only calls Analytics makes below (see identify /
+// trackEvent / trackError / trackScreen); keep in sync if a call changes.
+interface SentryUser {
+    id: string;
+    username: string;
+    email: string | undefined;
+}
+
+interface SentryBreadcrumb {
+    category: string;
+    message: string;
+    level: 'info';
+    data?: Record<string, unknown>;
+}
+
+interface SentryMessageOptions {
+    level: 'info';
+    extra?: Record<string, unknown>;
+}
+
+interface SentryExceptionOptions {
+    extra?: {
+        context: string | undefined;
+    };
+}
+
 const Sentry = {
-    setUser: (user: any) => {},
-    addBreadcrumb: (breadcrumb: any) => {},
-    captureMessage: (msg: string, options?: any) => {},
-    captureException: (err: any, options?: any) => {},
+    setUser: (user: SentryUser | null) => {},
+    addBreadcrumb: (breadcrumb: SentryBreadcrumb) => {},
+    captureMessage: (msg: string, options?: SentryMessageOptions) => {},
+    captureException: (err: unknown, options?: SentryExceptionOptions) => {},
 };
 import { User } from '@fresherflow/types';
 

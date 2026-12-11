@@ -1,6 +1,14 @@
 import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import { Profile } from '@fresherflow/types';
-import { FeedType, isInternshipOpportunity, isWalkinOpportunity, matchesFeedType } from '@/utils/taxonomy';
+import {
+    FeedType,
+    applyBehavioralBoosts,
+    buildJobSignalSets,
+    isInternshipOpportunity,
+    isWalkinOpportunity,
+    matchesFeedType,
+    matchesPassoutYear,
+} from '@/utils/taxonomy';
 import { useSaved } from '@fresherflow/frontend-core';
 import { useFollows } from '@/hooks/useFollows';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -78,35 +86,15 @@ export const useFeed = (initialFeedType: string | null = null) => {
         });
     }, [cachedItems, debouncedSearchQuery]);
 
-    const savedJobsData = useMemo(() => {
-        const skills = new Set<string>();
-        const functions = new Set<string>();
-        savedJobs.forEach(job => {
-            if (job.requiredSkills) {
-                job.requiredSkills.forEach(s => skills.add(s.toLowerCase().trim()));
-            }
-            if (job.jobFunction) {
-                functions.add(job.jobFunction.toLowerCase().trim());
-            }
-        });
-        return { skills, functions };
-    }, [savedJobs]);
+    const savedJobsData = useMemo(
+        () => buildJobSignalSets(savedJobs),
+        [savedJobs],
+    );
 
-    const openedJobsData = useMemo(() => {
-        const skills = new Set<string>();
-        const functions = new Set<string>();
-        cachedItems.forEach(job => {
-            if (openedIds.has(job.id)) {
-                if (job.requiredSkills) {
-                    job.requiredSkills.forEach(s => skills.add(s.toLowerCase().trim()));
-                }
-                if (job.jobFunction) {
-                    functions.add(job.jobFunction.toLowerCase().trim());
-                }
-            }
-        });
-        return { skills, functions };
-    }, [cachedItems, openedIds]);
+    const openedJobsData = useMemo(
+        () => buildJobSignalSets(cachedItems, job => openedIds.has(job.id)),
+        [cachedItems, openedIds],
+    );
 
     // Debounce followSets: Firebase RTDB can fire multiple snapshots per session.
     // Without debouncing, every RTDB update would invalidate the filteredOpportunities memo
@@ -166,14 +154,14 @@ export const useFeed = (initialFeedType: string | null = null) => {
         if (feedType === 'remote') {
             result = result.filter(j => j.workMode === 'REMOTE');
         } else if (feedType === '2026') {
-            result = result.filter(j => !j.allowedPassoutYears || j.allowedPassoutYears.length === 0 || j.allowedPassoutYears.includes(2026));
+            result = result.filter(j => matchesPassoutYear(j, 2026));
         } else if (feedType === 'internships') {
             result = result.filter(j => isInternshipOpportunity(j));
         } else if (feedType === 'walkins') {
             result = result.filter(j => isWalkinOpportunity(j));
         } else if (feedType && /^\d{4}$/.test(feedType)) {
             const year = Number(feedType);
-            result = result.filter(j => !j.allowedPassoutYears || j.allowedPassoutYears.length === 0 || j.allowedPassoutYears.includes(year));
+            result = result.filter(j => matchesPassoutYear(j, year));
         } else if (feedType) {
             // Check if it's a custom skill tab
             const customTab = customFeedTabs.find(t => t.id === feedType);
@@ -196,74 +184,17 @@ export const useFeed = (initialFeedType: string | null = null) => {
 
         // Map and compute relevance scores for all items in result
         const scored = result.map(job => {
-            const matchResult = calculateOpportunityMatch(localProfile, job as any);
-            let score = matchResult.score;
-
+            const matchResult = calculateOpportunityMatch(localProfile, job);
             const activeSavedJobsData = snapshot.savedJobsData || savedJobsData;
             const activeOpenedJobsData = snapshot.openedJobsData || openedJobsData;
 
-            // 1. Saved Job Boost (max +30)
-            let savedBoost = 0;
-            if (job.jobFunction && activeSavedJobsData.functions.has(job.jobFunction.toLowerCase().trim())) {
-                savedBoost += 15;
-            }
-            if (job.requiredSkills) {
-                let skillMatches = 0;
-                job.requiredSkills.forEach(s => {
-                    if (activeSavedJobsData.skills.has(s.toLowerCase().trim())) {
-                        skillMatches++;
-                    }
-                });
-                savedBoost += Math.min(skillMatches * 3, 15);
-            }
-            score += savedBoost;
-
-            // 2. Recent Search Keyword Boost (max +25)
-            let searchBoost = 0;
-            if (recentKeywords.length > 0) {
-                const titleLower = (job.title || '').toLowerCase();
-                const compLower = (job.company || '').toLowerCase();
-                const funcLower = (job.jobFunction || '').toLowerCase();
-                const locsLower = (job.locations || []).map(l => l.toLowerCase());
-
-                recentKeywords.forEach(kw => {
-                    if (
-                        titleLower.includes(kw) ||
-                        compLower.includes(kw) ||
-                        funcLower.includes(kw) ||
-                        locsLower.some(l => l.includes(kw))
-                    ) {
-                        searchBoost += 10;
-                    }
-                });
-                searchBoost = Math.min(searchBoost, 25);
-            }
-            score += searchBoost;
-
-            // 3. Viewed/Opened Job Similarity Boost (max +15)
-            let openedBoost = 0;
-            if (job.jobFunction && activeOpenedJobsData.functions.has(job.jobFunction.toLowerCase().trim())) {
-                openedBoost += 5;
-            }
-            if (job.requiredSkills) {
-                let skillMatches = 0;
-                job.requiredSkills.forEach(s => {
-                    if (activeOpenedJobsData.skills.has(s.toLowerCase().trim())) {
-                        skillMatches++;
-                    }
-                });
-                openedBoost += Math.min(skillMatches * 2, 10);
-            }
-            score += openedBoost;
-
-            // 4. Trending scaling boost (max +10)
-            const trendBoost = Math.min(job.trendingScore || 0, 100) * 0.1;
-            score += trendBoost;
-
-            // 5. Referral Boost (if referral, add +10 so referrals naturally float higher)
-            if (job.isReferral) {
-                score += 10;
-            }
+            // Shared behavioral boosts 1-5 (saved/search/opened/trending/referral);
+            // the follow boost below is feed-only.
+            let score = applyBehavioralBoosts(matchResult.score, job, {
+                saved: activeSavedJobsData,
+                opened: activeOpenedJobsData,
+                recentKeywords,
+            });
 
             // 6. Follow Signals Boost (max +75)
             if (job.companyWebsite && followSets.companies.has(job.companyWebsite.toLowerCase().replace(/^https?:\/\/(www\.)?/, '').split('/')[0].trim())) {
@@ -292,7 +223,7 @@ export const useFeed = (initialFeedType: string | null = null) => {
             };
         });
 
-        const sortByEligibleAndDate = (a: any, b: any) => {
+        const sortByEligibleAndDate = (a: (typeof scored)[number], b: (typeof scored)[number]) => {
             if (a.isEligible && !b.isEligible) return -1;
             if (!a.isEligible && b.isEligible) return 1;
             const dateA = a.postedAt ? new Date(a.postedAt).getTime() : 0;

@@ -6,14 +6,14 @@ import {
   Text,
   TouchableOpacity,
   View,
-  Platform,
   StatusBar,
   Animated,
-  Easing,
   Dimensions,
   InteractionManager,
   LayoutAnimation,
   Image,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
 } from 'react-native';
 import Reanimated from 'react-native-reanimated';
 
@@ -27,7 +27,6 @@ import ShieldCheck from 'lucide-react-native/dist/esm/icons/shield-check';
 import Clock from 'lucide-react-native/dist/esm/icons/clock';
 import Users from 'lucide-react-native/dist/esm/icons/users';
 import Bell from 'lucide-react-native/dist/esm/icons/bell';
-import ChevronLeft from 'lucide-react-native/dist/esm/icons/chevron-left';
 import GraduationCap from 'lucide-react-native/dist/esm/icons/graduation-cap';
 import Calendar from 'lucide-react-native/dist/esm/icons/calendar';
 import Cpu from 'lucide-react-native/dist/esm/icons/cpu';
@@ -57,7 +56,7 @@ import { CommonActions } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/contexts/ThemeContext';
-import { alpha } from '@/theme';
+import { alpha, theme } from '@/theme';
 import { useFollows } from '@/hooks/useFollows';
 import { RootStackParamList } from '@/navigation/types';
 import { useOpportunityDetail } from '@/hooks/useOpportunityDetail';
@@ -91,13 +90,11 @@ import { TYPOGRAPHY } from '@/system/constants/typography';
 // Premium System
 import { toTitleCase, formatListToTitleCase } from '@/utils/text';
 import { getPrimaryEmploymentType, getTypeDisplayLabel, isGovernmentOpportunity, isInternshipOpportunity, isWalkinOpportunity } from '@/utils/taxonomy';
-import LucideShare from 'lucide-react-native/dist/esm/icons/share-2';
-const Linkedin = LucideShare;
-const Twitter = LucideShare;
-const Instagram = LucideShare;
 
 import { Screen, Section } from '@/system/layout/Layout';
-import { PremiumHeader, SurfaceCard } from '@/system/components/PremiumPrimitives';
+import { SurfaceCard } from '@/system/components/PremiumPrimitives';
+import { TopBar } from '@/system/components/chrome/TopBar';
+import { RichText } from '@/utils/richText';
 import { ReportActionSheet, ReportActionSheetRef } from '@/system/components/ReportActionSheet';
 import { FeedbackReason, ActionType, Opportunity } from '@fresherflow/types';
 import { MatchScoreGauge } from '@/system/components/MatchScoreGauge';
@@ -113,12 +110,28 @@ import { useResourcesFeed } from '@/hooks/useResourcesFeed';
 import { useSavedJobs } from '@/hooks/useSavedJobs';
 import { useSavedItems } from '@/hooks/useSavedItems';
 import { ResourceCollectionCard } from '@/system/components/ResourceCollectionCard';
+import { getExpiryInfo } from './detailUtils';
+import { getColorByUrl, getDomainInfo, getMatchedResources } from './jobDetailUtils';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'JobDetail'>;
+
+// Fields read by the inline "Government Notice" section below.
+// GovernmentJobDetails in @fresherflow/types has no `vacancies` field and
+// types `examDates` loosely, so narrow to this shape once at that boundary.
+interface GovtNoticeDetails {
+  vacancyCount?: number;
+  applicationEndDate?: string;
+  applicationFee?: string;
+  vacancies?: Array<{ postName?: string; total?: number }>;
+  examDates?: Record<string, string | null | undefined>;
+  officialNotificationUrl?: string;
+}
 
 
 const JobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props) => {
   const { currentTheme } = useTheme();
+  const accent = theme.colors.ffAccent;
+  const accentInk = theme.colors.accentInk;
   const { user } = useAuthStore();
   const isAnonymous = !user || user.isAnonymous;
 
@@ -173,88 +186,18 @@ const JobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props) => 
   const { resources } = useResourcesFeed();
   const { isSavedResource, toggleSaveResource } = useSavedJobs();
   const { isItemSaved, toggleSaveItem } = useSavedItems();
-  const matchedResources = useMemo(() => {
-    if (!opportunity) return [];
-    
-    const companyName = (opportunity.company || '').toLowerCase().trim();
-    const jobSkills = (opportunity.requiredSkills || []).map((s: string) => s.toLowerCase().trim());
-    
-    const matched: typeof resources = [];
-    const matchedIds = new Set<string>();
+  const matchedResources = useMemo(
+    () => getMatchedResources(opportunity, resources),
+    [opportunity, resources],
+  );
 
-    // 1. Prioritize company-matched collection (limit 1)
-    if (companyName) {
-      const companyRes = resources.find(res => 
-        res.company && res.company.toLowerCase().trim() === companyName
-      );
-      if (companyRes) {
-        matched.push(companyRes);
-        matchedIds.add(companyRes.id);
-      }
-    }
 
-    // 2. Map other collections, limit to at most 1 collection per skill
-    for (const skill of jobSkills) {
-      if (matched.length >= 3) break; // Capped at 3 collections total
-      
-      const skillRes = resources.find(res => 
-        !matchedIds.has(res.id) &&
-        res.skills.some((s: string) => s.toLowerCase().trim() === skill)
-      );
-      
-      if (skillRes) {
-        matched.push(skillRes);
-        matchedIds.add(skillRes.id);
-      }
-    }
-
-    return matched;
-  }, [opportunity, resources]);
-
-  const getDomainInfo = (urlStr: string) => {
-    try {
-      const normalized = urlStr.indexOf('://') !== -1 ? urlStr : `https://${urlStr}`;
-      const parsed = new URL(normalized);
-      return {
-        host: parsed.hostname.toLowerCase(),
-        pathname: parsed.pathname.toLowerCase(),
-        search: parsed.search.toLowerCase()
-      };
-    } catch {
-      return { host: '', pathname: '', search: '' };
-    }
-  };
-
-  // Derive colour from URL — URL is the single source of truth
-  const getColorByUrl = (url: string, opacity: number = 1) => {
-    const { host, pathname } = getDomainInfo(url);
-    const hostParts = host.split('.');
-    let hex = currentTheme.colors.primary;
-    if (host === 'youtube.com' || host === 'www.youtube.com' || host === 'youtu.be') {
-      hex = '#EF4444';
-    } else if (pathname.endsWith('.pdf')) {
-      hex = '#EA580C';
-    } else if (host === 'roadmap.sh' || host.endsWith('.roadmap.sh')) {
-      hex = '#3B82F6';
-    } else if (
-      host === 'drive.google.com' || host.endsWith('.drive.google.com') ||
-      host === 'dropbox.com' || host.endsWith('.dropbox.com') ||
-      hostParts.includes('onedrive') ||
-      host === 'box.com' || host.endsWith('.box.com') ||
-      hostParts.includes('sharepoint')
-    ) {
-      hex = '#10B981';
-    } else {
-      hex = '#8B5CF6';
-    }
-    return alpha(hex, opacity);
-  };
 
   const getIconByUrl = (url: string) => {
     const size = 18;
     const { host, pathname, search } = getDomainInfo(url);
     const hostParts = host.split('.');
-    const color = getColorByUrl(url, 1);
+    const color = getColorByUrl(url, 1, currentTheme);
     if (host === 'youtube.com' || host === 'www.youtube.com' || host === 'youtu.be') {
       return <PlayCircle size={size} color={color} />;
     }
@@ -314,40 +257,9 @@ const JobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props) => 
 
   const reportSheetRef = useRef<ReportActionSheetRef>(null);
   const scrollY = React.useRef(new Animated.Value(0)).current;
-  const fabAnim = React.useRef(new Animated.Value(1)).current;
   
   const [isSelectionExpanded, setIsSelectionExpanded] = React.useState(false);
   const [checkedDocuments, setCheckedDocuments] = React.useState<Record<string, boolean>>({});
-
-  const shrinkFab = () => {
-    Animated.timing(fabAnim, {
-        toValue: 0,
-        duration: 150,
-        useNativeDriver: false,
-        easing: Easing.out(Easing.quad)
-    }).start();
-  };
-
-  const expandFab = () => {
-    Animated.timing(fabAnim, {
-        toValue: 1,
-        duration: 200,
-        useNativeDriver: false,
-        easing: Easing.out(Easing.quad)
-    }).start();
-  };
-
-  const headerOpacity = scrollY.interpolate({
-    inputRange: [0, 60, 100],
-    outputRange: [0, 0, 1],
-    extrapolate: 'clamp',
-  });
-
-  const headerTranslateY = scrollY.interpolate({
-    inputRange: [0, 100],
-    outputRange: [-10, 0],
-    extrapolate: 'clamp',
-  });
 
   const heroTranslateY = scrollY.interpolate({
     inputRange: [-100, 0, 200],
@@ -472,32 +384,10 @@ const JobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props) => 
         trackerSheetRef.current?.present();
     }, []);
 
-    const expiryInfo = useMemo(() => {
-        if (!opportunity?.expiresAt) return null;
-        const expiryDate = new Date(opportunity.expiresAt);
-        if (isNaN(expiryDate.getTime())) return null;
-
-        const diffDays = differenceInCalendarDays(expiryDate, new Date());
-
-        if (diffDays < 0) {
-            return { label: 'expired', color: currentTheme.colors.error, type: 'EXPIRED' };
-        }
-        if (diffDays === 0) {
-            return { label: 'expires today', color: currentTheme.colors.warning, type: 'URGENT' };
-        }
-        if (diffDays === 1) {
-            return { label: 'expires tomorrow', color: currentTheme.colors.warning, type: 'URGENT' };
-        }
-        if (diffDays > 30) {
-            return null; // Don't show banner for far-future expiries (e.g. 350 days)
-        }
-
-        return {
-            label: `expires in ${diffDays} days`,
-            color: diffDays <= 3 ? currentTheme.colors.warning : currentTheme.colors.textMuted,
-            type: diffDays <= 3 ? 'URGENT' : 'NORMAL'
-        };
-    }, [opportunity?.expiresAt, currentTheme]);
+    const expiryInfo = useMemo(
+        () => getExpiryInfo(opportunity, currentTheme),
+        [opportunity?.expiresAt, currentTheme],
+    );
 
   if (isGovt || (!opportunity && loading) || isTransitioning) {
     return (
@@ -541,64 +431,52 @@ const JobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props) => 
     <Screen safe={false}>
       <StatusBar barStyle={currentTheme.mode === 'dark' ? 'light-content' : 'dark-content'} />
 
-      {/* Floating Header */}
-      <Animated.View 
-        pointerEvents={isScrolled ? 'auto' : 'none'}
-        style={[
-        styles.stickyHeader,
-        {
-          opacity: headerOpacity,
-          height: insets.top + 90,
-          transform: [{ translateY: headerTranslateY }],
-          paddingTop: insets.top + 10,
-          backgroundColor: currentTheme.colors.background,
-          justifyContent: 'center',
+      <TopBar
+        title={isScrolled ? opportunity.title : undefined}
+        showBack
+        onBack={handleBack}
+        withSafeAreaInset
+        rightSlot={
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <TouchableOpacity
+              onPress={handleToggleSave}
+              style={styles.controlBtn}
+              accessibilityRole="button"
+              accessibilityLabel={isSaved(opportunity.id) ? 'Remove from saved' : 'Save opportunity'}
+              accessibilityState={{ selected: isSaved(opportunity.id) }}
+            >
+              <Bookmark
+                size={20}
+                color={isSaved(opportunity.id) ? currentTheme.colors.primary : currentTheme.colors.text}
+                fill={isSaved(opportunity.id) ? currentTheme.colors.primary : 'transparent'}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleOpenShare}
+              style={styles.controlBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Share opportunity"
+            >
+              <Share2 size={20} color={currentTheme.colors.text} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setMenuVisible(true)}
+              style={styles.controlBtn}
+              accessibilityRole="button"
+              accessibilityLabel="More options"
+            >
+              <MoreVertical size={20} color={currentTheme.colors.text} />
+            </TouchableOpacity>
+          </View>
         }
-      ]}>
-        <PremiumHeader
-            title={opportunity.title}
-            compact
-            titleStyle={{ fontSize: mScale(24), fontWeight: '900', lineHeight: 28 }}
-            showBack
-            onBack={handleBack}
-            rightSlot={
-                <View style={{ flexDirection: 'row', gap: mScale(4), alignItems: 'center' }}>
-                    <TouchableOpacity onPress={() => setMenuVisible(true)} style={styles.iconBtn}>
-                        <MoreVertical size={mScale(20)} color={currentTheme.colors.text} />
-                    </TouchableOpacity>
-                </View>
-            }
-        />
-      </Animated.View>
-
-      {/* Static Overlays (Buttons always visible) */}
-      <View style={[styles.staticControls, { top: insets.top + 10 }]}>
-         <TouchableOpacity onPress={handleBack} style={[styles.controlBtn, { backgroundColor: 'transparent' }]}>
-            <ChevronLeft size={24} color={currentTheme.colors.text} />
-         </TouchableOpacity>
-         <View style={{ flexDirection: 'row', gap: 10 }}>
-            <TouchableOpacity onPress={handleToggleSave} style={[styles.controlBtn, { backgroundColor: 'transparent' }]}>
-                <Bookmark
-                    size={20}
-                    color={isSaved(opportunity.id) ? currentTheme.colors.primary : currentTheme.colors.text}
-                    fill={isSaved(opportunity.id) ? currentTheme.colors.primary : 'transparent'}
-                />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={handleOpenShare} style={[styles.controlBtn, { backgroundColor: 'transparent' }]}>
-                <Share2 size={20} color={currentTheme.colors.text} />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setMenuVisible(true)} style={[styles.controlBtn, { backgroundColor: 'transparent' }]}>
-                <MoreVertical size={20} color={currentTheme.colors.text} />
-            </TouchableOpacity>
-         </View>
-      </View>
+      />
 
       <Animated.ScrollView
         onScroll={Animated.event(
             [{ nativeEvent: { contentOffset: { y: scrollY } } }],
             { 
               useNativeDriver: true,
-              listener: (event: any) => {
+              listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
                 const y = event.nativeEvent.contentOffset.y;
                 if (y > 20 && !isScrolledRef.current) {
                   isScrolledRef.current = true;
@@ -610,15 +488,11 @@ const JobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props) => 
               }
             }
         )}
-        onScrollBeginDrag={shrinkFab}
-        onMomentumScrollBegin={shrinkFab}
-        onMomentumScrollEnd={expandFab}
-        onScrollEndDrag={expandFab}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 120 }]}
       >
         <View style={styles.container}>
             {/* Hero Section */}
@@ -675,7 +549,7 @@ const JobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props) => 
                                 </View>
                                 {(opportunity.clicksCount || 0) > 200 && (
                                     <View style={[styles.typeBadge, { backgroundColor: alpha(currentTheme.colors.error, 0.1), borderColor: alpha(currentTheme.colors.error, 0.2), borderWidth: 1 }]}>
-                                        <Text style={[styles.typeText, { color: currentTheme.colors.error }]}>🔥 Trending</Text>
+                                        <Text style={[styles.typeText, { color: currentTheme.colors.error }]}> Trending</Text>
                                     </View>
                                 )}
                                 {(() => {
@@ -691,11 +565,11 @@ const JobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props) => 
                                 })()}
                                 {(() => {
                                     const isReferral = !!opportunity.referredByUsername;
-                                    const sharedBy = opportunity.referredByUsername || (opportunity.user as any)?.username || (opportunity.rawIngestions?.[0] as any)?.creator?.username;
+                                    const sharedBy = opportunity.referredByUsername || opportunity.user?.username || opportunity.rawIngestions?.[0]?.creator?.username;
                                     if (!sharedBy) return null;
                                     
                                     // Use a darker yellow/orange for light mode or fallback to primary if yellow is completely unreadable
-                                    const warningColor = currentTheme.mode === 'dark' ? currentTheme.colors.warning : '#A16207';
+                                    const warningColor = currentTheme.mode === 'dark' ? currentTheme.colors.warning : /* exempt: light-mode contrast amber; light warning token fails at badge size */ '#A16207';
                                     const badgeColor = isReferral ? currentTheme.colors.success : warningColor;
                                     const badgeText = isReferral ? `Referred by @${sharedBy}` : `Shared by @${sharedBy}`;
                                     return (
@@ -786,7 +660,7 @@ const JobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props) => 
                 </Animated.View>
             )}
 
-            {/* Quick Info Detail Card */}
+            {/* MetaGrid (2-col): work mode, salary/stipend, experience, employment, role, location */}
             <Animated.View style={{ opacity: fadeAnim2, transform: [{ translateY: fadeAnim2.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] }}>
                 <SurfaceCard style={styles.detailCard}>
                     <View style={styles.detailRow}>
@@ -1295,7 +1169,7 @@ const JobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props) => 
             )}
 
             {opportunity.governmentJobDetails && (() => {
-                const govtDetails = opportunity.governmentJobDetails as any;
+                const govtDetails: GovtNoticeDetails = opportunity.governmentJobDetails;
                 return (
                     <Animated.View style={{ opacity: fadeAnim5, transform: [{ translateY: fadeAnim5.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] }}>
                         <Section title="Government Notice">
@@ -1325,7 +1199,7 @@ const JobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props) => 
                                     <View style={{ marginBottom: 20 }}>
                                         <Text style={[styles.govtLabel, { color: currentTheme.colors.textMuted, marginBottom: 8 }]}>Vacancy Breakup</Text>
                                         <View style={{ gap: 8 }}>
-                                            {govtDetails.vacancies.map((v: any, i: number) => (
+                                            {govtDetails.vacancies.map((v, i) => (
                                                 <View key={i} style={[styles.govtVacancyItem, { backgroundColor: alpha(currentTheme.colors.text, 0.02) }]}>
                                                     <Text style={[styles.govtVacancyPost, { color: currentTheme.colors.text }]}>{v.postName}</Text>
                                                     <Text style={[styles.govtVacancyCount, { color: currentTheme.colors.primary }]}>{v.total} Posts</Text>
@@ -1368,9 +1242,13 @@ const JobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props) => 
 
             {opportunity.description && (
                 <Animated.View style={{ opacity: fadeAnim3, transform: [{ translateY: fadeAnim3.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] }}>
-                    <Section title="Job Description">
+                    <Section title="About">
                         <SurfaceCard style={styles.descCard}>
-                            {renderFormattedDescription(opportunity.description, { theme: currentTheme })}
+                            <RichText
+                                text={opportunity.description}
+                                style={[styles.description, { color: currentTheme.colors.textMuted }]}
+                                linkStyle={{ color: accent }}
+                            />
                         </SurfaceCard>
                     </Section>
                 </Animated.View>
@@ -1476,61 +1354,71 @@ const JobDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props) => 
         </View>
       </Animated.ScrollView>
 
-      {/* Floating Action FAB */}
-      {opportunity.applyLink && opportunity.applyLink.trim().length > 0 && (
-        <Animated.View
-            style={[
-                styles.fabContainer,
-                {
-                    bottom: insets.bottom + 20,
-                    width: fabAnim.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [56, expiryInfo?.type === 'EXPIRED' ? 208 : 168]
-                    }),
-                    opacity: expiryInfo?.type === 'EXPIRED' ? 0.8 : 1
-                }
-            ]}
+      {/* Sticky bottom action bar: Save, Apply (primary flex), Share */}
+      <View
+        style={[
+          styles.stickyActionBar,
+          {
+            backgroundColor: currentTheme.colors.elevated,
+            borderTopColor: currentTheme.colors.borderHairline,
+            paddingBottom: Math.max(insets.bottom, SPACING.sm),
+          },
+        ]}
+      >
+        <TouchableOpacity
+          onPress={handleToggleSave}
+          style={[styles.stickyIconBtn, { backgroundColor: currentTheme.colors.surfaceMuted, borderColor: currentTheme.colors.borderHairline }]}
+          accessibilityRole="button"
+          accessibilityLabel={isSaved(opportunity.id) ? 'Remove from saved' : 'Save opportunity'}
+          accessibilityState={{ selected: isSaved(opportunity.id) }}
         >
-            <TouchableOpacity
-                activeOpacity={0.9}
-                style={[
-                    styles.applyFab, 
-                    { backgroundColor: expiryInfo?.type === 'EXPIRED' ? currentTheme.colors.textMuted : currentTheme.colors.primary }
-                ]}
-                onPress={async () => {
-                    const success = await handleApply();
-                    if (success) {
-                        // Trigger active application tracker confirmation prompt
-                        setTimeout(() => {
-                            applyPromptSheetRef.current?.present();
-                        }, 1200);
+          <Bookmark
+            size={20}
+            color={isSaved(opportunity.id) ? currentTheme.colors.primary : currentTheme.colors.text}
+            fill={isSaved(opportunity.id) ? currentTheme.colors.primary : 'transparent'}
+          />
+        </TouchableOpacity>
 
-                        // Prompt for review after successful application flow
-                        if (await StoreReview.hasAction()) {
-                            void StoreReview.requestReview();
-                        }
-                    }
-                }}
-            >
-                <Animated.View style={{
-                    position: 'absolute',
-                    left: 0,
-                    right: 38,
-                    height: 56,
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    opacity: fabAnim,
-                }}>
-                    <Text style={[styles.applyFabText, { color: currentTheme.colors.background }]} numberOfLines={1}>
-                        {expiryInfo?.type === 'EXPIRED' ? 'Opportunity Expired' : 'Apply Now'}
-                    </Text>
-                </Animated.View>
-                <View style={styles.fabIconWrapper}>
-                    <ExternalLink size={20} color={currentTheme.colors.background} />
-                </View>
-            </TouchableOpacity>
-        </Animated.View>
-      )}
+        <TouchableOpacity
+          activeOpacity={0.9}
+          style={[styles.stickyApplyBtn, { backgroundColor: expiryInfo?.type === 'EXPIRED' ? currentTheme.colors.textMuted : accent }]}
+          accessibilityRole="button"
+          accessibilityLabel={expiryInfo?.type === 'EXPIRED' ? 'Opportunity expired' : 'Apply now'}
+          onPress={async () => {
+              const success = await handleApply();
+              if (success) {
+                  // Trigger active application tracker confirmation prompt
+                  setTimeout(() => {
+                      applyPromptSheetRef.current?.present();
+                  }, 1200);
+
+                  // Prompt for review after successful application flow
+                  if (await StoreReview.hasAction()) {
+                      void StoreReview.requestReview();
+                  }
+              }
+          }}
+        >
+          <Text
+            style={[styles.stickyApplyText, { color: expiryInfo?.type === 'EXPIRED' ? currentTheme.colors.background : accentInk }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+          >
+            {expiryInfo?.type === 'EXPIRED' ? 'Expired' : 'Apply Now'}
+          </Text>
+          <ExternalLink size={18} color={expiryInfo?.type === 'EXPIRED' ? currentTheme.colors.background : accentInk} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={handleOpenShare}
+          style={[styles.stickyIconBtn, { backgroundColor: currentTheme.colors.surfaceMuted, borderColor: currentTheme.colors.borderHairline }]}
+          accessibilityRole="button"
+          accessibilityLabel="Share opportunity"
+        >
+          <Share2 size={20} color={currentTheme.colors.text} />
+        </TouchableOpacity>
+      </View>
 
       <ReportActionSheet
           ref={reportSheetRef}
@@ -1650,7 +1538,7 @@ const styles = StyleSheet.create({
     },
     scrollContent: {
         paddingBottom: 150,
-        paddingTop: Platform.OS === 'ios' ? 100 : 80,
+        paddingTop: SPACING.sm,
     },
     iconBtn: {
         width: 48,
@@ -1714,10 +1602,10 @@ const styles = StyleSheet.create({
         gap: 16,
     },
     title: {
-        fontSize: 34,
-        fontWeight: '900',
+        fontSize: 28,
+        fontWeight: '800',
         letterSpacing: -0.5,
-        lineHeight: 40,
+        lineHeight: 34,
     },
     matchIndicator: {
         width: mScale(52),
@@ -1879,6 +1767,42 @@ const styles = StyleSheet.create({
         position: 'absolute',
         right: 18,
         top: 18,
+    },
+    stickyActionBar: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 1000,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: SPACING.sm,
+        paddingHorizontal: 20,
+        paddingTop: SPACING.sm,
+        borderTopWidth: StyleSheet.hairlineWidth,
+    },
+    stickyIconBtn: {
+        width: 48,
+        height: 52,
+        borderRadius: 16,
+        borderWidth: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    stickyApplyBtn: {
+        flex: 1,
+        height: 52,
+        borderRadius: 9999,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: SPACING.sm,
+        paddingHorizontal: SPACING.md,
+    },
+    stickyApplyText: {
+        fontSize: 16,
+        fontWeight: '800',
+        letterSpacing: 0.3,
     },
     similarList: {
         gap: 12,

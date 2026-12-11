@@ -1,9 +1,9 @@
 import React, { memo, useCallback, useMemo, useRef, useEffect } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet, InteractionManager } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, StyleSheet, InteractionManager, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { MotiView } from 'moti';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect, useScrollToTop } from '@react-navigation/native';
+import { useFocusEffect, type NavigationProp } from '@react-navigation/native';
+import { RootStackParamList } from '@/navigation/types';
 import * as Haptics from 'expo-haptics';
 import TrendingUp from 'lucide-react-native/dist/esm/icons/trending-up';
 import Compass from 'lucide-react-native/dist/esm/icons/compass';
@@ -12,22 +12,17 @@ import { Opportunity } from '@fresherflow/types';
 import { haptic } from '@/utils/haptics';
 import { useFeed } from '@/hooks/useFeed';
 import { useFeedStore } from '@/store/useFeedStore';
-import { useScrollTracker } from '@/hooks/useScrollTracker';
+import { useFeedListScroll } from '../hooks/useFeedListScroll';
 import { clearUnseenCount } from '@/utils/cache/localNotifications';
 import { AppTheme } from '@/contexts/ThemeContext';
 
 import { PremiumRefreshControl, ScrollToTopButton } from '@/system/components/PremiumPrimitives';
-import { JobCard } from '@/system/components/OpportunityCard';
-import { JobPost } from './JobPost';
-import { useAppPreferencesStore } from '@/store/useAppPreferencesStore';
+import { JobCard as RedesignedJobCard } from '@/system/components/JobCard';
 import { UsernameNudgeCard } from '@/system/components/UsernameNudgeCard';
-import { SectorSwitchCard } from '@/system/components/SectorSwitchCard';
+import { SkeletonRow } from '@/system/components/chrome/StateViews';
+import { CompanyLogo } from '@fresherflow/ui/src/CompanyLogo';
+import { useUI } from '@/contexts/UIContext';
 import { mScale, SPACING, RADIUS, SCREEN_WIDTH } from '@/system/constants/dimensions';
-
-const alpha = (color: string, opacity: number) => {
-    if (color.startsWith('rgba')) return color;
-    return `${color}${Math.floor(opacity * 255).toString(16).padStart(2, '0')}`;
-};
 
 type FeedItem =
   | { type: 'stats'; count: number; key: string }
@@ -35,13 +30,19 @@ type FeedItem =
   | { type: 'skeleton'; key: string }
   | { type: 'empty'; key: string };
 
+// Share tab removed; ShareMain lives in the Profile stack under Main.
+type MainProfileShareNavigate = (
+    route: 'Main',
+    params: { screen: 'Profile'; params: { screen: 'ShareMain' } },
+) => void;
+
 interface FeedTabContentProps {
     feedType: string | null;
-    navigation: any;
+    navigation: NavigationProp<RootStackParamList>;
     currentTheme: AppTheme;
     isSaved: (id: string) => boolean;
     toggleSave: (opportunity: Opportunity) => void;
-    handleScroll?: any;
+    handleScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
     searchQuery: string;
 }
 
@@ -50,26 +51,20 @@ export const FeedTabContent = memo(({
     toggleSave, handleScroll, searchQuery 
 }: FeedTabContentProps) => {
   const insets = useSafeAreaInsets();
-  const listRef = useRef<any>(null);
+  const { updateNavLabelVisibilityForScroll } = useUI();
   const openedIds = useFeedStore(s => s.openedIds);
 
-  const { showScrollTop, handleScroll: localHandleScroll, scrollOffset } = useScrollTracker({
-    threshold: 1200,
-    scrollUpRequired: 200,
-    onScrollPropagation: handleScroll
-  });
+  const { listRef, showScrollTop, localHandleScroll, scrollOffset, smoothScrollToTop } =
+    useFeedListScroll<FeedItem>(handleScroll);
 
-  const smoothScrollToTop = useCallback(() => {
-    if (!listRef.current) return;
-    if (scrollOffset.current > 2000) {
-      listRef.current.scrollToOffset({ offset: 0, animated: false });
-    } else {
-      listRef.current.scrollToOffset({ offset: 0, animated: true });
-    }
-  }, []);
-
-  const scrollToTopRef = useRef({ scrollToTop: smoothScrollToTop });
-  useScrollToTop(scrollToTopRef);
+  // The same scroll stream that propagates to useFeedScreenLogic.handleScroll
+  // (tab-bar hide/show) also feeds the FloatingNav label-collapse fraction
+  // in UIContext. This wraps the existing onScroll handler; no second
+  // scroll listener is added.
+  const handleListScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      updateNavLabelVisibilityForScroll(event.nativeEvent.contentOffset.y);
+      localHandleScroll(event);
+  }, [localHandleScroll, updateNavLabelVisibilityForScroll]);
 
   const {
     loading,
@@ -140,6 +135,27 @@ export const FeedTabContent = memo(({
     return data;
   }, [loading, filteredOpportunities, refreshing, isSyncing, isCacheEmpty]);
 
+  // Closing-Soon shelf: soonest expiries first, within the next 7 days,
+  // derived from the opportunities already on screen (no extra fetch).
+  const closingSoonOpportunities = useMemo(() => {
+    // On the Closing Soon tab the list itself is already closing-soon
+    // sorted; suppress the shelf there to avoid duplicating its top rows.
+    if (tabFeedType === 'closing_soon') return [];
+    const now = Date.now();
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+    const seenIds = new Set<string>();
+    return filteredOpportunities
+      .filter((item) => {
+        if (!item.expiresAt || seenIds.has(item.id)) return false;
+        const expiresAt = new Date(item.expiresAt).getTime();
+        if (Number.isNaN(expiresAt) || expiresAt <= now || expiresAt > now + sevenDaysMs) return false;
+        seenIds.add(item.id);
+        return true;
+      })
+      .sort((a, b) => new Date(a.expiresAt as string).getTime() - new Date(b.expiresAt as string).getTime())
+      .slice(0, 10);
+  }, [filteredOpportunities, tabFeedType]);
+
   const handleJobPress = useCallback((opportunity: Opportunity) => {
       void useFeedStore.getState().markAsOpened(opportunity.id);
       navigation.navigate('JobDetail', { opportunity, opportunityId: opportunity.id });
@@ -149,7 +165,6 @@ export const FeedTabContent = memo(({
       toggleSave(opportunity);
   }, [toggleSave]);
 
-  const feedCardStyle = useAppPreferencesStore(s => s.feedCardStyle);
 
   // FlashList re-renders cells when this identity changes. Memoize it so an
   // unrelated parent render (scroll state, tab indicator) does not repaint
@@ -177,49 +192,22 @@ export const FeedTabContent = memo(({
             </View>
         );
       case 'opportunity':
-        if (feedCardStyle === 'twitter') {
-          return (
-            <JobPost
-              opportunity={item.data}
-              onPress={handleJobPress}
-              onApply={handleJobPress}
-              onSave={handleJobSave}
-              isSaved={isSaved(item.data.id)}
-            />
-          );
-        }
+        // Keyed by opportunity id so FlashList cell recycling never carries
+        // JobCard expanded ("read more") state across jobs. Both former
+        // branches (classic + legacy alternate) now render the redesigned
+        // card with the same handlers: press/apply open detail, save toggles.
         return (
-            <JobCard
+            <RedesignedJobCard
+                key={item.data.id}
                 opportunity={item.data}
-                index={item.index}
                 onPress={handleJobPress}
                 onSave={handleJobSave}
+                onApply={handleJobPress}
                 isSaved={isSaved(item.data.id)}
-                isViewed={openedIds.has(item.data.id)}
             />
         );
       case 'skeleton':
-        return (
-            <MotiView
-                from={{ opacity: 0.4 }}
-                animate={{ opacity: 0.8 }}
-                transition={{
-                    type: 'timing',
-                    duration: 1000,
-                    loop: true,
-                }}
-                style={[styles.skeletonCard, { backgroundColor: currentTheme.colors.surfaceDarkSubtle }]}
-            >
-                <View style={styles.skeletonHeader}>
-                    <View style={[styles.skeletonCircle, { backgroundColor: alpha(currentTheme.colors.text, 0.05) }]} />
-                    <View style={{ flex: 1, gap: 8 }}>
-                        <View style={[styles.skeletonLine, { width: '80%', backgroundColor: alpha(currentTheme.colors.text, 0.05) }]} />
-                        <View style={[styles.skeletonLine, { width: '40%', height: 12, backgroundColor: alpha(currentTheme.colors.text, 0.03) }]} />
-                    </View>
-                </View>
-                <View style={[styles.skeletonLine, { width: '100%', marginTop: 20, backgroundColor: alpha(currentTheme.colors.text, 0.03) }]} />
-            </MotiView>
-        );
+        return <SkeletonRow style={styles.skeletonRow} />;
       case 'empty': {
         const isForYouTab = tabFeedType === null;
         
@@ -265,7 +253,7 @@ export const FeedTabContent = memo(({
                     <TouchableOpacity
                         activeOpacity={0.8}
                         style={[styles.ctaBtn, { backgroundColor: currentTheme.colors.primary, marginTop: 20 }]}
-                        onPress={() => navigation.navigate('Share', { url: '' })}
+                        onPress={() => (navigation.navigate as unknown as MainProfileShareNavigate)('Main', { screen: 'Profile', params: { screen: 'ShareMain' } })}
                     >
                         <Text style={[styles.ctaText, { color: currentTheme.colors.background }]}>Share what you found</Text>
                     </TouchableOpacity>
@@ -286,7 +274,7 @@ export const FeedTabContent = memo(({
       default:
         return null;
     }
-  }, [currentTheme, navigation, isSaved, toggleSave, isBootstrapping, searchQuery, tabFeedType, hasProfileData, openedIds, feedCardStyle, handleJobPress, handleJobSave]);
+  }, [currentTheme, navigation, isSaved, toggleSave, isBootstrapping, searchQuery, tabFeedType, hasProfileData, openedIds, handleJobPress, handleJobSave]);
 
   return (
     <View style={{ width: SCREEN_WIDTH, flex: 1 }}>
@@ -303,7 +291,7 @@ export const FeedTabContent = memo(({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + mScale(60) }]}
             onEndReached={loadMore}
-            onScroll={localHandleScroll}
+            onScroll={handleListScroll}
             scrollEventThrottle={16}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
@@ -312,9 +300,69 @@ export const FeedTabContent = memo(({
             }
             ListHeaderComponent={
                 <View>
-                    <View style={{ paddingHorizontal: SPACING.lg, marginTop: SPACING.sm }}>
-                        <SectorSwitchCard navigation={navigation} />
-                    </View>
+                    {closingSoonOpportunities.length > 0 ? (
+                        <View style={styles.closingShelf}>
+                            <Text style={[styles.closingShelfTitle, { color: currentTheme.colors.text }]}>
+                                Closing soon
+                            </Text>
+                            <ScrollView
+                                horizontal
+                                showsHorizontalScrollIndicator={false}
+                                snapToInterval={228}
+                                snapToAlignment="start"
+                                decelerationRate="fast"
+                                contentContainerStyle={styles.closingShelfContent}
+                            >
+                                {closingSoonOpportunities.map((item) => {
+                                    const daysLeft = Math.max(
+                                        0,
+                                        Math.ceil(
+                                            (new Date(item.expiresAt as string).getTime() - Date.now()) / (24 * 60 * 60 * 1000),
+                                        ),
+                                    );
+                                    return (
+                                        <TouchableOpacity
+                                            key={`closing-${item.id}`}
+                                            activeOpacity={0.85}
+                                            onPress={() => handleJobPress(item)}
+                                            accessibilityRole="button"
+                                            accessibilityLabel={`${item.title}, ${item.company}, closes in ${daysLeft} days`}
+                                            style={[
+                                                styles.closingCard,
+                                                {
+                                                    backgroundColor: currentTheme.colors.elevated,
+                                                    borderColor: currentTheme.colors.borderHairline,
+                                                },
+                                            ]}
+                                        >
+                                            <CompanyLogo
+                                                name={item.company}
+                                                website={item.companyWebsite}
+                                                applyLink={item.applyLink}
+                                                logoUrl={item.companyLogoUrl}
+                                                size={44}
+                                            />
+                                            <Text
+                                                numberOfLines={2}
+                                                style={[styles.closingCardTitle, { color: currentTheme.colors.text }]}
+                                            >
+                                                {item.title}
+                                            </Text>
+                                            <Text
+                                                numberOfLines={1}
+                                                style={[styles.closingCardCompany, { color: currentTheme.colors.textMuted }]}
+                                            >
+                                                {item.company}
+                                            </Text>
+                                            <Text style={[styles.closingCardDays, { color: currentTheme.colors.primary }]}>
+                                                {daysLeft}d left
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </ScrollView>
+                        </View>
+                    ) : null}
                     <UsernameNudgeCard />
                 </View>
             }
@@ -349,26 +397,45 @@ const styles = StyleSheet.create({
         fontWeight: '800',
         letterSpacing: 0.5,
     },
-    skeletonCard: {
-        height: mScale(140),
+    skeletonRow: {
         marginHorizontal: SPACING.lg,
         marginBottom: SPACING.md,
+    },
+    closingShelf: {
+        marginTop: SPACING.sm,
+        marginBottom: SPACING.md,
+    },
+    closingShelfTitle: {
+        fontSize: mScale(16),
+        fontWeight: '700',
+        letterSpacing: -0.3,
+        paddingHorizontal: SPACING.lg,
+        marginBottom: SPACING.sm,
+    },
+    closingShelfContent: {
+        paddingHorizontal: SPACING.lg,
+        gap: SPACING.sm,
+    },
+    closingCard: {
+        width: 220,
+        borderRadius: RADIUS.lg,
+        borderWidth: StyleSheet.hairlineWidth,
         padding: SPACING.md,
-        borderRadius: RADIUS.xl,
+        gap: 8,
     },
-    skeletonHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
+    closingCardTitle: {
+        fontSize: mScale(14),
+        fontWeight: '700',
+        lineHeight: mScale(19),
+        minHeight: mScale(38),
     },
-    skeletonCircle: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
+    closingCardCompany: {
+        fontSize: mScale(12),
+        fontWeight: '600',
     },
-    skeletonLine: {
-        height: 16,
-        borderRadius: 4,
+    closingCardDays: {
+        fontSize: mScale(12),
+        fontWeight: '800',
     },
     emptyContainer: {
         alignItems: 'center',

@@ -56,19 +56,7 @@ import { PremiumHeader, SurfaceCard } from '@/system/components/PremiumPrimitive
 import { mScale, SCREEN_WIDTH } from '@/system/constants/dimensions';
 import { ContributionPreviewCard } from '@/system/components/ContributionPreviewCard';
 import { ResourcePreviewCard } from '@/system/components/ResourcePreviewCard';
-
-const alpha = (color: string, opacity: number) => {
-    if (color.startsWith('rgba')) return color;
-    return `${color}${Math.floor(opacity * 255).toString(16).padStart(2, '0')}`;
-};
-
-const getContributorRankTitle = (sharesCount: number) => {
-    if (sharesCount === 0) return 'Newbie';
-    if (sharesCount < 5) return 'Seed Contributor';
-    if (sharesCount < 10) return 'Active Contributor';
-    if (sharesCount < 25) return 'Star Sharer';
-    return 'Community Champion';
-};
+import { alpha } from './shareScreenUtils';
 
 let lastSharesScreenFetchTime = 0;
 
@@ -157,7 +145,7 @@ const ShareScreen: React.FC = () => {
         void fetchRecentShares();
         void fetchStats();
       } catch (apiErr: unknown) {
-        const err = apiErr as { status?: number; body?: any };
+        const err = apiErr as { status?: number; body?: { error?: string; status?: string; existing?: boolean } };
         if (err.status === 409) {
           const body = err.body as { error?: string; status?: string; existing?: boolean } | undefined;
           
@@ -197,7 +185,7 @@ const ShareScreen: React.FC = () => {
     try {
       const cached = await readSharesCache();
       if (cached && cached.items.length > 0) {
-        setRecentShares(cached.items.slice(0, 5) as any);
+        setRecentShares(cached.items.slice(0, 5) as typeof recentShares);
       }
     } catch (cacheError) {
       console.warn('[ShareScreen] Failed to read shares cache:', cacheError);

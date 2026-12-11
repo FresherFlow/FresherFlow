@@ -9,7 +9,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LayoutGrid from 'lucide-react-native/dist/esm/icons/layout-grid';
 import Compass from 'lucide-react-native/dist/esm/icons/compass';
-import PlusCircle from 'lucide-react-native/dist/esm/icons/circle-plus';
 import Bookmark from 'lucide-react-native/dist/esm/icons/bookmark';
 import * as Haptics from 'expo-haptics';
 
@@ -25,7 +24,8 @@ import { useToast } from '@/contexts/ToastContext';
 import { mScale } from '@/system/constants/dimensions';
 import { TYPOGRAPHY } from '@/system/constants/typography';
 import { Screen } from '@/system/layout/Layout';
-import { SecondaryHeader, PremiumToggle, PremiumToggleGroup } from '@/system/components/PremiumPrimitives';
+import { SecondaryHeader, SurfaceCard } from '@/system/components/PremiumPrimitives';
+import { SettingsToggleRow } from '@/screens/profile/SettingsScreen';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BottomNavPreferences'>;
 
@@ -73,40 +73,33 @@ const BottomNavPreferencesScreen = ({ navigation }: Props) => {
 
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: currentTheme.colors.textMuted }]}>Bottom Tabs</Text>
-          <PremiumToggleGroup>
-            <PremiumToggle 
-                title="Feed Tab"
-                description="Show the main scrolling feed."
+          <SurfaceCard style={styles.groupCard}>
+            <SettingsToggleRow
+                icon={LayoutGrid}
+                label="Feed Tab"
+                subtitle="Show the main scrolling feed."
                 value={!hiddenTabs.includes('Feed')}
                 onValueChange={() => handleTabToggle('Feed')}
-                icon={LayoutGrid}
-                position="first"
+                currentTheme={currentTheme}
             />
-            <PremiumToggle 
-                title="Explore Tab"
-                description="Show the search and discover section."
+            <SettingsToggleRow
+                icon={Compass}
+                label="Explore Tab"
+                subtitle="Show the search and discover section."
                 value={!hiddenTabs.includes('Explore')}
                 onValueChange={() => handleTabToggle('Explore')}
-                icon={Compass}
-                position="middle"
+                currentTheme={currentTheme}
             />
-            <PremiumToggle 
-                title="Share Tab"
-                description="Show the central button to post content."
-                value={!hiddenTabs.includes('Share')}
-                onValueChange={() => handleTabToggle('Share')}
-                icon={PlusCircle}
-                position="middle"
-            />
-            <PremiumToggle 
-                title="Saved Tab"
-                description="Show your bookmarks and saved items."
+            <SettingsToggleRow
+                icon={Bookmark}
+                label="Saved Tab"
+                subtitle="Show your bookmarks and saved items."
                 value={!hiddenTabs.includes('Saved')}
                 onValueChange={() => handleTabToggle('Saved')}
-                icon={Bookmark}
-                position="last"
+                currentTheme={currentTheme}
+                isLast
             />
-          </PremiumToggleGroup>
+          </SurfaceCard>
         </View>
       </ScrollView>
     </Screen>
@@ -128,8 +121,14 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
       ...TYPOGRAPHY.label,
-      marginBottom: 16,
+      marginBottom: 12,
       marginLeft: 4,
+  },
+  groupCard: {
+      padding: 0,
+      borderRadius: 16,
+      paddingVertical: 0,
+      overflow: 'hidden',
   },
   infoBox: {
     flexDirection: 'row',

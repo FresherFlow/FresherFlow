@@ -1,5 +1,6 @@
 import type { FirebaseAuthTypes } from '@/config/firebase';
 import { getFirebaseDatabaseUrl } from '@/config/firebase';
+import type { FirebaseDbInstance } from './firebaseDbCompat';
 
 export interface FirebaseOnboardingRecord {
   username?: string | null;
@@ -9,12 +10,12 @@ export interface FirebaseOnboardingRecord {
   updatedAt?: number;
 }
 
-let databaseInstance: any;
+let databaseInstance: FirebaseDbInstance | null | undefined;
 
-function getDb() {
+function getDb(): FirebaseDbInstance | null {
   if (databaseInstance !== undefined) return databaseInstance;
   try {
-    const { createFirebaseDb, firebaseIncrement } = require('./firebaseDbCompat');
+    const { createFirebaseDb, firebaseIncrement } = require('./firebaseDbCompat') as typeof import('./firebaseDbCompat');
     databaseInstance = createFirebaseDb(getFirebaseDatabaseUrl());
   } catch (error) {
     console.warn('[firebaseOnboardingDb] Firebase Database unavailable:', error);
@@ -41,7 +42,7 @@ export async function readFirebaseOnboardingRecord(
     });
 
     const snapshot = await Promise.race([snapshotPromise, timeoutPromise]);
-    return snapshot?.val() || null;
+    return (snapshot?.val() as FirebaseOnboardingRecord | null) || null;
   } catch (error) {
     console.warn('[firebaseOnboardingDb] Failed to read onboarding record:', error);
     return null;
@@ -60,7 +61,7 @@ export async function writeFirebaseOnboardingRecord(
 
     // Read existing record to check if already counted
     const snapshot = await ref.once('value');
-    const existing = snapshot?.val();
+    const existing = snapshot?.val() as (FirebaseOnboardingRecord & { counted?: boolean }) | null | undefined;
     const isNewUser = !existing || !existing.counted;
 
     const writePromise = ref.update({
@@ -72,7 +73,7 @@ export async function writeFirebaseOnboardingRecord(
     // Fire-and-forget global counter increment entirely inside Firebase
     if (isNewUser) {
       try {
-        const { createFirebaseDb, firebaseIncrement } = require('./firebaseDbCompat');
+        const { createFirebaseDb, firebaseIncrement } = require('./firebaseDbCompat') as typeof import('./firebaseDbCompat');
         const db = createFirebaseDb(getFirebaseDatabaseUrl());
         void db.ref('/stats/global/downloads').set(firebaseIncrement(1));
       } catch (fbErr) {

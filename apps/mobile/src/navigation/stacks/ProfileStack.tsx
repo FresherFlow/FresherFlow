@@ -1,4 +1,5 @@
 import React from 'react';
+import type { RootNativeStackNavigator } from '../types';
 import DashboardScreen from '@/screens/profile/DashboardScreen';
 import EditEducationScreen from '@/screens/profile/EditEducationScreen';
 import EditSkillsScreen from '@/screens/profile/EditSkillsScreen';
@@ -7,7 +8,7 @@ import EditDemographicsScreen from '@/screens/profile/EditDemographicsScreen';
 import CareerProfileScreen from '@/screens/profile/CareerProfileScreen';
 import FollowedCompaniesScreen from '@/screens/profile/FollowedCompaniesScreen';
 
-export const ProfileStack = (Stack: any) => (
+export const ProfileStack = (Stack: RootNativeStackNavigator) => (
   <Stack.Group>
     <Stack.Screen name="Dashboard" component={DashboardScreen} />
     <Stack.Screen name="EditEducation" component={EditEducationScreen} />

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, Platform, ActivityIndicator } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, type NavigationProp } from '@react-navigation/native';
+import { RootStackParamList } from '@/navigation/types';
 import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase';
 import Landmark from 'lucide-react-native/dist/esm/icons/landmark';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -11,7 +12,7 @@ import { alpha } from '@/theme';
 
 export default function SectorSelectionScreen() {
     const { currentTheme } = useTheme();
-    const navigation = useNavigation<any>();
+    const navigation = useNavigation<NavigationProp<RootStackParamList>>();
     const setSector = useSectorStore(s => s.setSector);
     const [isLoading, setIsLoading] = useState(false);
 
@@ -33,7 +34,6 @@ export default function SectorSelectionScreen() {
         }, 150);
     };
 
-    const isDark = currentTheme.mode === 'dark';
 
     return (
         <SafeAreaView style={[styles.container, { backgroundColor: currentTheme.colors.background }]}>
@@ -51,7 +51,7 @@ export default function SectorSelectionScreen() {
                         style={[
                             styles.columnCard,
                             { 
-                                backgroundColor: isDark ? currentTheme.colors.surface : '#ffffff',
+                                backgroundColor: currentTheme.colors.surface,
                                 borderColor: alpha(currentTheme.colors.border, 0.4),
                             }
                         ]}
@@ -71,14 +71,14 @@ export default function SectorSelectionScreen() {
                         style={[
                             styles.columnCard,
                             { 
-                                backgroundColor: isDark ? currentTheme.colors.surface : '#ffffff',
+                                backgroundColor: currentTheme.colors.surface,
                                 borderColor: alpha(currentTheme.colors.border, 0.4),
                             }
                         ]}
                         onPress={() => handleSelect('GOVERNMENT')}
                     >
-                        <View style={[styles.iconContainer, { backgroundColor: alpha('#10b981', 0.08) }]}>
-                            <Landmark color="#10b981" size={28} />
+                        <View style={[styles.iconContainer, { backgroundColor: alpha(currentTheme.colors.emerald, 0.08) }]}>
+                            <Landmark color={currentTheme.colors.emerald} size={28} />
                         </View>
                         <Text style={[styles.cardTitle, { color: currentTheme.colors.text }]}>Govt Jobs</Text>
                         <Text style={[styles.cardDesc, { color: currentTheme.colors.textMuted }]}>

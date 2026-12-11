@@ -76,7 +76,6 @@ import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 
 import { GlobalActionSheet } from './src/system/components/GlobalActionSheet';
 import { ErrorBoundary } from './src/system/components/ErrorBoundary';
-import { FirstRunGate } from './src/system/components/FirstRunGate';
 
 import { useAuthStore, AuthManager } from './src/store/useAuthStore';
 import { useFeedStore } from './src/store/useFeedStore';

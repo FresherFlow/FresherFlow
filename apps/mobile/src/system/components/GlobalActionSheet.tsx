@@ -83,7 +83,7 @@ export const GlobalActionSheet = () => {
                     backgroundColor: currentTheme.colors.surface,
                     borderTopLeftRadius: RADIUS.xl * 1.5,
                     borderTopRightRadius: RADIUS.xl * 1.5,
-                    shadowColor: '#000000',
+                    shadowColor: /* exempt: functional shadow black; no opaque-black token */ '#000000',
                     shadowOffset: { width: 0, height: -4 },
                     shadowOpacity: 0.1,
                     shadowRadius: 12,
@@ -262,13 +262,13 @@ const GlobalShareSheet = () => {
     if (!opportunity) return null;
 
     const shareItems = [
-        { label: 'Arattai', icon: ArattaiIcon, color: '#F9B21D', onPress: handleArattai },
-        { label: 'Discord', icon: DiscordIcon, color: '#5865F2', onPress: handleDiscord },
-        { label: 'Instagram', icon: Instagram, color: currentTheme.colors.social?.instagram || '#E1306C', onPress: handleInstagram },
-        { label: 'LinkedIn', icon: Linkedin, color: '#0077B5', onPress: handleLinkedIn },
-        { label: 'Telegram', icon: Send, color: currentTheme.colors.social?.telegram || '#0088cc', onPress: handleTelegram },
-        { label: 'Twitter / X', icon: Twitter, color: currentTheme.colors.social?.twitter || '#1DA1F2', onPress: handleTwitter },
-        { label: 'WhatsApp', icon: WhatsAppIcon, color: '#25D366', onPress: handleWhatsApp },
+        { label: 'Arattai', icon: ArattaiIcon, color: /* exempt: Arattai brand */ '#F9B21D', onPress: handleArattai },
+        { label: 'Discord', icon: DiscordIcon, color: /* exempt: Discord brand (no social token) */ '#5865F2', onPress: handleDiscord },
+        { label: 'Instagram', icon: Instagram, color: currentTheme.colors.social.instagram, onPress: handleInstagram },
+        { label: 'LinkedIn', icon: Linkedin, color: currentTheme.colors.social.linkedin, onPress: handleLinkedIn },
+        { label: 'Telegram', icon: Send, color: currentTheme.colors.social.telegram, onPress: handleTelegram },
+        { label: 'Twitter / X', icon: Twitter, color: currentTheme.colors.social.twitter, onPress: handleTwitter },
+        { label: 'WhatsApp', icon: WhatsAppIcon, color: currentTheme.colors.social.whatsapp, onPress: handleWhatsApp },
         { label: 'More', icon: Share2, color: currentTheme.colors.primary, onPress: handleSystemShare },
     ];
 
@@ -285,7 +285,7 @@ const GlobalShareSheet = () => {
                 backgroundColor: currentTheme.colors.surface,
                 borderTopLeftRadius: RADIUS.xl * 1.5,
                 borderTopRightRadius: RADIUS.xl * 1.5,
-                shadowColor: '#000000',
+                shadowColor: /* exempt: functional shadow black; no opaque-black token */ '#000000',
                 shadowOffset: { width: 0, height: -4 },
                 shadowOpacity: 0.1,
                 shadowRadius: 12,

@@ -59,6 +59,13 @@ Base: dark mode only. Background is near-black `#020404`. Primary text is off-wh
 | `colors.border` | `rgba(245,247,248,0.12)` | Dividers, input borders |
 | `colors.muted` | `rgba(245,247,248,0.38)` | Disabled states, ghost text |
 | `colors.overlay` | `rgba(2,4,4,0.7)` | Modal backdrops |
+| `colors.backgroundDeep` | `#0A0A0B` | Redesign ladder base (dark) — new chrome/sheet backgrounds |
+| `colors.surfaceSolid` | `#111113` | Redesign ladder surface (dark) — cards on `backgroundDeep` |
+| `colors.surfaceElevated` | `#1C1C1E` | Redesign ladder elevated (dark, static export) — sheets, floating nav, popovers |
+| `colors.elevated` | `#1C1C1E` dark / `#FFFFFF` light | Runtime ladder elevated (`currentTheme`, both `ThemeContext` palettes + AMOLED dark) — preferred runtime key |
+| `colors.borderHairline` | `rgba(255,255,255,0.08)` dark / `rgba(0,0,0,0.08)` light | Redesign ladder hairline border — nav/sheet edges; runtime in both palettes, static dark value above |
+
+Legacy `background`/`surface`/`border` keep their existing values above so current screens do not shift; new chrome (TopBar/FloatingNav) consumes the ladder tokens. Plan-interface name mapping: `background` = legacy `background` (unchanged), `surface` = legacy `surface` (unchanged) plus opaque `surfaceSolid`, `elevated`/`borderHairline` as above. `backgroundDeep`/`surfaceSolid` are static-export (dark) only for now; `elevated`/`borderHairline` exist at runtime in both palettes. Caution: the light palette is cast `as unknown as ThemeColors`, so a missing light key is not caught by typecheck.
 
 ### Semantic Colors
 
@@ -74,7 +81,7 @@ Base: dark mode only. Background is near-black `#020404`. Primary text is off-wh
 ### Brand accent
 
 `ffAccent` is the same orange as web `--ff-accent` (`#ff571a`), so the one
-saturated brand colour is identical on both platforms. Two rules:
+saturated brand colour is identical on both platforms. Both `ffAccent` and `accentInk` are also **runtime-available** as `currentTheme.colors.ffAccent` / `currentTheme.colors.accentInk` in every mode (dark incl. AMOLED branch + light in `ThemeContext.tsx`), with values identical to the static export — brand colour is mode-invariant, so prefer the runtime keys in components that already consume `useTheme`. Two rules:
 
 - It is the **only** saturated brand colour. `colors.secondary` (`#FF6B6B`) is a
   coral for praise/medal moments, not a general accent.
@@ -115,6 +122,8 @@ mobile-only hue, so "confirmed / eligible" is one colour across web and mobile.
 <View style={{ backgroundColor: '#1a1a1a', borderColor: '#333' }} />
 ```
 
+**No raw hex in screens/components/navigation.** `rg -n "#[0-9A-Fa-f]{6}\b" apps/mobile/src/screens apps/mobile/src/system/components apps/mobile/src/navigation` must return only documented exemptions (each kept hex carries an inline `exempt:` comment: Google "G" logo paths, external brand colours with no token, per-resource-type data-colour maps, functional shadow/splash black, and test-fixture sentinels). Replace everything else with a theme token (`currentTheme.colors.*` preferred at runtime).
+
 ---
 
 ## Spacing System
@@ -128,6 +137,7 @@ mobile-only hue, so "confirmed / eligible" is one colour across web and mobile.
 | `spacing.lg` | `24` | Section spacing, card padding |
 | `spacing.xl` | `32` | Between major sections |
 | `spacing.xxl` | `40` | Screen-level top/bottom padding |
+| `layout.headerHeight` | `48` | Header content height (`PremiumHeader`/`SecondaryHeader` row minHeight, scaled via `mScale` at use site) |
 
 ### Usage
 
@@ -187,21 +197,32 @@ mobile-only hue, so "confirmed / eligible" is one colour across web and mobile.
 
 ## Typography System
 
-Typography tokens live in the `@/utils/typography` module (system font, no custom font loaded).
+System font, no custom font loaded. The redesign scale lives in the static
+`theme.typography` export in `src/theme/index.ts` (2026-12-09 spec section 5):
 
-Use React Native's `Text` with inline styles referencing font sizes from these semantic names:
+```tsx
+import { theme } from '@/theme';
 
-| Name | Size | Weight | Use Case |
-|---|---|---|---|
-| largeTitle | 34 | Bold | Hero headers |
-| title1 | 28 | Bold | Screen titles |
-| title2 | 22 | Bold | Section headers |
-| title3 | 20 | Semibold | Card headers |
-| body | 17 | Regular | Primary body copy |
-| callout | 16 | Regular | List item text |
-| subheadline | 15 | Regular | Secondary body |
-| footnote | 13 | Regular | Captions, metadata |
-| caption | 12 | Regular | Timestamps, labels |
+<Text style={theme.typography.title}>…</Text>
+```
+
+| Token | Size | Weight | Line height | Tracking | Use Case |
+|---|---|---|---|---|---|
+| `typography.screenTitle` | 28 | 800 | 34 | -0.5 | Rare screen titles (never on list screens) |
+| `typography.headline` | 20 | 700 | 26 | -0.3 | Section/card headlines |
+| `typography.title` | 16 | 600 | 22 | — | Titles, list-item headings |
+| `typography.body` | 15 | 400 | 21 | — | Primary body copy |
+| `typography.meta` | 12 | 600 | 16 | — | Meta/labels, timestamps |
+
+Secondary/stack headers (`PremiumHeader`/`SecondaryHeader`) are 22/800 max —
+that size lives in `PremiumPrimitives.tsx` header styles, not this scale.
+
+### Legacy typography constants
+
+`src/system/constants/typography.ts` (`TYPOGRAPHY`: `h2`, `body`, `label`,
+`sectionTitle`, `value`, `badge`) still serves existing `AppText` variants;
+keep it working. The previous `@/utils/typography` names documented here
+(`largeTitle`, `title1`, …) never shipped as a module and were removed.
 
 ---
 
@@ -265,6 +286,10 @@ When fixing hardcoded values, replace with theme tokens.
 | `#CF6679` | `theme.colors.error` |
 | `#03DAC6` | `theme.colors.success` |
 | `#FFB74D` | `theme.colors.warning` |
+| `#0A0A0B` | `theme.colors.backgroundDeep` |
+| `#111113` | `theme.colors.surfaceSolid` |
+| `#1C1C1E` | `theme.colors.surfaceElevated` (static) / `currentTheme.colors.elevated` (runtime, both palettes) |
+| `rgba(255,255,255,0.08)` | `theme.colors.borderHairline` |
 
 ### Spacing
 

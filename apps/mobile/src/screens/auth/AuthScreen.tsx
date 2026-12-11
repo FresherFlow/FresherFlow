@@ -10,6 +10,7 @@ import {
     Platform,
     StatusBar,
     ScrollView,
+    type ImageSourcePropType,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +21,7 @@ import Apple from 'lucide-react-native/dist/esm/icons/apple';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import Svg, { Path } from 'react-native-svg';
 import { useLogin } from '@/hooks/useLogin';
-import { useTheme } from '@/contexts/ThemeContext';
+import { useTheme, type AppTheme } from '@/contexts/ThemeContext';
 import { useAuthStore } from '@/store/useAuthStore';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '@/navigation/types';
@@ -33,14 +34,11 @@ import { SecondaryHeader } from '@/system/components/PremiumPrimitives';
 import { mScale, SPACING, RADIUS } from '@/system/constants/dimensions';
 import { MotiView, AnimatePresence } from 'moti';
 import auth from '@/config/firebase';
+import { alpha } from './authScreenUtils';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Auth'>;
 
-const alpha = (color: string, opacity: number) => {
-    if (color.startsWith('rgba')) return color;
-    return `${color}${Math.floor(opacity * 255).toString(16).padStart(2, '0')}`;
-};
-
+// Exempt: Google "G" logo brand paths (mode-invariant by brand rule).
 const GoogleIcon = ({ size = 20 }: { size?: number }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24" style={{ marginRight: 10 }}>
         <Path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -58,8 +56,8 @@ const logoWhite = require('../../../assets/logo-white.png');
 interface CubeProps {
     logoUrl?: string;
     isCenter?: boolean;
-    centerLogo?: any;
-    currentTheme: any;
+    centerLogo?: ImageSourcePropType;
+    currentTheme: AppTheme;
     onLogoError?: (url: string) => void;
 }
 
@@ -109,7 +107,7 @@ const Cube: React.FC<CubeProps> = memo(({ logoUrl, isCenter, centerLogo, current
                     width: '85%',
                     height: '85%',
                     position: 'absolute',
-                    backgroundColor: '#FFFFFF',
+                    backgroundColor: /* exempt: white logo-tile backing in both modes */ '#FFFFFF',
                     borderRadius: mScale(12),
                     justifyContent: 'center',
                     alignItems: 'center',
@@ -137,7 +135,7 @@ const Cube: React.FC<CubeProps> = memo(({ logoUrl, isCenter, centerLogo, current
     );
 });
 
-const CompanyLogosGrid: React.FC<{ logo: any; currentTheme: any }> = memo(({ logo, currentTheme }) => {
+const CompanyLogosGrid: React.FC<{ logo: ImageSourcePropType; currentTheme: AppTheme }> = memo(({ logo, currentTheme }) => {
     const pool = useRandomCompanyLogos();
     const poolRef = React.useRef(pool);
     // Track 12 boxes instead of 8

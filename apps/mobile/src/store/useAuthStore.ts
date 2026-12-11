@@ -38,6 +38,8 @@ interface AuthState {
   clearAuth: () => void;
   updateUser: (user: Partial<User>) => void;
   ensureSession: () => Promise<void>;
+  loginAnonymously: () => Promise<void>;
+  skipUsername: () => void;
 }
 
 // Synchronously read the cached user profile on startup from MMKV to eliminate auth race conditions
@@ -235,6 +237,28 @@ export const useAuthStore = create<AuthState>()(
             state.isHandshaking = isHandshaking;
         });
     },
+    loginAnonymously: async () => {
+        await get().ensureSession();
+    },
+    skipUsername: () => {
+      void secureStorage.setItem('ff_skip_username_setup_v1', 'true');
+      set((state) => {
+        state.skipUsernameSetup = true;
+        state.isSkipLoaded = true; // Prevents startup async read from overwriting this
+        if (state.user && !state.user.isAnonymous) {
+          writeOnboardingSnapshot(state.user.id, {
+            user: state.user,
+            profile: state.user.profile || readOnboardingSnapshot(state.user.id)?.profile || null,
+            skipUsernameSetup: true,
+          });
+          void writeFirebaseOnboardingRecord(state.firebaseUser, {
+            username: state.user.username,
+            fullName: state.user.fullName,
+            skipUsernameSetup: true,
+          });
+        }
+      });
+    },
     ensureSession: async () => {
         if (!isFirebaseAuthAvailable()) return;
         if (!auth().currentUser) {
@@ -386,7 +410,7 @@ export const AuthManager = {
 
     let hasResolvedAuthState = false;
     // 4. Initialize Firebase auth listeners
-    auth().onAuthStateChanged((fbUser: any) => {
+    auth().onAuthStateChanged((fbUser: FirebaseAuthTypes.User | null) => {
       useAuthStore.getState().setFirebaseUser(fbUser);
       clearTimeout(startupTimeout);
       

@@ -1,20 +1,23 @@
-import React, { memo } from 'react';
-import { View, Text, TouchableOpacity, TextInput, ScrollView, Animated, StyleSheet } from 'react-native';
+import React, { memo, useRef } from 'react';
+import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
+import type { NavigationProp } from '@react-navigation/native';
+import { RootStackParamList } from '@/navigation/types';
 import Search from 'lucide-react-native/dist/esm/icons/search';
 import Bell from 'lucide-react-native/dist/esm/icons/bell';
 import X from 'lucide-react-native/dist/esm/icons/x';
-import { PremiumHeader } from '@/system/components/PremiumPrimitives';
+import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase';
+import Landmark from 'lucide-react-native/dist/esm/icons/landmark';
+import { TopBar } from '@/system/components/chrome/TopBar';
+import { PillSegmentedControl } from '@/system/components/PillSegmentedControl';
+import { SectorSheet, SectorSheetRef } from '@/system/components/sheets/SectorSheet';
 import { mScale, SPACING, SCREEN_WIDTH, RADIUS } from '@/system/constants/dimensions';
 import { AppTheme } from '@/contexts/ThemeContext';
 import { haptic } from '@/utils/haptics';
 import { useFeedStore } from '@/store/useFeedStore';
+import { useSectorStore } from '@/store/useSectorStore';
 import { formatRelativeAge } from '@/utils/formatters';
 import { FEED_CACHE_STALE_AFTER_MS } from '@/utils/cache/offlineCache';
-
-const alpha = (color: string, opacity: number) => {
-    if (color.startsWith('rgba')) return color;
-    return `${color}${Math.floor(opacity * 255).toString(16).padStart(2, '0')}`;
-};
+import { alpha } from '../feedUtils';
 
 interface FeedHeaderProps {
     currentTheme: AppTheme;
@@ -28,23 +31,34 @@ interface FeedHeaderProps {
     feeds: { id: string | null; label: string }[];
     activeTab: number;
     handleTabPress: (index: number) => void;
-    handleTabLayout: (index: number, e: any) => void;
-    indicatorLeft: Animated.Value;
-    indicatorWidth: Animated.Value;
-    indicatorReady: boolean;
-    tabListRef: React.RefObject<ScrollView | null>;
     insets: { top: number };
-    navigation: any;
+    navigation: NavigationProp<RootStackParamList>;
 }
 
+/**
+ * Home chrome: TopBar (FresherFlow wordmark, search toggle, bell) over a
+ * single segmented row (feed tabs + sector chip). Total content height is
+ * the 48dp TopBar (freshness rides as its subtitle, no extra row/card)
+ * plus the 40dp segmented track and 8dp of row padding (4dp top + 4dp
+ * bottom), on top of the
+ * safe-area inset applied here.
+ *
+ * The previous underline tab indicator (indicatorLeft/Width spring) is
+ * faithfully replaced by PillSegmentedControl's selected-pill fill; the
+ * unseen count on Latest rides in the control's per-option badge slot.
+ * Search toggle/cancel, bell + unread
+ * dot, tab press (pager + analytics in useFeedScreenLogic) and the sector
+ * persistence semantics are unchanged.
+ */
 export const FeedHeader = memo(({
     currentTheme, isSearching, searchQuery, setSearchQuery, searchInputRef,
     toggleSearch, unreadCount, unseenFeedCount, feeds, activeTab,
-    handleTabPress, handleTabLayout, indicatorLeft, indicatorWidth,
-    indicatorReady, tabListRef, insets, navigation
+    handleTabPress, insets, navigation
 }: FeedHeaderProps) => {
     const feedBuiltAt = useFeedStore((s) => s.feedBuiltAt);
     const feedCachedAt = useFeedStore((s) => s.feedCachedAt);
+    const sector = useSectorStore((s) => s.sector);
+    const sectorSheetRef = useRef<SectorSheetRef>(null);
 
     // Age of the DATA, not of the sync. A snapshot built at 03:00 that the
     // device synced at 10:00 is still three hours old — showing "just now"
@@ -56,13 +70,26 @@ export const FeedHeader = memo(({
         ? (isStale ? `Showing jobs updated ${dataAge}` : `Jobs updated ${dataAge}`)
         : null;
 
+    const isPrivate = sector !== 'GOVERNMENT';
+
+    const segmentedOptions = feeds.map((feed, index) => ({
+        id: `${feed.id ?? 'for_you'}-${index}`,
+        label: feed.label,
+        badge: feed.id === 'latest' && unseenFeedCount > 0 ? unseenFeedCount : undefined,
+    }));
+
+    const handleSectorPress = () => {
+        haptic.light();
+        sectorSheetRef.current?.present();
+    };
+
     return (
-        <View style={{ backgroundColor: currentTheme.colors.background }}>
-            <View style={{ paddingTop: insets.top + 30 }}>
-                <PremiumHeader
-                    title={isSearching ? "" : "FresherFlow"}
-                    style={{ paddingBottom: SPACING.md }}
-                    leftSlot={isSearching ? (
+        <View style={{ backgroundColor: currentTheme.colors.background, paddingTop: insets.top }}>
+            <TopBar
+                title={isSearching ? undefined : 'FresherFlow'}
+                subtitle={isSearching ? undefined : freshnessLabel ?? undefined}
+                leftSlot={
+                    isSearching ? (
                         <View style={[styles.searchContainer, { backgroundColor: alpha(currentTheme.colors.text, 0.05) }]}>
                             <Search size={18} color={currentTheme.colors.textMuted} />
                             <TextInput
@@ -76,129 +103,92 @@ export const FeedHeader = memo(({
                                 autoFocus={false}
                             />
                             {searchQuery.length > 0 && (
-                                <TouchableOpacity onPress={() => setSearchQuery('')}>
+                                <Pressable
+                                    onPress={() => setSearchQuery('')}
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Clear search"
+                                    hitSlop={8}
+                                >
                                     <X size={18} color={currentTheme.colors.textMuted} />
-                                </TouchableOpacity>
+                                </Pressable>
                             )}
                         </View>
-                    ) : null}
-                    rightSlot={
-                        <View style={styles.headerActions}>
-                            <TouchableOpacity 
-                                onPress={toggleSearch}
-                                style={styles.actionBtn}
-                            >
-                                {isSearching ? (
-                                    <Text style={[styles.cancelText, { color: currentTheme.colors.primary }]}>Cancel</Text>
-                                ) : (
-                                    <Search size={24} color={currentTheme.colors.text} />
-                                )}
-                            </TouchableOpacity>
-                            {!isSearching && (
-                                <TouchableOpacity 
-                                    onPress={() => navigation.navigate('Notifications')}
-                                    style={styles.notificationBtn}
-                                >
-                                    <Bell size={24} color={currentTheme.colors.text} />
-                                    {unreadCount > 0 && (
-                                        <View style={[styles.badge, { backgroundColor: currentTheme.colors.primary, borderColor: currentTheme.colors.background }]} />
-                                    )}
-                                </TouchableOpacity>
-                            )}
-                        </View>
-                    }
-                />
-
-                <View style={styles.feedSelector}>
-                    <ScrollView
-                        ref={tabListRef}
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={styles.feedList}
-                    >
-                        {feeds.map((feed, index) => {
-                            const isActive = activeTab === index;
-                            const tabKey = `tab-${feed.id || 'all'}-${index}`;
-                            const showBadge = feed.id === 'latest' && unseenFeedCount > 0;
-
-                            return (
-                                <TouchableOpacity
-                                    key={tabKey}
-                                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                                    onLayout={(e) => handleTabLayout(index, e)}
-                                    style={[styles.feedTab, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}
-                                    onPress={() => {
-                                        haptic.light();
-                                        handleTabPress(index);
-                                    }}
-                                >
-                                    <Text style={[
-                                        styles.feedTabText,
-                                        {
-                                            color: isActive ? currentTheme.colors.primary : currentTheme.colors.textMuted,
-                                            opacity: isActive ? 1 : 0.55,
-                                        }
-                                    ]}>
-                                        {feed.label}
-                                    </Text>
-                                    {showBadge && (
-                                        <View style={{
-                                            backgroundColor: currentTheme.colors.text,
-                                            paddingHorizontal: 5,
-                                            paddingVertical: 2,
-                                            borderRadius: 10,
-                                            minWidth: 18,
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                        }}>
-                                            <Text style={{
-                                                color: currentTheme.colors.background,
-                                                fontSize: 10,
-                                                fontWeight: 'bold',
-                                            }}>
-                                                {unseenFeedCount > 99 ? '99+' : unseenFeedCount}
-                                            </Text>
-                                        </View>
-                                    )}
-                                </TouchableOpacity>
-                            );
-                        })}
-                        <Animated.View
-                            style={[
-                                styles.tabIndicator,
-                                {
-                                    width: 1,
-                                    opacity: indicatorReady ? 1 : 0,
-                                    transform: [
-                                        { translateX: indicatorLeft },
-                                        { scaleX: indicatorWidth }
-                                    ],
-                                    backgroundColor: currentTheme.colors.primary,
-                                }
-                            ]}
-                        />
-                    </ScrollView>
-                </View>
-
-                {freshnessLabel ? (
-                    <View style={styles.freshnessRow}>
-                        <Text
-                            style={[
-                                styles.freshnessText,
-                                { color: isStale ? currentTheme.colors.warning : currentTheme.colors.textMuted },
-                            ]}
-                            numberOfLines={1}
+                    ) : undefined
+                }
+                rightSlot={
+                    <View style={styles.headerActions}>
+                        <Pressable
+                            onPress={toggleSearch}
+                            accessibilityRole="button"
+                            accessibilityLabel={isSearching ? 'Cancel search' : 'Search jobs'}
+                            style={styles.actionBtn}
                         >
-                            {freshnessLabel}
-                        </Text>
+                            {isSearching ? (
+                                <Text style={[styles.cancelText, { color: currentTheme.colors.primary }]}>Cancel</Text>
+                            ) : (
+                                <Search size={24} color={currentTheme.colors.text} />
+                            )}
+                        </Pressable>
+                        {!isSearching && (
+                            <Pressable
+                                onPress={() => navigation.navigate('Notifications')}
+                                accessibilityRole="button"
+                                accessibilityLabel={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+                                style={styles.notificationBtn}
+                            >
+                                <Bell size={24} color={currentTheme.colors.text} />
+                                {unreadCount > 0 && (
+                                    <View style={[styles.badge, { backgroundColor: currentTheme.colors.primary, borderColor: currentTheme.colors.background }]} />
+                                )}
+                            </Pressable>
+                        )}
                     </View>
-                ) : null}
+                }
+                style={styles.topBar}
+            />
+
+            <View style={styles.segmentedRow}>
+                <View style={styles.segmentedFlex}>
+                    <PillSegmentedControl
+                        options={segmentedOptions}
+                        selectedIndex={activeTab}
+                        onPress={(_id, index) => handleTabPress(index)}
+                    />
+                </View>
+                <Pressable
+                    onPress={handleSectorPress}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Sector: ${isPrivate ? 'Private jobs' : 'Government exams'}. Change sector`}
+                    hitSlop={8}
+                    style={({ pressed }) => [
+                        styles.sectorChip,
+                        {
+                            backgroundColor: currentTheme.colors.surface,
+                            borderColor: currentTheme.colors.borderHairline,
+                        },
+                        pressed && styles.pressed,
+                    ]}
+                >
+                    {isPrivate ? (
+                        <Briefcase size={16} color={currentTheme.colors.text} />
+                    ) : (
+                        <Landmark size={16} color={currentTheme.colors.text} />
+                    )}
+                    <Text style={[styles.sectorChipLabel, { color: currentTheme.colors.text }]}>
+                        {isPrivate ? 'Private' : 'Govt'}
+                    </Text>
+                </Pressable>
             </View>
+
+            <SectorSheet ref={sectorSheetRef} />
         </View>
     );
 });
 
 const styles = StyleSheet.create({
+    topBar: {
+        borderBottomWidth: 0,
+    },
     headerActions: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -225,10 +215,9 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         height: 44,
-        borderRadius: 22,
-        paddingHorizontal: 16,
-        width: SCREEN_WIDTH - 110,
-        marginLeft: -8,
+        borderRadius: RADIUS.full,
+        paddingHorizontal: SPACING.md,
+        width: SCREEN_WIDTH - 120,
     },
     searchInput: {
         flex: 1,
@@ -247,34 +236,35 @@ const styles = StyleSheet.create({
         borderWidth: 2,
         borderColor: 'transparent',
     },
-    feedSelector: {
-        marginBottom: 0,
-    },
-    feedList: {
+    segmentedRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: SPACING.sm,
         paddingHorizontal: SPACING.lg,
-        gap: SPACING.lg,
+        marginTop: 4,
+        paddingBottom: 4,
     },
-    feedTab: {
-        paddingVertical: 8,
+    segmentedFlex: {
+        flex: 1,
+        minWidth: 0,
     },
-    tabIndicator: {
-        position: 'absolute',
-        bottom: 0,
-        height: 2,
-        borderRadius: 1,
+    sectorChip: {
+        height: 40,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+        paddingHorizontal: 10,
+        borderRadius: RADIUS.full,
+        borderWidth: StyleSheet.hairlineWidth,
+        flexShrink: 0,
     },
-    feedTabText: {
-        fontSize: mScale(14),
-        fontWeight: '800',
-        letterSpacing: 0.5,
-    },
-    freshnessRow: {
-        paddingHorizontal: SPACING.lg,
-        paddingBottom: SPACING.sm,
-    },
-    freshnessText: {
-        fontSize: mScale(11),
+    sectorChipLabel: {
+        fontSize: mScale(12),
         fontWeight: '700',
-        letterSpacing: 0.3,
+        letterSpacing: 0.2,
+    },
+    pressed: {
+        opacity: 0.7,
     },
 });

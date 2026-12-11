@@ -27,12 +27,11 @@ const CareerProfileScreen: React.FC<Props> = memo(({ navigation }: Props) => {
 
   const onNavigate = <T extends keyof RootStackParamList>(screen: T, params?: RootStackParamList[T]) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const navigateTo = navigation.navigate as (screen: keyof RootStackParamList, params?: RootStackParamList[keyof RootStackParamList]) => void;
     if (isAnonymous) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        navigation.navigate('Auth' as any);
+        navigateTo('Auth');
     } else {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        navigation.navigate(screen as any, params as any);
+        navigateTo(screen, params);
     }
   };
 

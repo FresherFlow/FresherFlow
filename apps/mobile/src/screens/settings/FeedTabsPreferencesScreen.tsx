@@ -9,14 +9,8 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Clock from 'lucide-react-native/dist/esm/icons/clock';
-import TrendingUp from 'lucide-react-native/dist/esm/icons/trending-up';
-import Wifi from 'lucide-react-native/dist/esm/icons/wifi';
 import Calendar from 'lucide-react-native/dist/esm/icons/calendar';
 import Briefcase from 'lucide-react-native/dist/esm/icons/briefcase';
-import Building2 from 'lucide-react-native/dist/esm/icons/building-2';
-import MapPin from 'lucide-react-native/dist/esm/icons/map-pin';
-import CreditCard from 'lucide-react-native/dist/esm/icons/credit-card';
 import Plus from 'lucide-react-native/dist/esm/icons/plus';
 import * as Haptics from 'expo-haptics';
 
@@ -29,44 +23,16 @@ import { RootStackParamList } from '@/navigation/types';
 import { useAppPreferencesStore, FeedTabId } from '@/store/useAppPreferencesStore';
 import { useSectorStore } from '@/store/useSectorStore';
 import { PremiumPopup } from '@/system/components/PremiumPopup';
+import { alpha, GOVT_TABS, isProtected, PRIVATE_TABS } from './feedTabsPreferencesUtils';
 
 // Premium System
 import { mScale } from '@/system/constants/dimensions';
 import { TYPOGRAPHY } from '@/system/constants/typography';
 import { Screen } from '@/system/layout/Layout';
-import { SecondaryHeader, PremiumToggle, PremiumToggleGroup } from '@/system/components/PremiumPrimitives';
+import { SecondaryHeader, SurfaceCard } from '@/system/components/PremiumPrimitives';
+import { MenuRow, SettingsToggleRow } from '@/screens/profile/SettingsScreen';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'FeedTabsPreferences'>;
-
-const alpha = (color: string, opacity: number) => {
-    if (color.startsWith('rgba')) return color;
-    return `${color}${Math.floor(opacity * 255).toString(16).padStart(2, '0')}`;
-};
-
-type TabItem = {
-  id: FeedTabId;
-  title: string;
-  description: string;
-  icon: React.ElementType;
-};
-
-const PRIVATE_TABS: TabItem[] = [
-  { id: 'latest', title: 'Latest', description: 'Most recent opportunities', icon: Clock },
-  { id: 'closing_soon', title: 'Closing Soon', description: 'Deadlines approaching', icon: Calendar },
-  { id: 'trending', title: 'Trending', description: 'Popular right now', icon: TrendingUp },
-  { id: 'remote', title: 'Remote', description: 'Work from anywhere', icon: Wifi },
-  { id: '2026', title: '2026 Batch', description: 'For 2026 graduates', icon: Calendar },
-  { id: 'internships', title: 'Internships', description: 'Entry-level internships', icon: Briefcase },
-  { id: 'walkins', title: 'Walk-ins', description: 'Walk-in recruitment drives', icon: Briefcase },
-];
-
-const GOVT_TABS: TabItem[] = [
-  { id: 'latest', title: 'Latest', description: 'Most recent opportunities', icon: Clock },
-  { id: 'closing_soon', title: 'Closing Soon', description: 'Deadlines approaching', icon: Calendar },
-  { id: 'central', title: 'Central Govt', description: 'Central Government jobs', icon: Building2 },
-  { id: 'state', title: 'State Govt', description: 'State Government jobs', icon: MapPin },
-  { id: 'banking', title: 'Banking', description: 'IBPS, SBI & bank exams', icon: CreditCard },
-];
 
 const FeedTabsPreferencesScreen = ({ navigation }: Props) => {
   const insets = useSafeAreaInsets();
@@ -122,8 +88,6 @@ const FeedTabsPreferencesScreen = ({ navigation }: Props) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     toggleFeedTabVisibility(tabId);
   }, [toggleFeedTabVisibility]);
-
-  const isProtected = (id: FeedTabId) => id === 'for_you';
 
   const handleAddYear = useCallback(() => {
     const trimmed = yearInput.trim();
@@ -217,31 +181,21 @@ const FeedTabsPreferencesScreen = ({ navigation }: Props) => {
           <Text style={[styles.sectionTitle, { color: currentTheme.colors.textMuted }]}>
             {sector === 'PRIVATE' ? 'Private Feed Tabs' : 'Government Feed Tabs'}
           </Text>
-          <PremiumToggleGroup>
-            {defaultTabs.map((item, index) => {
-              const isFirst = index === 0;
-              const isLast = index === defaultTabs.length - 1;
-              const isVisible = !hiddenFeedTabs.includes(item.id);
-              
-              let position: 'first' | 'middle' | 'last' | 'single' = 'middle';
-              if (defaultTabs.length === 1) position = 'single';
-              else if (isFirst) position = 'first';
-              else if (isLast) position = 'last';
-
-              return (
-                <PremiumToggle
-                  key={item.id}
-                  title={item.title}
-                  description={item.description}
-                  value={isVisible}
-                  onValueChange={() => handleFeedTabToggle(item.id)}
-                  disabled={isProtected(item.id)}
-                  icon={item.icon}
-                  position={position}
-                />
-              );
-            })}
-          </PremiumToggleGroup>
+          <SurfaceCard style={styles.groupCard}>
+            {defaultTabs.map((item, index) => (
+              <SettingsToggleRow
+                key={item.id}
+                icon={item.icon}
+                label={item.title}
+                subtitle={item.description}
+                value={!hiddenFeedTabs.includes(item.id)}
+                onValueChange={() => handleFeedTabToggle(item.id)}
+                disabled={isProtected(item.id)}
+                currentTheme={currentTheme}
+                isLast={index === defaultTabs.length - 1}
+              />
+            ))}
+          </SurfaceCard>
         </View>
 
         {sector === 'PRIVATE' && (
@@ -249,75 +203,49 @@ const FeedTabsPreferencesScreen = ({ navigation }: Props) => {
             <Text style={[styles.sectionTitle, { color: currentTheme.colors.textMuted }]}>
               Custom Tabs
             </Text>
-            <PremiumToggleGroup>
-              {customTabsMapped.map((item, index) => {
-                const isFirst = index === 0;
-                const isVisible = !hiddenFeedTabs.includes(item.id);
-                const position = isFirst ? 'first' : 'middle';
-
+            <SurfaceCard style={styles.groupCard}>
+              {customTabsMapped.map((item) => {
                 const handleLongPress = () => {
                   setTabToDelete({ id: item.id, label: item.title });
                   setDeletePopupVisible(true);
                 };
 
                 return (
-                  <PremiumToggle
+                  <SettingsToggleRow
                     key={item.id}
-                    title={item.title}
-                    description={`${item.description} (Long press to delete)`}
-                    value={isVisible}
-                    onValueChange={() => handleFeedTabToggle(item.id)}
                     icon={item.icon}
-                    position={position}
+                    label={item.title}
+                    subtitle={`${item.description} (Long press to delete)`}
+                    value={!hiddenFeedTabs.includes(item.id)}
+                    onValueChange={() => handleFeedTabToggle(item.id)}
+                    currentTheme={currentTheme}
                     onLongPress={handleLongPress}
                   />
                 );
               })}
 
-              <TouchableOpacity
-                activeOpacity={0.7}
+              <MenuRow
+                icon={Plus}
+                label="Add Graduation Year"
                 onPress={() => {
                   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   setAddPopupVisible(true);
                 }}
-                style={[
-                  styles.addTabRow,
-                  {
-                    backgroundColor: alpha(currentTheme.colors.primary, 0.03),
-                    borderTopWidth: customTabsMapped.length > 0 ? 0.5 : 0,
-                    borderTopColor: alpha(currentTheme.colors.border, 0.1),
-                  }
-                ]}
-              >
-                <Plus size={18} color={currentTheme.colors.primary} strokeWidth={2.5} />
-                <Text style={[styles.addTabRowText, { color: currentTheme.colors.primary }]}>
-                  Add Graduation Year
-                </Text>
-              </TouchableOpacity>
-              
-              <TouchableOpacity
-                activeOpacity={0.7}
+                currentTheme={currentTheme}
+                trailing={<View style={styles.trailingSpacer} />}
+              />
+              <MenuRow
+                icon={Plus}
+                label="Create Skill Feed"
                 onPress={() => {
                   void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   setAddSkillFeedVisible(true);
                 }}
-                style={[
-                  styles.addTabRow,
-                  {
-                    backgroundColor: alpha(currentTheme.colors.primary, 0.03),
-                    borderTopWidth: 0.5,
-                    borderTopColor: alpha(currentTheme.colors.border, 0.1),
-                    borderBottomLeftRadius: mScale(16),
-                    borderBottomRightRadius: mScale(16),
-                  }
-                ]}
-              >
-                <Plus size={18} color={currentTheme.colors.primary} strokeWidth={2.5} />
-                <Text style={[styles.addTabRowText, { color: currentTheme.colors.primary }]}>
-                  Create Skill Feed
-                </Text>
-              </TouchableOpacity>
-            </PremiumToggleGroup>
+                currentTheme={currentTheme}
+                isLast
+                trailing={<View style={styles.trailingSpacer} />}
+              />
+            </SurfaceCard>
           </View>
         )}
       </ScrollView>
@@ -548,7 +476,14 @@ const styles = StyleSheet.create({
   stickyHeader: { zIndex: 10 },
   content: { paddingBottom: 40, paddingHorizontal: 20, paddingTop: 12 },
   section: { marginTop: 20, marginBottom: 12 },
-  sectionTitle: { ...TYPOGRAPHY.label, marginBottom: 16, marginLeft: 4 },
+  sectionTitle: { ...TYPOGRAPHY.label, marginBottom: 12, marginLeft: 4 },
+  groupCard: {
+    padding: 0,
+    borderRadius: 16,
+    paddingVertical: 0,
+    overflow: 'hidden',
+  },
+  trailingSpacer: { width: 20 },
   headerPlusBtn: {
     paddingHorizontal: 12,
     height: '100%',
@@ -592,18 +527,6 @@ const styles = StyleSheet.create({
   chipText: {
     fontSize: mScale(12),
     fontWeight: '700',
-  },
-  addTabRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 16,
-  },
-  addTabRowText: {
-    fontSize: mScale(14),
-    fontWeight: '800',
-    letterSpacing: -0.2,
   },
 });
 

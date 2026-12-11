@@ -19,7 +19,7 @@ import Constants from 'expo-constants';
 const getCdnSecret = (): string | undefined => {
     // Only source: EAS Build secret baked in via app.config.js extra
     // Never use EXPO_PUBLIC_ — it embeds the secret in the JS bundle (extractable by anyone)
-    return (Constants.expoConfig?.extra as any)?.cdnSignatureSecret;
+    return (Constants.expoConfig?.extra as { cdnSignatureSecret?: string } | undefined)?.cdnSignatureSecret;
 };
 
 

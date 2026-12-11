@@ -4,8 +4,8 @@ import { View, useColorScheme } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { theme as staticTheme, alpha } from '../theme';
 
-// ─── Nuvio Base Colors ───────────────────────────────────────────
-const getNuvioDarkColors = (isAmoled: boolean) => {
+// ─── Dark Base Colors ────────────────────────────────────────────
+const getDarkColors = (isAmoled: boolean) => {
   const primary = '#F5F7F8';
   const background = isAmoled ? '#000000' : '#0D0D0D';
   
@@ -23,6 +23,10 @@ const getNuvioDarkColors = (isAmoled: boolean) => {
     muted: alpha(primary, 0.3),
     error: '#FF5252',
     success: '#4ADE80',
+    // Brand accent is mode-invariant (DESIGN_SYSTEM): mirrors static
+    // theme/index.ts ffAccent/accentInk exactly in every palette.
+    ffAccent: '#FF571A',
+    accentInk: '#17181C',
     warning: '#FBBF24',
     info: '#D2E8F7',
     overlay: isAmoled ? alpha('#000000', 0.9) : alpha('#0D0F14', 0.8),
@@ -30,6 +34,9 @@ const getNuvioDarkColors = (isAmoled: boolean) => {
     glassBackground: alpha('#FFFFFF', 0.03),
     glassBorder: alpha('#FFFFFF', 0.08),
     glassMuted: alpha('#FFFFFF', 0.05),
+    // Redesign surface ladder (Task 1 fix round 1): dark values, AMOLED branch included.
+    elevated: '#1C1C1E',
+    borderHairline: alpha('#FFFFFF', 0.08),
     // Semantic Tokens
     dividerSubtle: alpha(primary, 0.05),
     glassSubtle: alpha(primary, 0.03),
@@ -73,6 +80,9 @@ const lightBaseColors = {
   muted: '#CBD5E1',
   error: '#EF4444',
   success: '#10B981',
+  // Brand accent is mode-invariant: same values as dark + static theme.
+  ffAccent: '#FF571A',
+  accentInk: '#17181C',
   warning: '#F59E0B',
   info: '#3B82F6',
   overlay: alpha('#0F172A', 0.4),
@@ -80,6 +90,11 @@ const lightBaseColors = {
   glassBackground: alpha('#FFFFFF', 0.4),
   glassBorder: alpha('#000000', 0.05),
   glassMuted: alpha('#000000', 0.05),
+  // Redesign surface ladder (Task 1 fix round 1): light values.
+  // NOTE: light palette is cast `as unknown as ThemeColors`, so a missing
+  // key here is NOT caught by typecheck — keep keys in sync with dark.
+  elevated: '#FFFFFF',
+  borderHairline: alpha('#000000', 0.08),
   // Semantic Tokens
   dividerSubtle: alpha('#0F172A', 0.05),
   glassSubtle: alpha('#0F172A', 0.03),
@@ -132,7 +147,7 @@ const DEFAULT_TOKENS = {
   },
 };
 
-export type ThemeColors = ReturnType<typeof getNuvioDarkColors>;
+export type ThemeColors = ReturnType<typeof getDarkColors>;
 
 export interface AppTheme {
   id: string;
@@ -167,7 +182,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // Calculate actual theme based on mode, system preference, and amoled state
   const activeTheme = useMemo(() => {
     const mode = themeMode === 'system' ? (systemColorScheme || 'dark') : themeMode;
-    const colors = mode === 'dark' ? getNuvioDarkColors(isAmoled) : (lightBaseColors as unknown as ThemeColors);
+    const colors = mode === 'dark' ? getDarkColors(isAmoled) : (lightBaseColors as unknown as ThemeColors);
     
     const nextTheme = {
         id: `${mode}-${isAmoled ? 'amoled' : 'normal'}`,

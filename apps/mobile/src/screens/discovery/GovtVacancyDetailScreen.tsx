@@ -17,24 +17,11 @@ import { RootStackParamList } from '@/navigation/types';
 import { Screen } from '@/system/layout/Layout';
 import { SurfaceCard } from '@/system/components/PremiumPrimitives';
 import { PremiumSearchBar } from '@/system/components/PremiumSearchBar';
+import { createTableCellWidthGetter } from './components/tableWidth';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GovtVacancyDetail'>;
-
-const getColumnWidth = (colName: string) => {
-  const name = colName.toLowerCase();
-  if (name.includes('subject') || name.includes('topic') || name.includes('syllabus') || name.includes('description') || name.includes('paper')) {
-    return 180;
-  }
-  if (name.includes('state') || name.includes('cadre') || name.includes('branch') || name.includes('post') || name.includes('department')) {
-    return 120;
-  }
-  if (name.includes('language') || name.includes('entry') || name.includes('commission') || name.includes('railway') || name.includes('mode')) {
-    return 100;
-  }
-  return 75;
-};
 
 export const GovtVacancyDetailScreen: React.FC<Props> = memo(({ route, navigation }: Props) => {
   const { currentTheme } = useTheme();
@@ -47,8 +34,8 @@ export const GovtVacancyDetailScreen: React.FC<Props> = memo(({ route, navigatio
     if (!vacancyTableData) return [];
     const query = searchQuery.trim().toLowerCase();
     if (!query) return vacancyTableData.rows;
-    return vacancyTableData.rows.filter((row: any[]) =>
-      row.some((cell: any) => String(cell || '').toLowerCase().includes(query))
+    return vacancyTableData.rows.filter((row) =>
+      row.some((cell) => String(cell || '').toLowerCase().includes(query))
     );
   }, [vacancyTableData, searchQuery]);
 
@@ -60,10 +47,8 @@ export const GovtVacancyDetailScreen: React.FC<Props> = memo(({ route, navigatio
     );
   }
 
-  const totalColWidth = vacancyTableData.columns.reduce((sum: number, col: string) => sum + getColumnWidth(col), 0);
   const availableWidth = SCREEN_WIDTH - 32;
-  const scaleFactor = totalColWidth < availableWidth ? (availableWidth / totalColWidth) : 1;
-  const getCellWidth = (col: string) => getColumnWidth(col) * scaleFactor;
+  const getCellWidth = createTableCellWidthGetter(vacancyTableData.columns, availableWidth);
 
   return (
     <Screen style={{ backgroundColor: currentTheme.colors.background }}>
@@ -121,13 +106,13 @@ export const GovtVacancyDetailScreen: React.FC<Props> = memo(({ route, navigatio
                     <Text style={{ color: currentTheme.colors.textMuted }}>No matching records found</Text>
                   </View>
                 ) : (
-                  filteredRows.map((row: any[], rowIdx: number) => (
+                  filteredRows.map((row, rowIdx: number) => (
                     <View key={`row_${rowIdx}`} style={[
                       styles.tableBodyRow,
                       { borderBottomColor: alpha(currentTheme.colors.border, 0.05) },
                       rowIdx % 2 === 1 && { backgroundColor: alpha(currentTheme.colors.text, 0.01) }
                     ]}>
-                      {row.map((cell: any, cellIdx: number) => {
+                      {row.map((cell, cellIdx: number) => {
                         const colName = vacancyTableData.columns[cellIdx] || '';
                         const width = getCellWidth(colName);
                         return (
