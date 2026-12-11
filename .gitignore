@@ -103,7 +103,16 @@ scripts/output/*.json
 # Test scripts and results
 scripts/job-discovery/adapter-tests/
 
-.agents
+# Local agent installs stay unignored except the repo plugin marketplace,
+# which ChatGPT/Codex read from .agents/plugins/marketplace.json (see
+# docs/openai-plugins-audit-2026-12-07.md).
+.agents/*
+!.agents/plugins/
+.agents/plugins/*
+!.agents/plugins/marketplace.json
+
+# Upload artifact from pnpm plugin:package; rebuild it, do not commit it.
+plugins/fresherflow-plugin.zip
 
 skills-lock.json
 .vercel
@@ -134,4 +143,5 @@ docs/*
 !docs/founder-90-day-plan.md
 !docs/founder-day-01-baseline.md
 !docs/mcp-pre-submission-checklist.md
+!docs/openai-plugins-audit-2026-12-07.md
 .env*

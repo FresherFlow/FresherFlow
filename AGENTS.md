@@ -284,7 +284,7 @@ pnpm --filter fresherflow-mcp typecheck
 pnpm --filter fresherflow-web check:structure:gate
 ```
 
-`apps/mcp` has no `test` script and no test files; MCP behaviour is covered by API tests over the write path it calls.
+`apps/mcp` has a `test` script (`node --test tests/*.test.mjs`, 7 test files); MCP behaviour over the write path is also covered by API tests.
 
 Additional checks:
 

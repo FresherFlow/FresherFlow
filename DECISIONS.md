@@ -126,6 +126,8 @@ and confirm the custom-domain routes. The old parked copy under
 `infrastructure/cloudflare-workers-web/` is deleted; `apps/web/wrangler.jsonc`
 is the only web runtime config.
 
+Tag cache storage (measured 2026-12-09): the sharded Durable Object tag cache breached the 100,000/day Free Durable Objects cap on 2026-12-08 (57,613 / 53,728 / 75,834 sampled DO requests on Dec 6/7/8; billable DO operations higher) and operations were blocked until the 2026-12-09 00:00 UTC reset. Tag cache moves to D1 (`NEXT_TAG_CACHE_D1`, database `fresherflow-web-tag-cache`, schema `apps/web/tag-cache-schema.sql`); no Durable Object remains on the request path (the queue was already the memory queue). Done when DO requests for `fresherflow-web` measure 0/day after deploy and no DO-limit alert fires.
+
 ## 3. What is broken right now
 
 Ordered by user impact, each verified in this worktree:
