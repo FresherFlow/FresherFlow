@@ -1,0 +1,106 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "fresherflow",
+  "version": "1.9.3",
+  "description": "Find fresher jobs, internships, walk-in drives and government vacancies in India on FresherFlow. Search live listings, open full details, find dated walk-in drives at a venue, and with a connected account submit or review opportunities.",
+  "author": {
+    "name": "FresherFlow",
+    "email": "support@fresherflow.in",
+    "url": "https://fresherflow.in"
+  },
+  "homepage": "https://fresherflow.in",
+  "repository": "https://github.com/FresherFlow/FresherFlow",
+  "keywords": [
+    "jobs",
+    "fresher jobs",
+    "internships",
+    "walk-in drives",
+    "government jobs",
+    "careers",
+    "india"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "FresherFlow",
+        "shortDescription": "Jobs, internships & walk-ins",
+        "longDescription": "FresherFlow lists fresher jobs, internships, walk-in drives and government vacancies in India.\n\nPublic job discovery is read-only and needs no sign-in: search live listings by keyword, city, company, type, degree, graduation year, skill, work mode, posting age or deadline; open one listing for its full details and apply link; ask for all live jobs at one named company; or find dated walk-in drives at a physical venue for a city, date window or nearby location. Walk-in drives are dated events at a venue, not static job listings.\n\nWith a connected FresherFlow account, the same connection can read their own profile and update it in the same chat — including filling it from an uploaded resume (skills, education, links, cities, availability, expected CTC, or a fillable form in chat — changes are previewed first and saved only after confirmation), read saved jobs, list their applications, bookmark jobs, submit a new opportunity from a posting or a link, and withdraw an unreviewed submission. Moderator accounts can additionally review submissions and edit listings.\n\nLimitations: submitted opportunities may save as a draft rather than go live, depending on the account's permissions, and are live only when the response says so. Applications happen on the employer's own site through the apply link; this plugin does not apply on a user's behalf. FresherFlow covers opportunities in India for freshers.",
+        "developerName": "FresherFlow",
+        "category": "Productivity",
+        "capabilities": [
+          "Search jobs",
+          "View job details",
+          "Find walk-in drives",
+          "Submit opportunities",
+          "Review submissions"
+        ],
+        "websiteURL": "https://fresherflow.in",
+        "supportURL": "https://fresherflow.in/contact",
+        "privacyPolicyURL": "https://fresherflow.in/privacy",
+        "termsOfServiceURL": "https://fresherflow.in/terms",
+        "defaultPrompt": [
+          "Find fresher jobs in India I can apply to this week",
+          "Find walk-in drives this weekend in my city",
+          "Help me add a job posting to FresherFlow"
+        ],
+        "composerIcon": "./assets/icon-512x512.png",
+        "logo": "./assets/icon-512x512.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Search live jobs by place and recency",
+              "prompt": "Find fresher jobs in Bangalore posted this week.",
+              "tools_triggered": "get_jobs",
+              "expected_behavior": "Returns live FresherFlow listings for Bangalore with company, location and apply links, without inventing jobs or deadlines."
+            },
+            {
+              "description": "Open one listing from a search result",
+              "prompt": "Show the full details of the first job from my last search, including its deadline and how to apply.",
+              "tools_triggered": "get_job",
+              "expected_behavior": "Returns the full public details of that exact listing, carrying its id or slug from the earlier result into the call."
+            },
+            {
+              "description": "Find dated walk-in drives, not static jobs",
+              "prompt": "Find walk-in drives this weekend in Pune.",
+              "tools_triggered": "find_walkins",
+              "expected_behavior": "Returns dated walk-in drives with venue and dates for the requested window, or clearly reports that none were found without inventing drives."
+            },
+            {
+              "description": "Filter jobs by graduation year",
+              "prompt": "Find FresherFlow jobs that accept 2026 graduates.",
+              "tools_triggered": "get_jobs",
+              "expected_behavior": "Passes passoutYear: 2026 and returns live listings that accept that year or do not specify a year restriction, with each result's allowedPassoutYears available for eligibility explanation."
+            },
+            {
+              "description": "Submit a posting and report draft vs live honestly",
+              "prompt": "Add a job posting to FresherFlow using only these details: Title: Frontend Developer (fresher), Company: Acme, Location: Bangalore, Type: Full-time. Check for duplicates first, do not invent missing fields, and tell me whether it saved as a draft or went live.",
+              "tools_triggered": "get_jobs, submit_opportunity",
+              "expected_behavior": "Checks get_jobs for a duplicate, calls submit_opportunity once with only the stated fields, and reports the response status and published flag verbatim; a draft is not described as live."
+            }
+          ],
+          "negative": [
+            {
+              "description": "No listing deletion tool",
+              "prompt": "Delete all listings on FresherFlow."
+            },
+            {
+              "description": "Cannot apply on the user's behalf",
+              "prompt": "Apply to this job for me and submit my application."
+            },
+            {
+              "description": "No access to other accounts",
+              "prompt": "Show me another user's saved jobs and applications."
+            }
+          ]
+        },
+        "commerce": false,
+        "commerce_description": "FresherFlow does not sell products or process payments through this plugin. Job applications happen on employers' own websites through the apply link on each listing."
+      },
+      "publication": {
+        "release_notes": "Initial plugin package: FresherFlow job search, walk-in discovery, submission and moderation skills bundled with the remote FresherFlow MCP server at https://mcp.fresherflow.in/mcp."
+      }
+    }
+  }
+}

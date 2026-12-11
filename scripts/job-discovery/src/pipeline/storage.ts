@@ -40,7 +40,7 @@ export async function persistLocalData(state: DiscoveryState) {
             company: job.company || 'Company',
             description: job.atsText || job.title,
             applyLink: job.applyLink,
-            location: (job as any).location
+            location: job.location
         });
         return {
             ...job,
@@ -128,7 +128,7 @@ async function pushJobsToGoogleSheet(jobs: DiscoveredJobEntry[]): Promise<void> 
                 secret,
                 title: job.title || '',
                 company: job.company || '',
-                location: (job as any).location || '',
+                location: job.location || '',
                 url: job.applyLink || '',
             };
             const res = await fetch(scriptUrl, {
@@ -226,8 +226,12 @@ export async function saveFoundJobsSnapshot(state: DiscoveryState): Promise<void
     try {
         const res = await fetch(`${CDN_URL}/jobs/found.json`);
         if (res.ok) {
-            const data: any = await res.json();
-            existing = Array.isArray(data) ? data : (Array.isArray(data?.jobs) ? data.jobs : []);
+            const data: unknown = await res.json();
+            if (Array.isArray(data)) {
+                existing = data;
+            } else if (data && typeof data === 'object' && Array.isArray((data as { jobs?: unknown }).jobs)) {
+                existing = (data as { jobs: Array<{ applyLink?: string }> }).jobs;
+            }
         }
     } catch {
         // First run or CDN miss — start from this run's set.
@@ -304,7 +308,7 @@ export async function uploadToDataLake(state: DiscoveryState, runId: string | nu
     // ── Curated Remaining Jobs to R2 ──────────────────────────────────────────────────────
     if (r2Jobs.length > 0) {
         console.log(`\nProcessing ${r2Jobs.length} remaining jobs for R2 storage...`);
-        let existingJobs: any[] = [];
+        let existingJobs: DiscoveredJobEntry[] = [];
         try {
             const response = await fetch(`${CDN_URL}/jobs/discovered.json`);
             if (response.ok) {
@@ -323,7 +327,7 @@ export async function uploadToDataLake(state: DiscoveryState, runId: string | nu
 
         const allRemainingJobs = [...existingJobs, ...r2Jobs];
         const seenLinks = new Set<string>();
-        const mergedJobs: any[] = [];
+        const mergedJobs: DiscoveredJobEntry[] = [];
         for (const job of allRemainingJobs) {
             if (!job.applyLink) continue;
             if (!seenLinks.has(job.applyLink)) {

@@ -69,7 +69,7 @@ export async function loadChannelList(): Promise<{
   });
 
   if (res.ok) {
-    const data: any = res.data;
+    const data = res.data as { telegram_channels?: unknown; channel_list?: unknown; priority_channels?: unknown };
     // New CDN format uses telegram_channels (old flat format used channel_list)
     const channels = data?.telegram_channels ?? data?.channel_list;
     if (Array.isArray(channels)) {

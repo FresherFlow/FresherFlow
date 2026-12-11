@@ -4,6 +4,16 @@ export interface ParsedJobUrl {
   url: string;
 }
 
+/**
+ * WHY local (not @fresherflow/parser parseJobUrl): return {ats,slug,url} is
+ * incompatible with shared ParsedJobUrl {adapter,company,jobId} used by
+ * routes/run.ts callers. Coverage differs: local accepts any lever.co /
+ * greenhouse.io / smartrecruiters.com subdomain + board roots, with
+ * case-preserved slugs; shared restricts subdomains, lowercases/remaps
+ * slugs, rejects board roots. Ashby: local ashbyhq vs shared jobs.ashby.
+ * Workday slug: local host label vs shared path segment. Local also logs
+ * parse failures to console.error; shared swallows them.
+ */
 export function parseJobUrl(urlStr: string): ParsedJobUrl | null {
   try {
     const url = new URL(urlStr);

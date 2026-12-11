@@ -1,0 +1,12 @@
+interface:
+  display_name: "Submit Opportunity"
+  short_description: "Add a job posting to FresherFlow"
+  default_prompt: "Add this job posting to FresherFlow from the link or text I give you."
+
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "fresherflow"
+      description: "FresherFlow remote MCP server: live job discovery, submissions and moderation tools over OAuth"
+      transport: "streamable_http"
+      url: "https://mcp.fresherflow.in/mcp"

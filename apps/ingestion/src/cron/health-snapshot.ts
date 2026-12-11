@@ -12,15 +12,16 @@ export async function processHealthSnapshot() {
     // NOTE: In full integration, we would import the DB or API and persist these stats.
     
     return { persisted: true, inserted: snapshots.length };
-  } catch (err: any) {
-    console.warn(`[HealthSnapshot] Error during snapshot: ${err.message}`);
-    return { persisted: false, reason: 'error', error: err.message };
+  } catch (err) {
+    const message = (err as Error).message;
+    console.warn(`[HealthSnapshot] Error during snapshot: ${message}`);
+    return { persisted: false, reason: 'error', error: message };
   }
 }
 
 export async function registerHealthSnapshotCron() {
   const queue = getQueue(QUEUE_NAMES.scraper);
-  await (queue.add as any)(
+  await queue.add(
     'health-snapshot',
     { scheduled: true },
     {

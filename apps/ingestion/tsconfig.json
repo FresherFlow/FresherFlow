@@ -11,7 +11,6 @@
     "outDir": "./dist",
     "baseUrl": ".",
     "paths": {
-      "job-processor/*": ["../../scripts/job-processor/*"],
       "@fresherflow/parser/metadata": ["../../packages/parser/src/metadata.ts"],
       "@fresherflow/parser": ["../../packages/parser/src/index.ts"],
       "@fresherflow/types": ["../../packages/types/index.ts"],

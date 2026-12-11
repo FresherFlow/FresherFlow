@@ -8,7 +8,9 @@
  * can never be the source.
  *
  * Editing a shipped skill therefore means editing the file under `plugins/`, then running
- * `pnpm skills:sync` so this worktree's agents pick the change up.
+ * `pnpm skills:sync` so this worktree's agents pick the change up. A skill's
+ * `agents/openai.yaml` interface/dependency metadata (when present) syncs beside
+ * `SKILL.md`, so local installs match what the plugin package ships.
  *
  * Usage:
  *   node scripts/skills-sync.mjs           # install shipped skills into .agents/skills
@@ -79,23 +81,36 @@ for (const name of skills) {
         problems.push(`${name}: SKILL.md body is ${words} words, over the ${MAX_SKILL_WORDS}-word budget — add a step, not a warning`);
     }
 
-    const target = join(INSTALLED_DIR, name, 'SKILL.md');
-    const installed = existsSync(target) ? readFileSync(target, 'utf8') : null;
+    // SKILL.md always syncs; agents/openai.yaml syncs when the shipped skill
+    // declares it, so the local install carries the same interface metadata.
+    const files = [{ source, target: join(INSTALLED_DIR, name, 'SKILL.md') }];
+    const shippedAgentMeta = join(SHIPPED_DIR, name, 'agents', 'openai.yaml');
+    if (existsSync(shippedAgentMeta)) {
+        files.push({ source: shippedAgentMeta, target: join(INSTALLED_DIR, name, 'agents', 'openai.yaml') });
+    }
+    const states = files.map(({ source: src, target }) => ({
+        target,
+        srcContents: readFileSync(src, 'utf8'),
+        installed: existsSync(target) ? readFileSync(target, 'utf8') : null,
+    }));
+    const wasMissing = states.some(({ installed }) => installed === null);
 
-    if (installed === sourceContents) {
+    if (states.every(({ srcContents, installed }) => installed === srcContents)) {
         console.log(`in sync   ${name}`);
         continue;
     }
 
     drifted.push(name);
     if (checkOnly) {
-        console.log(`DRIFTED   ${name} (${installed === null ? 'not installed' : 'installed copy differs'})`);
+        console.log(`DRIFTED   ${name} (${wasMissing ? 'not installed' : 'installed copy differs'})`);
         continue;
     }
 
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, sourceContents);
-    console.log(`installed ${name} (${installed === null ? 'was missing' : 'updated'})`);
+    for (const { target, srcContents } of states) {
+        mkdirSync(dirname(target), { recursive: true });
+        writeFileSync(target, srcContents);
+    }
+    console.log(`installed ${name} (${wasMissing ? 'was missing' : 'updated'})`);
 }
 
 if (problems.length > 0) {

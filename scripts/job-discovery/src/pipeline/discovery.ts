@@ -116,7 +116,7 @@ export async function discoverAtsJobs(state: DiscoveryState) {
     const allDiscoveredJobs = [...companyJobs, ...atsJobs];
     let atsQueued = 0, atsRejected = 0;
 
-    let companiesList: any[] = [];
+    let companiesList: Array<{ slug: string; name: string }> = [];
     try {
         const p1 = path.resolve(process.cwd(), 'docs/data/companies.json');
         const p2 = path.resolve(process.cwd(), '../../docs/data/companies.json');
@@ -125,7 +125,7 @@ export async function discoverAtsJobs(state: DiscoveryState) {
     } catch (e) {
         console.error('Failed to load companies.json', e);
     }
-    const companySlugMap = new Map(companiesList.map(c => [c.slug, c.name]));
+    const companySlugMap = new Map(companiesList.map((c): [string, string] => [c.slug, c.name]));
 
     for (const job of allDiscoveredJobs) {
         if (job.company && companySlugMap.has(job.company.toLowerCase())) {
@@ -140,14 +140,14 @@ export async function discoverAtsJobs(state: DiscoveryState) {
             console.log(`  🚫 [ATS] Skipped — invalid link: ${job.applyLink}`);
             continue;
         }
-        if (!(job as any).isTestBypass && !isLocationIndiaOrRemote(job.location || '', job.title)) {
+        if (!job.isTestBypass && !isLocationIndiaOrRemote(job.location || '', job.title)) {
             console.log(`  🌍 [ATS] Skipped — foreign location "${job.location || 'No Loc'}": ${job.title}`);
             atsRejected++;
             continue;
         }
 
         const normalizedLink = normalizeUrl(job.applyLink);
-        if (!(job as any).isTestBypass && state.knownLinks.has(normalizedLink)) {
+        if (!job.isTestBypass && state.knownLinks.has(normalizedLink)) {
             console.log(`  ♻️ [ATS] Skipped — already known: ${normalizedLink}`);
             continue;
         }
@@ -223,7 +223,7 @@ export async function discoverAtsJobs(state: DiscoveryState) {
             aggregatorTitle: job.title,
             isAggregatorReview: false,
             company: job.company,
-            isTestBypass: (job as any).isTestBypass,
+            isTestBypass: job.isTestBypass,
             jobIdentityKind: atsIdentity.kind,
             jobIdentity: atsIdentity.value
         });
@@ -355,7 +355,7 @@ export async function discoverAggregatorJobs(state: DiscoveryState) {
                 let sitemapMaxLastmod: string | null = null;
                 try {
                     const origins = new Set<string>();
-                    for (const u of [...(site.urls || []), ...((site as any).govtUrls || [])]) {
+                    for (const u of [...(site.urls || []), ...(site.govtUrls || [])]) {
                         try {
                             origins.add(new URL(u).origin);
                         } catch {}
@@ -371,7 +371,7 @@ export async function discoverAggregatorJobs(state: DiscoveryState) {
                     const sitemapSurvivors: string[] = [];
                     const sitemapSurvivorSet = new Set<string>();
                     const safetyPool: { url: string; lastmod: string }[] = [];
-                    const knownSitemapsRaw = (site as any).sitemaps as string[] | undefined;
+                    const knownSitemapsRaw = site.sitemaps;
                     let knownSitemaps = knownSitemapsRaw;
                     if (smapRefreshDue && knownSitemapsRaw && knownSitemapsRaw.length > 0) {
                         try {
@@ -383,7 +383,7 @@ export async function discoverAggregatorJobs(state: DiscoveryState) {
                             }
                             if (firstSiteOrigin) {
                                 const discovered = await listPostSitemapChildren(firstSiteOrigin);
-                                const knownLower = new Set(knownSitemapsRaw.map((s) => s.toLowerCase()));
+                                const knownLower = new Set(knownSitemapsRaw.map((s) => (s as string).toLowerCase()));
                                 const fresh: string[] = [];
                                 for (const child of discovered) {
                                     if (!knownLower.has(child.toLowerCase())) {
@@ -463,14 +463,14 @@ export async function discoverAggregatorJobs(state: DiscoveryState) {
                 }
 
                 let allLinksThisSite: { text: string; href: string }[] = [];
-                const govtUrls = new Set((site as any).govtUrls || []);
+                const govtUrls = new Set(site.govtUrls || []);
                 // Conditional fallback: the sitemap pass already ran above. Only
                 // pay for the expensive HTML crawl when it yielded nothing (or
                 // the site has no sitemap configured at all) — crawling every
                 // listing page unconditionally burned ~100 page loads/run for
                 // links the sitemap had already supplied.
                 const sitemapYield = jobLinks.length;
-                const siteHasSitemaps = Array.isArray((site as any).sitemaps) && (site as any).sitemaps.length > 0;
+                const siteHasSitemaps = Array.isArray(site.sitemaps) && site.sitemaps.length > 0;
                 if (!siteHasSitemaps) {
                     console.log(`📄 No sitemap configured for ${site.name} — full start-page crawl.`);
                 } else if (sitemapYield === 0) {

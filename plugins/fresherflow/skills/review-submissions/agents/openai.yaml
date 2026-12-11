@@ -1,0 +1,15 @@
+interface:
+  display_name: "Review Submissions"
+  short_description: "Review pending FresherFlow submissions"
+  default_prompt: "Show me the FresherFlow review queue and help me review submissions."
+
+policy:
+  allow_implicit_invocation: false
+
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "fresherflow"
+      description: "FresherFlow remote MCP server: live job discovery, submissions and moderation tools over OAuth"
+      transport: "streamable_http"
+      url: "https://mcp.fresherflow.in/mcp"

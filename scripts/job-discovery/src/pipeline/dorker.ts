@@ -125,7 +125,7 @@ export async function discoverDorkerJobs(state: DiscoveryState) {
                         pendingBoardName,
                         jobIdentityKind: dorkerIdentity.kind,
                         jobIdentity: dorkerIdentity.value,
-                    } as any);
+                    });
                     console.log(`job_identity=${dorkerIdentity.kind}:${dorkerIdentity.value}`);
 
                     pageQueued++;

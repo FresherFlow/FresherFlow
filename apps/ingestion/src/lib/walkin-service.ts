@@ -2,6 +2,10 @@ import { BOARD_SCRAPER_REGISTRY, ScraperInputDto } from '@fresherflow/plugins';
 import { parseWalkInDetails, matchTechCluster } from '@fresherflow/utils';
 import { upsertJobs, startRun, finishRun } from '@fresherflow/pipeline';
 
+// Element type of upsertJobs' first parameter (its DiscoveredJobInput rows);
+// the pipeline package root does not re-export that interface name.
+type PipelineJobInput = Parameters<typeof upsertJobs>[0][number];
+
 export interface WalkinSearchInput {
   city?: string;
   hoursOld?: number;
@@ -56,7 +60,7 @@ export async function searchWalkinDrives(input: WalkinSearchInput = {}): Promise
   const linkedinScraper = BOARD_SCRAPER_REGISTRY['linkedin'];
   const seenUrls = new Set<string>();
   const walkinResults: WalkinJobResult[] = [];
-  const rawJobsForPipeline: any[] = [];
+  const rawJobsForPipeline: PipelineJobInput[] = [];
   const clusterBreakdown: Record<string, number> = {};
 
   if (linkedinScraper) {
@@ -141,8 +145,8 @@ export async function searchWalkinDrives(input: WalkinSearchInput = {}): Promise
             postedAt: job.datePosted ? new Date(job.datePosted).toISOString() : new Date().toISOString(),
           });
         }
-      } catch (err: any) {
-        console.warn(`[Ingestion Walkin] Error for query "${query}": ${err.message}`);
+      } catch (err) {
+        console.warn(`[Ingestion Walkin] Error for query "${query}": ${(err as Error).message}`);
       }
     }
   }
@@ -163,8 +167,8 @@ export async function searchWalkinDrives(input: WalkinSearchInput = {}): Promise
       status: 'COMPLETED',
       metadata: { city, clusters: clusterBreakdown },
     });
-  } catch (err: any) {
-    console.warn(`[Ingestion Walkin] DB persist note: ${err.message}`);
+  } catch (err) {
+    console.warn(`[Ingestion Walkin] DB persist note: ${(err as Error).message}`);
   }
 
   return {

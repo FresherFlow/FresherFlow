@@ -4,6 +4,17 @@ import { scoreJobDescription } from '@fresherflow/utils';
 import { pool } from './db.js';
 import { normalizeRawJson, postProcessNormalize, jobSchema } from '@fresherflow/pipeline';
 import { analyze } from '@fresherflow/utils/analytics/index';
+/**
+ * WHY local (not @fresherflow/utils resolveCompanyWebsiteAndLogo): behaviour differs:
+ * (a) a valid http extractedWebsite is kept verbatim here; shared rejects ATS URLs
+ *     via isAtsUrl substring check and re-derives.
+ * (b) enterprise-ATS applyLinks resolve to the last-2-labels domain here; shared
+ *     derives https://<subdomain>.com or ''.
+ * (c) other-ATS applyLinks still yield domain + Clearbit logo here; shared yields ''.
+ * (d) unparseable applyLink falls back to company-derived domain / example.com here;
+ *     shared ignores the company param and yields ''. Shared also has a 4th
+ *     canonical param unused by ingestion.
+ */
 function resolveCompanyWebsiteAndLogo(
     company: string,
     applyLink: string,
@@ -211,12 +222,12 @@ export async function submitJobsToApi(jobs: AtsJob[], targetCompany: string): Pr
             );
             console.log('[Ingestion DB] Saved:', normalizedJob.title, '@', normalizedJob.company);
             saved++;
-        } catch (err: any) {
-            console.error('[Ingestion DB Error]', job.title, '@', company, ':', err.message);
+        } catch (err) {
+            console.error('[Ingestion DB Error]', job.title, '@', company, ':', (err as Error).message);
             skipped++;
         }
-        } catch (err: any) {
-            console.error('[Ingestion Normalize Error] Skipping job:', job.title, ':', err.message);
+        } catch (err) {
+            console.error('[Ingestion Normalize Error] Skipping job:', job.title, ':', (err as Error).message);
             skipped++;
         }
     }
@@ -224,8 +235,8 @@ export async function submitJobsToApi(jobs: AtsJob[], targetCompany: string): Pr
     try {
         const analysis = analyze(jobs);
         console.log(`[Analytics] Run completed. Summary:`, JSON.stringify(analysis.summary));
-    } catch (err: any) {
-        console.error(`[Analytics Error] Failed to generate telemetry:`, err.message);
+    } catch (err) {
+        console.error(`[Analytics Error] Failed to generate telemetry:`, (err as Error).message);
     }
 
     return { saved, skipped };

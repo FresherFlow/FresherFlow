@@ -4,6 +4,15 @@ import { Command } from 'commander';
 import { runTarget } from './lib/runner.js';
 import { PLUGIN_REGISTRY } from '@fresherflow/plugins';
 
+interface CliRunOptions {
+  ats: string;
+  company: string;
+  slug: string;
+  cache: boolean;
+  dryRun?: boolean;
+  filter: boolean;
+}
+
 const program = new Command();
 
 program
@@ -20,7 +29,7 @@ program
   .option('--no-cache', 'Bypass Redis cache')
   .option('--dry-run', 'Skip saving to database')
   .option('--filter', 'Apply filtering rules', true)
-  .action(async (options: Record<string, any>) => {
+  .action(async (options: CliRunOptions) => {
     console.log(`Running scraper for ${options.company} on ${options.ats}...`);
     
     if (!PLUGIN_REGISTRY[options.ats]) {

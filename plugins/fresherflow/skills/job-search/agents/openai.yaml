@@ -1,0 +1,12 @@
+interface:
+  display_name: "Job Search"
+  short_description: "Search live fresher jobs and listings"
+  default_prompt: "Find fresher jobs in India that match what I am looking for."
+
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "fresherflow"
+      description: "FresherFlow remote MCP server: live job discovery, submissions and moderation tools over OAuth"
+      transport: "streamable_http"
+      url: "https://mcp.fresherflow.in/mcp"

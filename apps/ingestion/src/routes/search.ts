@@ -102,9 +102,9 @@ router.post('/walkins', async (req: Request, res: Response): Promise<void> => {
     });
 
     res.json(result);
-  } catch (error: any) {
+  } catch (error) {
     console.error('[Ingestion] Walkin search error:', error);
-    res.status(500).json({ error: 'Walk-in search failed', message: error.message });
+    res.status(500).json({ error: 'Walk-in search failed', message: (error as Error).message });
   }
 });
 

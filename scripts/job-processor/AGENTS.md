@@ -69,7 +69,7 @@ The processor never calls an LLM. All extraction is deterministic.
 
 ## Normalization and API submit contract
 
-`src/normalizer.ts` must produce the shape expected by the API and `packages/types`.
+Normalization in `@fresherflow/pipeline` (`packages/pipeline`, e.g. `normalizeRawJson`/`postProcessNormalize`) must produce the shape expected by the API and `packages/types`.
 
 - Normalize salary, location, experience, skills, company, and apply URL consistently
 - Preserve source URL and provider identifiers for dedup and audit
@@ -104,15 +104,13 @@ R2 is the source of truth for processed URL state.
 
 | File | Purpose |
 |---|---|
-| `index.ts` | Pipeline orchestration |
-| `src/api.ts` | API submission |
-| `src/browser.ts` | Playwright browser pool |
-| `src/ats-native.ts` | Native ATS extraction |
-| `src/metadata.ts` | Generic metadata extraction |
-| `src/normalizer.ts` | API-ready normalization |
-| `src/cdn-matcher.ts` | Company and logo matching |
-| `src/rules.ts` | Post-processing rules |
-| `src/parsers/` | Salary, location, and experience parsers |
+| `index.ts` | Pipeline orchestration (Playwright `chromium` used directly here) |
+| `src/api.ts` | API submission (delegates persistence to `@fresherflow/pipeline`) |
+| `src/liveness.ts` | URL liveness check (`isJobLive`) |
+| `packages/pipeline` (`@fresherflow/pipeline`) | Normalization (`normalizeRawJson`, `postProcessNormalize`) and native ATS extraction (`extractNativeAtsData`) |
+| `packages/parser` (`@fresherflow/parser`, `@fresherflow/parser/metadata`) | Metadata/CDN matching (`loadCdnMetadata`, `setCdnMetadata`, `matchFromCdn`) |
+| `packages/plugins` (`@fresherflow/plugins`) | Browser stealth/ATS content extraction and salary/experience extraction |
+| `packages/utils` (`@fresherflow/utils`) | Rule engine (`applyRuleEngine`), env, company website/logo resolution |
 
 ## Standard workflow
 

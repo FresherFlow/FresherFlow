@@ -1,4 +1,4 @@
-import { PLUGIN_REGISTRY } from '@fresherflow/plugins';
+import { PLUGIN_REGISTRY, type AtsJob } from '@fresherflow/plugins';
 import { applyFilter } from './filter.js';
 import { submitJobsToApi } from './api.js';
 import { recordRun } from './stats.js';
@@ -29,7 +29,7 @@ export interface RunResult {
   durationMs: number;
   status: 'OK' | 'TIMEOUT' | 'ERROR';
   error?: string;
-  jobs?: any[];
+  jobs?: AtsJob[];
   dryRun?: boolean;
 }
 
@@ -82,7 +82,7 @@ export async function runTarget(target: RunTarget): Promise<RunResult> {
       setTimeout(() => reject(new Error('TIMEOUT')), 20000);
     });
 
-    let raw = await Promise.race([fetchPromise, timeoutPromise]) as any[];
+    let raw = await Promise.race([fetchPromise, timeoutPromise]);
     
     // If we only want a specific URL, filter down to it now before any further processing
     if (target.specificUrl) {
@@ -106,8 +106,9 @@ export async function runTarget(target: RunTarget): Promise<RunResult> {
                 if (typeof details === 'string') {
                     job.description = details;
                 } else if (details && typeof details === 'object') {
-                    if ('html' in details || 'text' in details) job.description = (details as any).html || (details as any).text;
-                    if ('applyLink' in details && (details as any).applyLink) job.applyLink = (details as any).applyLink;
+                    const detail = details as { html?: string; text?: string; applyLink?: string };
+                    if ('html' in details || 'text' in details) job.description = detail.html || detail.text;
+                    if ('applyLink' in details && detail.applyLink) job.applyLink = detail.applyLink;
                 }
               } catch (e) {
                 // Ignore individual detail fetch errors

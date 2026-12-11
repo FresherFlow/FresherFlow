@@ -66,7 +66,7 @@ router.post('/links', async (req: Request, res: Response): Promise<void> => {
     }
     
     const target: RunTarget = {
-      ats: parsed.ats as any,
+      ats: parsed.ats,
       slug: parsed.slug,
       company: parsed.slug,
       specificUrl: parsed.url,
@@ -84,7 +84,7 @@ router.post('/all', async (req: Request, res: Response): Promise<void> => {
   const { targets, filter, hoursOld, resultsWanted, dryRun } = req.body || {};
   let inputTargets: RunTarget[] = Array.isArray(targets) && targets.length > 0 ? targets : await loadDefaultTargets();
 
-  const targetList: RunTarget[] = inputTargets.map((t: any) => ({
+  const targetList: RunTarget[] = inputTargets.map((t) => ({
     ...t,
     filter: t.filter !== undefined ? t.filter : (filter !== undefined ? filter : true),
     hoursOld: t.hoursOld ?? hoursOld,

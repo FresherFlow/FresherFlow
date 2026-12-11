@@ -1,4 +1,5 @@
 import { loadDefaultTargets } from './targets.js';
+import type { RunTarget } from './runner.js';
 import { redis } from '@fresherflow/database';
 import { pool } from './db.js';
 
@@ -73,7 +74,7 @@ export async function getSummaryStats() {
   };
 }
 
-export async function recordRun(total: number, saved: number, skipped: number, hasError: boolean, durationMs: number = 0, targetInfo: any = null) {
+export async function recordRun(total: number, saved: number, skipped: number, hasError: boolean, durationMs: number = 0, targetInfo: RunTarget | null = null) {
   IngestionStats.totalRuns += 1;
   IngestionStats.totalJobsIngested += total;
   IngestionStats.totalJobsSaved += saved;

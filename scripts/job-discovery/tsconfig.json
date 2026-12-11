@@ -19,9 +19,6 @@
   "include": ["src/**/*", "index.ts"],
   "exclude": [
     "node_modules",
-    "dist",
-    "test_pipeline_run.ts",
-    "src/pipeline/filter_strict_interns.ts",
-    "src/pipeline/run_greenhouse_official.ts"
+    "dist"
   ]
 }

@@ -16,6 +16,5 @@
       "@fresherflow/utils/*": ["../../packages/utils/src/*"],
       "@fresherflow/database": ["../../packages/database/src/index.ts"]
     }
-  },
-  "exclude": ["scratch"]
+  }
 }

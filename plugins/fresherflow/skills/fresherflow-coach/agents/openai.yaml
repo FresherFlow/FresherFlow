@@ -1,0 +1,12 @@
+interface:
+  display_name: "FresherFlow Coach"
+  short_description: "Route FresherFlow requests to the right workflow"
+  default_prompt: "Show me what FresherFlow can do, then help me find or add a job."
+
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "fresherflow"
+      description: "FresherFlow remote MCP server: live job discovery, submissions and moderation tools over OAuth"
+      transport: "streamable_http"
+      url: "https://mcp.fresherflow.in/mcp"

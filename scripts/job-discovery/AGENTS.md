@@ -49,8 +49,8 @@ R2 is the source of truth for pipeline state.
 ## ATS provider rules
 
 - Prefer native ATS APIs over browser scraping
-- Add provider logic under `src/ats/`
-- Register providers through the existing provider index
+- Add provider adapters under `packages/plugins/src/adapters/ats/` (consumed via `@fresherflow/plugins` `PLUGIN_REGISTRY`); native ATS discovery helpers live in `@fresherflow/pipeline`
+- Register providers through the existing plugin registry
 - Filter location before queueing candidates when provider data supports it
 - Normalize apply URLs before dedup
 - Set network timeouts for new provider fetches
@@ -58,7 +58,7 @@ R2 is the source of truth for pipeline state.
 
 ## Aggregator rules
 
-- Add aggregator config to `aggregators.json`
+- Aggregator rules come from `@fresherflow/pipeline` (`AGGREGATOR_RULES`); ATS board lists are loaded from the CDN with a local `ats-boards/` fallback (see `src/pipeline/discovery.ts`)
 - Use precise selectors and stable URL patterns
 - Keep Playwright work bounded by configured limits
 - Do not increase broad crawl depth without proving yield and cost
@@ -89,23 +89,25 @@ Playwright is memory-heavy.
 | File | Purpose |
 |---|---|
 | `index.ts` | Pipeline entry point |
-| `src/pipeline/state.ts` | Discovery state and run stats |
+| `src/pipeline/bootstrap.ts` | State bootstrap (`bootstrapState`) |
+| `src/pipeline/discovery.ts` | ATS and aggregator discovery |
+| `src/pipeline/channels.ts` | Channel discovery |
+| `src/pipeline/dorker.ts` | Dorker discovery |
+| `src/pipeline/sitemap.ts` | Sitemap URL discovery helpers |
 | `src/pipeline/verifier.ts` | Verification workers |
 | `src/pipeline/storage.ts` | R2 upload and state persistence |
 | `src/pipeline/notifier.ts` | Telegram and GitHub summaries |
-| `src/config.ts` | Runtime config |
-| `aggregators.json` | Aggregator definitions |
-| `src/ats/` | Native ATS provider fetchers |
-| `src/filters/scorer.ts` | Job scorer |
-| `src/filters/ats-filters.ts` | Location and fresher filters |
-| `src/core/raw-fetcher.ts` | Native API fast path |
+| `packages/pipeline` (`@fresherflow/pipeline`) | Discovery state (`DiscoveryState`, `createInitialState`), run lifecycle (`startRun`/`finishRun`), ATS discovery (`runAtsDiscovery`), fetch/URL helpers (`fetchJsonWithRetry`, `normalizeUrl`) |
+| `packages/utils` (`@fresherflow/utils`) | Env (`env`) and scorer/filters (`scoreJobDescription`, `isLocationIndiaOrRemote`) |
+| `packages/plugins` (`@fresherflow/plugins`) | ATS provider registry (`PLUGIN_REGISTRY`, `BOARD_SET`) |
+| `packages/parser` (`@fresherflow/parser`) | Job URL/text parsing (`parseJobUrl`, `parseJobTextLite`) |
 
 ## Standard workflow
 
 ### Add a provider
 
-1. Add provider fetch logic under `src/ats/`
-2. Register the provider in the existing index
+1. Add provider fetch logic under `packages/plugins/src/adapters/ats/`
+2. Register the provider in the existing plugin registry (`@fresherflow/plugins`)
 3. Normalize and dedup apply URLs
 4. Apply location and fresher filters before queueing when possible
 5. Run dry validation with the test flag
@@ -113,7 +115,7 @@ Playwright is memory-heavy.
 
 ### Change verification
 
-1. Read `src/pipeline/verifier.ts` and `src/pipeline/state.ts`
+1. Read `src/pipeline/verifier.ts`; discovery state lives in `@fresherflow/pipeline` (`DiscoveryState`)
 2. Preserve state counters and failure categories
 3. Keep native fetch before browser verification
 4. Keep concurrency bounded

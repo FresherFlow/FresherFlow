@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { chromium } from 'playwright';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
@@ -43,6 +42,79 @@ import { resolveCompanyWebsiteAndLogo } from '@fresherflow/utils';
 
 import { matchFromCdn, demuxJobTitle, extractCompanyFromUrl, cleanAndResolveLocations } from '@fresherflow/parser';
 
+/** Walk-in block as carried on a discovery row / input-file job. Only the
+ *  fields this processor actually reads are typed; the JSON is otherwise
+ *  passed through untouched. */
+interface ProcessorWalkInDetails {
+    venueAddress?: string;
+    dateRange?: string;
+    timeRange?: string;
+    reportingTime?: string;
+    contactPerson?: string;
+    contactPhone?: string;
+    requiredDocuments?: string[];
+    dates?: string[];
+}
+
+/** One job to process: either a `discovered_jobs` row mapped in run() below
+ *  or an entry from the discovery JSON file. Typed to the fields actually
+ *  read in this file. */
+interface ProcessorJob {
+    id?: string;
+    applyLink: string;
+    sourceLink?: string;
+    source_url?: string;
+    source?: string;
+    company?: string;
+    companyId?: string;
+    company_id?: string;
+    companyUrl?: string;
+    companyWebsite?: string;
+    companyLogo?: string;
+    companyLogoUrl?: string;
+    title?: string;
+    aggregatorTitle?: string;
+    aggregatorUrl?: string;
+    atsText?: string;
+    description?: string;
+    location?: string;
+    locationCity?: string;
+    city?: string;
+    type?: string;
+    isRemote?: boolean;
+    workFromHomeType?: string;
+    experienceYears?: number;
+    experienceLevel?: string;
+    employmentType?: string;
+    salaryMin?: number;
+    salaryMax?: number;
+    salaryCurrency?: string;
+    salaryInterval?: string;
+    skills?: string[];
+    postedAt?: string;
+    batchYear?: string;
+    degree?: string;
+    department?: string;
+    jobFunction?: string;
+    atsId?: string;
+    site?: string;
+    venueAddress?: string;
+    clusterName?: string;
+    latitude?: number;
+    longitude?: number;
+    walkinDate?: string;
+    walkinTime?: string;
+    reportingTime?: string;
+    contactPerson?: string;
+    contactPhone?: string;
+    requiredDocs?: string | string[];
+    dateRange?: string;
+    timeRange?: string;
+    jobUrlDirect?: string;
+    walkInDetails?: ProcessorWalkInDetails | null;
+    _supabaseId?: string;
+}
+
 async function fileExists(filePath: string): Promise<boolean> {
     try {
         await fs.access(filePath);
@@ -81,8 +153,8 @@ async function loadProcessedUrls(localPath: string): Promise<Set<string>> {
                 console.log(`Loaded ${arr.length} processed URLs from R2.`);
                 return new Set(arr);
             }
-        } catch (e: any) {
-            if (e.name !== 'NoSuchKey') console.warn('[R2] Could not load processed_urls:', e.message);
+        } catch (e) {
+            if ((e as Error).name !== 'NoSuchKey') console.warn('[R2] Could not load processed_urls:', (e as Error).message);
         }
     }
     // Fallback: local file
@@ -113,8 +185,8 @@ async function saveProcessedUrls(urls: Set<string>, localPath: string): Promise<
                 Body: JSON.stringify(arr),
                 ContentType: 'application/json',
             }));
-        } catch (e: any) {
-            console.warn('[R2] Could not save processed_urls:', e.message);
+        } catch (e) {
+            console.warn('[R2] Could not save processed_urls:', (e as Error).message);
         }
     }
 }
@@ -171,7 +243,7 @@ async function run(): Promise<void> {
     const { fetchUnprocessedFromSupabase, markDiscoveredJobStatus, deleteDiscoveredJob } = await import('@fresherflow/pipeline');
     const { isJobLive } = await import('./src/liveness.js');
 
-    let jobs: any[] = [];
+    let jobs: ProcessorJob[] = [];
     const fromSupabase = args.includes('--from-supabase');
 
     if (fromSupabase) {
@@ -241,8 +313,8 @@ async function run(): Promise<void> {
             })).filter(j => !processedUrls.has(j.applyLink));
 
             console.log(`Loaded ${jobs.length} unprocessed jobs from Supabase.`);
-        } catch (e: any) {
-            console.error('❌ Failed to fetch from Supabase:', e.message);
+        } catch (e) {
+            console.error('❌ Failed to fetch from Supabase:', (e as Error).message);
             process.exit(1);
         }
     } else if (positionalArgs[0]) {
@@ -256,7 +328,7 @@ async function run(): Promise<void> {
             process.exit(0);
         }
 
-        const parsedData = await readJsonFileSafe<any>(inputPath);
+        const parsedData = await readJsonFileSafe<ProcessorJob[] | { jobs?: ProcessorJob[] }>(inputPath);
         if (parsedData === null) {
             console.error(`Input file is not valid JSON: ${inputPath}`);
             process.exit(1);
@@ -264,7 +336,7 @@ async function run(): Promise<void> {
 
         console.log(`Reading jobs from file: ${inputPath}`);
         jobs = Array.isArray(parsedData) ? parsedData : (parsedData.jobs || []);
-        jobs = jobs.filter((j: any) => !processedUrls.has(j.applyLink));
+        jobs = jobs.filter((j) => !processedUrls.has(j.applyLink));
     } else {
         console.error(`❌ No input file provided. Usage: pnpm start <discovered_jobs.json> OR pnpm start --from-supabase`);
         process.exit(1);
@@ -367,8 +439,8 @@ async function run(): Promise<void> {
                 // company/location from the plugins never filled — the main source of blank fields.
                 const discoveryTextLength = Math.max((job.atsText || '').length, (job.description || '').length);
                 if (discoveryTextLength > 500 && job.company) {
-                    atsContent.text = job.atsText || job.description;
-                    atsContent.title = job.title;
+                    atsContent.text = job.atsText || job.description || '';
+                    atsContent.title = job.title || '';
                     console.log(`[Discovery Content] ${atsContent.text.length} chars. Skipping browser + native API.`);
                 } else if (job.title && job.company && ((job.skills && job.skills.length > 0) || (job.source || '').toLowerCase().includes('getro') || (job.source || '').toLowerCase().includes('consider') || (job.source || '').toLowerCase().includes('vc'))) {
                     // Priority 2: Direct structured discovery
@@ -410,7 +482,7 @@ async function run(): Promise<void> {
                                 const blocked = isBotOrError(atsContent.text, atsContent.title);
                                 if (blocked || atsContent.text.length < 600) {
                                     console.log(`Generic scrape thin/blocked (${atsContent.text.length} chars).`);
-                                    atsContent.title = job.aggregatorTitle || job.title;
+                                    atsContent.title = job.aggregatorTitle || job.title || '';
                                     // Fix A floor: thin-discovery rows skipped Priority 1, so keep whatever
                                     // description discovery captured instead of dropping it on a thin scrape.
                                     const discoveryText = job.atsText || job.description || '';
@@ -423,7 +495,7 @@ async function run(): Promise<void> {
                             }
                         } catch (pageErr) {
                             console.error(`[WARNING] Playwright failed: ${(pageErr as Error).message}`);
-                            atsContent.title = job.aggregatorTitle || job.title;
+                            atsContent.title = job.aggregatorTitle || job.title || '';
                         } finally {
                             if (page) await page.close();
                         }
@@ -673,14 +745,14 @@ async function run(): Promise<void> {
                 // India/Remote filter
                 if (extracted.structuredLocations && extracted.structuredLocations.length > 0) {
                     const hasIndia = extracted.structuredLocations.some(
-                        (loc: any) => loc.country === 'IN' || loc.name.toLowerCase() === 'pan india'
+                        (loc) => loc.country === 'IN' || loc.name.toLowerCase() === 'pan india'
                     );
                     const hasRemote = extracted.structuredLocations.some(
-                        (loc: any) => loc.type === 'remote'
+                        (loc) => loc.type === 'remote'
                     );
                     // Any unmapped fallback string (e.g. "Austin, TX", "Hybrid") is considered foreign
                     const hasForeign = extracted.structuredLocations.some(
-                        (loc: any) => !loc.country && loc.type !== 'remote' && loc.name.toLowerCase() !== 'pan india'
+                        (loc) => !loc.country && loc.type !== 'remote' && loc.name.toLowerCase() !== 'pan india'
                     );
 
                     // Accept if it explicitly has an Indian location.

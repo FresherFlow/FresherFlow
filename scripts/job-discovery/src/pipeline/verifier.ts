@@ -1,4 +1,4 @@
-import { DiscoveryState } from '@fresherflow/pipeline';
+import { DiscoveryState, Candidate } from '@fresherflow/pipeline';
 import { withTimeout, AGGREGATOR_RULES } from '@fresherflow/pipeline';
 import { normalizeUrl } from '@fresherflow/pipeline';
 import { PLUGIN_REGISTRY, AtsJob, BOARD_SET } from '@fresherflow/plugins';
@@ -8,6 +8,37 @@ import { isJobLive } from '@fresherflow/pipeline';
 import { BAD_TITLE_REGEXES, loadRoleWords, titleHasValidRoleWord, isListingDowngrade, classifyFormCandidate } from '@fresherflow/pipeline';
 import { isRejectedApplyUrl } from '@fresherflow/pipeline';
 import { maybeCheckpointState } from './storage.js';
+
+/** Base payload plus the optional structured fields adapters may surface. */
+interface PluginJobDetails {
+    title: string;
+    html: string;
+    text: string;
+    locations: string[];
+    company?: string;
+    skills?: string[];
+    salaryMin?: number;
+    salaryMax?: number;
+    salaryCurrency?: string;
+    salaryInterval?: string;
+    compensation?: { minAmount?: number; maxAmount?: number; currency?: string; interval?: string };
+    workFromHomeType?: string;
+    employmentType?: string;
+    experienceLevel?: string;
+    experienceYears?: number;
+    batchYear?: string;
+    degree?: string;
+    department?: string;
+    jobFunction?: string;
+    postedAt?: string;
+}
+
+/** Candidate plus the pending-board fields the dorker attaches when queueing it. */
+interface CandidateWithPendingBoard extends Candidate {
+    pendingBoardProvider?: string;
+    pendingBoardId?: string;
+    pendingBoardName?: string;
+}
 
 export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning: () => boolean) {
     const VERIFIER_CONCURRENCY = 3;
@@ -70,14 +101,14 @@ export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning
                 }
                 
                 // ── Bronze Layer Native API Fetch ─────────────────────────────────
-                let nativeData: { rawPayload: any; textForFiltering: string; locationsForFiltering: string[]; company: string; skills?: string[]; salaryMin?: number; salaryMax?: number; salaryCurrency?: string; salaryInterval?: string; workFromHomeType?: string; employmentType?: string; experienceLevel?: string; experienceYears?: number; batchYear?: string; degree?: string; department?: string; jobFunction?: string; postedAt?: string } | null = null;
+                let nativeData: { rawPayload: { title: string; html: string }; textForFiltering: string; locationsForFiltering: string[]; company: string; skills?: string[]; salaryMin?: number; salaryMax?: number; salaryCurrency?: string; salaryInterval?: string; workFromHomeType?: string; employmentType?: string; experienceLevel?: string; experienceYears?: number; batchYear?: string; degree?: string; department?: string; jobFunction?: string; postedAt?: string } | null = null;
                 const parsed = parseJobUrl(candidate.applyLink);
                 if (parsed && parsed.adapter) {
                     const adapterKey = parsed.adapter.toLowerCase().replace('company-', '');
                     const adapter = PLUGIN_REGISTRY[parsed.adapter.toLowerCase()] || PLUGIN_REGISTRY[adapterKey];
                     if (adapter && typeof adapter.fetchJobDetails === 'function') {
                         try {
-                            const details = await adapter.fetchJobDetails({
+                            const fetchedDetails: unknown = await adapter.fetchJobDetails({
                                 applyLink: candidate.applyLink,
                                 title: candidate.aggregatorTitle || '',
                                 company: candidate.company || parsed.company,
@@ -85,7 +116,10 @@ export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning
                                 sourceType: candidate.sourceType,
                             } as AtsJob, undefined);
                             
+                            // Narrow the adapter response once at this boundary.
+                            const details = fetchedDetails as string | PluginJobDetails | undefined;
                             if (details) {
+                                const structuredDetails = typeof details === 'string' ? undefined : details;
                                 const fullText = typeof details === 'string' ? details : details.text;
                                 const locations = typeof details === 'string' ? [] : (details.locations || []);
                                 const title = typeof details === 'string' ? candidate.aggregatorTitle || 'Unknown API Job' : (details.title || candidate.aggregatorTitle || 'Unknown API Job');
@@ -97,24 +131,24 @@ export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning
                                     locationsForFiltering: locations,
                                     company: companyName || 'Unknown Company',
                                     // Structured fields surfaced by the adapter
-                                    skills: (details as any)?.skills || undefined,
-                                    salaryMin: (details as any)?.salaryMin ?? (details as any)?.compensation?.minAmount,
-                                    salaryMax: (details as any)?.salaryMax ?? (details as any)?.compensation?.maxAmount,
-                                    salaryCurrency: (details as any)?.salaryCurrency ?? (details as any)?.compensation?.currency,
-                                    salaryInterval: (details as any)?.salaryInterval ?? (details as any)?.compensation?.interval,
-                                    workFromHomeType: (details as any)?.workFromHomeType,
-                                    employmentType: (details as any)?.employmentType,
-                                    experienceLevel: (details as any)?.experienceLevel,
-                                    experienceYears: (details as any)?.experienceYears,
-                                    batchYear: (details as any)?.batchYear,
-                                    degree: (details as any)?.degree,
-                                    department: (details as any)?.department,
-                                    jobFunction: (details as any)?.jobFunction,
-                                    postedAt: (details as any)?.postedAt,
+                                    skills: structuredDetails?.skills || undefined,
+                                    salaryMin: structuredDetails?.salaryMin ?? structuredDetails?.compensation?.minAmount,
+                                    salaryMax: structuredDetails?.salaryMax ?? structuredDetails?.compensation?.maxAmount,
+                                    salaryCurrency: structuredDetails?.salaryCurrency ?? structuredDetails?.compensation?.currency,
+                                    salaryInterval: structuredDetails?.salaryInterval ?? structuredDetails?.compensation?.interval,
+                                    workFromHomeType: structuredDetails?.workFromHomeType,
+                                    employmentType: structuredDetails?.employmentType,
+                                    experienceLevel: structuredDetails?.experienceLevel,
+                                    experienceYears: structuredDetails?.experienceYears,
+                                    batchYear: structuredDetails?.batchYear,
+                                    degree: structuredDetails?.degree,
+                                    department: structuredDetails?.department,
+                                    jobFunction: structuredDetails?.jobFunction,
+                                    postedAt: structuredDetails?.postedAt,
                                 };
                             }
-                        } catch (e: any) {
-                            console.log(`  -> ⚠️ Plugin API fetch failed for ${candidate.applyLink}: ${e.message}`);
+                        } catch (e) {
+                            console.log(`  -> ⚠️ Plugin API fetch failed for ${candidate.applyLink}: ${(e as Error).message}`);
                         }
                     }
                 }
@@ -181,7 +215,7 @@ export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning
                     if (state.visited["__discovered_apply_links__"].length > 50000) state.visited["__discovered_apply_links__"] = state.visited["__discovered_apply_links__"].slice(-50000);
 
                     // Register newly discovered ATS board from dorker — only if the job is confirmed live
-                    const c = candidate as any;
+                    const c = candidate as CandidateWithPendingBoard;
                     if (c.pendingBoardProvider && c.pendingBoardId) {
                         if (!state.atsRegistry[c.pendingBoardProvider]) state.atsRegistry[c.pendingBoardProvider] = {};
                         const providerRegistry = state.atsRegistry[c.pendingBoardProvider]!;
@@ -323,7 +357,7 @@ export async function verifyCandidates(state: DiscoveryState, isDiscoveryRunning
                     console.log(`  ✅ VERIFIED LIVE: ${actualApplyLink}`);
 
                     // Register newly discovered ATS board from dorker — only if confirmed live via Playwright
-                    const cb = candidate as any;
+                    const cb = candidate as CandidateWithPendingBoard;
                     if (cb.pendingBoardProvider && cb.pendingBoardId) {
                         if (!state.atsRegistry[cb.pendingBoardProvider]) state.atsRegistry[cb.pendingBoardProvider] = {};
                         const providerRegistryCb = state.atsRegistry[cb.pendingBoardProvider]!;

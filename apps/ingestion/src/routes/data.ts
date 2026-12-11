@@ -2,10 +2,29 @@ import { Router, Request, Response } from 'express';
 import { pool } from '../lib/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import rateLimit from 'express-rate-limit';
-import { parseJobTextLite } from '@fresherflow/parser';
+import { parseJobTextLite, type ParsedJob } from '@fresherflow/parser';
 import { PLUGIN_REGISTRY } from '@fresherflow/plugins';
 
 const stripHtml = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+/**
+ * parseJobTextLite returns ParsedJob; this route additionally reads the
+ * optional fields below defensively (undefined when the lite parser did
+ * not populate them), so they are declared optional here.
+ */
+type ProcessSyncParsedJob = ParsedJob & {
+  type?: string;
+  requiredSkills?: string[];
+  salaryAmount?: number;
+  employmentType?: string;
+  selectionProcess?: string;
+  notesHighlights?: string;
+  customSlug?: string;
+  applicationDetails?: unknown;
+  walkInDetails?: unknown;
+};
+
+const PROCESSED_JOBS_SELECT = 'SELECT id, discovered_job_id as "discoveredId", title, company, company_website as "companyWebsite", company_logo_url as "companyLogoUrl", description, type, locations, structured_locations as "structuredLocations", required_skills as "requiredSkills", allowed_degrees as "allowedDegrees", allowed_courses as "allowedCourses", allowed_specializations as "allowedSpecializations", allowed_passout_years as "allowedPassoutYears", work_mode as "workMode", experience_min as "experienceMin", experience_max as "experienceMax", salary_range as "salaryRange", salary_period as "salaryPeriod", employment_type as "employmentType", job_function as "jobFunction", apply_link as "applyLink", source_url as "sourceUrl", incentives, selection_process as "selectionProcess", notes_highlights as "notesHighlights", application_details as "applicationDetails", walk_in_details as "walkInDetails", status, created_at as "createdAt", updated_at as "updatedAt" FROM processed_jobs';
 
 const router = Router();
 const searchLimiter = rateLimit({ windowMs: 60_000, max: 60, standardHeaders: true, legacyHeaders: false });
@@ -14,8 +33,8 @@ router.use(searchLimiter);
 router.get('/jobs/processed', async (req: Request, res: Response): Promise<void> => {
   try {
     const { status, limit = 50 } = req.query;
-    let q = 'SELECT id, discovered_job_id as "discoveredId", title, company, company_website as "companyWebsite", company_logo_url as "companyLogoUrl", description, type, locations, structured_locations as "structuredLocations", required_skills as "requiredSkills", allowed_degrees as "allowedDegrees", allowed_courses as "allowedCourses", allowed_specializations as "allowedSpecializations", allowed_passout_years as "allowedPassoutYears", work_mode as "workMode", experience_min as "experienceMin", experience_max as "experienceMax", salary_range as "salaryRange", salary_period as "salaryPeriod", employment_type as "employmentType", job_function as "jobFunction", apply_link as "applyLink", source_url as "sourceUrl", incentives, selection_process as "selectionProcess", notes_highlights as "notesHighlights", application_details as "applicationDetails", walk_in_details as "walkInDetails", status, created_at as "createdAt", updated_at as "updatedAt" FROM processed_jobs';
-    const params: any[] = [];
+    let q = PROCESSED_JOBS_SELECT;
+    const params: unknown[] = [];
     if (status && status !== 'ALL') {
       q += ' WHERE status = $1';
       params.push(status);
@@ -36,7 +55,7 @@ router.post('/jobs/processed/push-batch', async (req: Request, res: Response): P
       return;
     }
     // Only fetch, do not update yet!
-    const q = 'SELECT id, discovered_job_id as "discoveredId", title, company, company_website as "companyWebsite", company_logo_url as "companyLogoUrl", description, type, locations, structured_locations as "structuredLocations", required_skills as "requiredSkills", allowed_degrees as "allowedDegrees", allowed_courses as "allowedCourses", allowed_specializations as "allowedSpecializations", allowed_passout_years as "allowedPassoutYears", work_mode as "workMode", experience_min as "experienceMin", experience_max as "experienceMax", salary_range as "salaryRange", salary_period as "salaryPeriod", employment_type as "employmentType", job_function as "jobFunction", apply_link as "applyLink", source_url as "sourceUrl", incentives, selection_process as "selectionProcess", notes_highlights as "notesHighlights", application_details as "applicationDetails", walk_in_details as "walkInDetails", status, created_at as "createdAt", updated_at as "updatedAt" FROM processed_jobs WHERE id = ANY($1)';
+    const q = PROCESSED_JOBS_SELECT + ' WHERE id = ANY($1)';
     const result = await pool.query(q, [ids]);
     res.json({ jobs: result.rows });
   } catch (error) {
@@ -76,7 +95,7 @@ router.post('/jobs/processed/mark-rejected', async (req: Request, res: Response)
 
 router.post('/push', async (_req: Request, res: Response): Promise<void> => {
   try {
-    const q = 'SELECT id, discovered_job_id as "discoveredId", title, company, company_website as "companyWebsite", company_logo_url as "companyLogoUrl", description, type, locations, structured_locations as "structuredLocations", required_skills as "requiredSkills", allowed_degrees as "allowedDegrees", allowed_courses as "allowedCourses", allowed_specializations as "allowedSpecializations", allowed_passout_years as "allowedPassoutYears", work_mode as "workMode", experience_min as "experienceMin", experience_max as "experienceMax", salary_range as "salaryRange", salary_period as "salaryPeriod", employment_type as "employmentType", job_function as "jobFunction", apply_link as "applyLink", source_url as "sourceUrl", incentives, selection_process as "selectionProcess", notes_highlights as "notesHighlights", application_details as "applicationDetails", walk_in_details as "walkInDetails", status, created_at as "createdAt", updated_at as "updatedAt" FROM processed_jobs WHERE status = \'PUBLISHED\' ORDER BY created_at DESC LIMIT 500';
+    const q = PROCESSED_JOBS_SELECT + ' WHERE status = \'PUBLISHED\' ORDER BY created_at DESC LIMIT 500';
     const result = await pool.query(q);
     res.json({ jobs: result.rows });
   } catch (error) {
@@ -90,7 +109,7 @@ router.get('/jobs', async (req: Request, res: Response): Promise<void> => {
     const { status, limit = 50 } = req.query;
     let q =
       'SELECT id, company, title, location, apply_link, status, source_type as ats_type, fresher_score, created_at FROM discovered_jobs';
-    const params: any[] = [];
+    const params: unknown[] = [];
     if (status && status !== 'ALL') {
       q += ' WHERE status = $1';
       params.push(status);
@@ -257,11 +276,11 @@ router.post('/jobs/process-sync', requireAuth, async (req: Request, res: Respons
             else if (host === 'darwinbox.in' || host.endsWith('.darwinbox.in')) providerKey = 'darwinbox';
         }
 
-        let parsedJob: any = null;
+        let parsedJob: ProcessSyncParsedJob | null = null;
         let rawDescription = job.description || '';
 
-        if (providerKey && (PLUGIN_REGISTRY as any)[providerKey]) {
-            const plugin = (PLUGIN_REGISTRY as any)[providerKey];
+        if (providerKey && PLUGIN_REGISTRY[providerKey]) {
+            const plugin = PLUGIN_REGISTRY[providerKey];
             if (typeof plugin.fetchJobDetails === 'function') {
                 const dummyJob = {
                     applyLink,
@@ -399,9 +418,10 @@ router.post('/jobs/process-sync', requireAuth, async (req: Request, res: Respons
 
             successCount++;
         }
-      } catch (e: any) {
+      } catch (e) {
+         const err = e as Error & { detail?: string; hint?: string };
          console.error('Error processing job sync:', e);
-         res.status(500).json({ error: e.message, detail: e.detail, hint: e.hint });
+         res.status(500).json({ error: err.message, detail: err.detail, hint: err.hint });
          return;
       }
     }

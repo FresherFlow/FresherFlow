@@ -58,11 +58,11 @@ async function runScraperWithTimeout(
     const result = await Promise.race([
       scraper.scrape(input),
       timeoutPromise,
-    ]) as any;
+    ]);
 
     return { site, jobs: result?.jobs ?? [] };
-  } catch (err: any) {
-    return { site, jobs: [], error: err?.message ?? String(err) };
+  } catch (err) {
+    return { site, jobs: [], error: (err as Error)?.message ?? String(err) };
   }
 }
 
@@ -112,7 +112,7 @@ export async function searchJobs(input: SearchInput): Promise<SearchResult> {
     hoursOld: input.hoursOld,
     companySlug: input.companySlug,
     resultsWanted: input.resultsWanted ?? 50,
-    country: input.country as any,
+    country: input.country as unknown as ScraperInputDto['country'],
     retries: input.retries,
     retryDelay: input.retryDelay,
   });
