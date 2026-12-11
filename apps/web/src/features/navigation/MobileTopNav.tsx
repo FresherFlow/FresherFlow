@@ -66,9 +66,28 @@ function AdminMobileSearchButton() {
     );
 }
 
+/**
+ * /jobs is one page with ?tab= workspaces: the header must name the tab
+ * (Applied, Saved, …), not the section. The in-page breadcrumb trail is
+ * desktop-only, so this is the mobile user's only page label. Isolated in
+ * this leaf so useSearchParams() suspends only this text span during
+ * prerender — the header shell around it server-renders with the page.
+ */
+function MobileHeaderTitle({ pathname }: { pathname: string }) {
+    const searchParams = useSearchParams();
+    const jobsTab = pathname === '/jobs' ? searchParams?.get('tab') : null;
+    const headerTitle = (jobsTab && JOBS_TAB_TITLES[jobsTab]) || getMobileTitle(pathname);
+    const isAdminRoute = pathname.startsWith('/admin');
+    const adminPage = isAdminRoute ? getAdminTitle(pathname.split('/').filter(Boolean)) : '';
+    return (
+        <span className="text-base font-semibold tracking-wide text-foreground/95 truncate leading-none">
+            {isAdminRoute && adminPage ? adminPage : headerTitle}
+        </span>
+    );
+}
+
 export function MobileTopNav() {
     const pathname = usePathname();
-    const searchParams = useSearchParams();
     const isAuthRoute = pathname === '/login' || pathname === '/register' || pathname === '/choose-username';
     const isCandidatePortfolioRoute = pathname.startsWith('/u/');
     // Sidebar pages keep the notification bell in the mobile header; public
@@ -84,12 +103,14 @@ export function MobileTopNav() {
 
     useEffect(() => { setIsMounted(true); }, []);
 
-    const mobileTitle = getMobileTitle(pathname);
-    // /jobs is one page with ?tab= workspaces: the header must name the tab
-    // (Applied, Saved, …), not the section. The in-page breadcrumb trail is
-    // desktop-only, so this is the mobile user's only page label.
-    const jobsTab = pathname === '/jobs' ? searchParams?.get('tab') : null;
-    const headerTitle = (jobsTab && JOBS_TAB_TITLES[jobsTab]) || mobileTitle;
+    // NOTE: no useSearchParams() in this component. That hook bails the
+    // whole subtree to client rendering during prerender (Next.js:
+    // "calling useSearchParams will cause the Client Component tree up to
+    // the closest Suspense boundary to be client-side rendered"), so the
+    // header was absent from the initial HTML on every prerendered page
+    // and popped in after hydration — later than the page content. The
+    // only search-param-dependent text (?tab= label) lives in the leaf
+    // MobileHeaderTitle below, behind its own Suspense boundary.
     const isAdminRoute = (pathname || '').startsWith('/admin');
     const adminPage = isAdminRoute
         ? getAdminTitle((pathname || '').split('/').filter(Boolean))
@@ -124,9 +145,15 @@ export function MobileTopNav() {
                         className="flex items-center gap-2 min-w-0 ff-press transition-transform duration-150 ease-out motion-reduce:transform-none"
                     >
                         <LogoImage width={24} height={24} className="w-6 h-6 object-contain shrink-0" priority />
-                        <span className="text-base font-semibold tracking-wide text-foreground/95 truncate leading-none">
-                            {isAdminRoute && adminPage ? adminPage : headerTitle}
-                        </span>
+                        <Suspense
+                            fallback={(
+                                <span className="text-base font-semibold tracking-wide text-foreground/95 truncate leading-none">
+                                    {isAdminRoute && adminPage ? adminPage : getMobileTitle(pathname)}
+                                </span>
+                            )}
+                        >
+                            <MobileHeaderTitle pathname={pathname} />
+                        </Suspense>
                     </Link>
 
                     {/* Right Actions */}

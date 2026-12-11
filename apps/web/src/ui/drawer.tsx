@@ -45,9 +45,18 @@ const DRAWER_CONTENT_VARIANTS = {
   default: "",
   /** Tall non-modal panel sheet: no top offset, squarer top corners, top rule
    *  only, lifted shadow. Its overlay stays transparent so the page behind the
-   *  sheet keeps showing through. */
+   *  sheet keeps showing through. Height is capped, not set — use only for
+   *  short content that should hug its height. */
   panel: "mt-0 max-h-96 rounded-t-3xl border-0 border-t pb-4 shadow-2xl",
-  panelTall: "mt-0 max-h-[85svh] rounded-t-3xl border-0 border-t pb-4 shadow-2xl",
+  /** panelTall: definite 85svh height so the sheet opens tall even when its
+   *  content is short (collapsed accordion sections, a short form) instead
+   *  of shrinking to the content. Consumers scroll internally with a
+   *  `min-h-0 flex-1 overflow-y-auto` middle region. */
+  panelTall: "mt-0 h-[85svh] max-h-[85svh] rounded-t-3xl border-0 border-t pb-4 shadow-2xl",
+  /** Full-height filter sheet: 92svh definite height, no container bottom
+   *  padding — the pinned footer owns safe-area spacing so its buttons sit
+   *  flush on the sheet's bottom edge instead of floating behind pb-4. */
+  sheet: "mt-0 h-[92svh] max-h-[92svh] rounded-t-3xl border-0 border-t shadow-2xl",
 } as const
 
 /** Overlay each content variant brings with it. */
@@ -55,6 +64,7 @@ const DRAWER_OVERLAY_VARIANTS = {
   default: "default",
   panel: "transparent",
   panelTall: "transparent",
+  sheet: "transparent",
 } as const
 
 const DrawerContent = React.forwardRef<

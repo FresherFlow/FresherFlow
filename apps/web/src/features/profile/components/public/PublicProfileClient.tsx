@@ -4,13 +4,15 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
-import { Check, Copy, ExternalLink, Eye, Pencil, Share2 } from 'lucide-react';
+import { Check, Copy, ExternalLink, Eye, Pencil, Share2, Star } from 'lucide-react';
 import { ClipboardDocumentIcon, GlobeAltIcon } from '@heroicons/react/24/outline';
 import { GitHubBrandIcon, LinkedInBrandIcon } from '@/features/navigation/SocialSidebar';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { cn } from '@/ui/cn';
 import { Button } from '@/ui/Button';
-import { AVAILABILITY_LABEL } from '@/features/profile/publicProfile';
+import { AVAILABILITY_LABEL, type GithubContributionsData } from '@/features/profile/publicProfile';
+import { extractGithubUsername, toPinnedRepos, type PinnedRepoItem } from '@/features/profile/socialLinks';
+import GithubContributionChart from './GithubContributionChart';
 import { usePublicProfileView } from '@/features/profile/hooks/usePublicProfileView';
 import { SkillPill } from '@/features/jobs/components/SkillPill';
 
@@ -49,6 +51,7 @@ export type PublicProfileData = {
         githubUrl: string | null;
         linkedinUrl: string | null;
         portfolioUrl: string | null;
+        githubPinnedRepos?: PinnedRepoItem[];
         avatarUrl?: string | null;
         resumeUrl?: string | null;
         availability: string | null;
@@ -111,12 +114,15 @@ export default function PublicProfileClient({
     data,
     variant = 'public',
     onEdit,
+    githubContributions = null,
 }: {
     data?: PublicProfileData | null;
     /** `preview` is the owner's editor preview: it renders no nav and never pings the view counter. */
     variant?: 'public' | 'preview';
     /** When supplied, each section gets an Edit action that opens the editor. */
     onEdit?: (section: 'identity' | 'about' | 'education' | 'skills' | 'preferences' | 'links') => void;
+    /** Server-fetched GitHub calendar; null/absent (no token, no link) hides the chart. */
+    githubContributions?: GithubContributionsData | null;
 }) {
     const isPreview = variant === 'preview';
     const { user: authUser, profile: authProfile } = useAuth();
@@ -148,6 +154,7 @@ export default function PublicProfileClient({
         githubUrl: authProfile.githubUrl || null,
         linkedinUrl: authProfile.linkedinUrl || null,
         portfolioUrl: authProfile.portfolioUrl || null,
+        githubPinnedRepos: toPinnedRepos(authProfile.githubPinnedRepos),
         avatarUrl: authProfile.avatarUrl || null,
         availability: authProfile.availability || null,
         preferredCities: authProfile.preferredCities || [],
@@ -197,6 +204,11 @@ export default function PublicProfileClient({
         (authUser.id === user.id || authUser.username?.toLowerCase() === user.username.toLowerCase())
     );
 
+    const joinedDate = !isPreview ? new Date(user.createdAt) : null;
+    const joinedLabel = joinedDate && !Number.isNaN(joinedDate.getTime())
+        ? `Joined ${joinedDate.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}`
+        : null;
+
     const availabilityLabel = profile.availability
         ? (AVAILABILITY_LABEL as Record<string, string | undefined>)[profile.availability]
             ?? readableValue(profile.availability)
@@ -212,15 +224,17 @@ export default function PublicProfileClient({
     // The API caps the public payload at two projects; the preview mirrors that cap.
     const projects = (profile.projects || []).filter((project) => project.title).slice(0, 2);
 
+    const pinnedRepos = profile.githubPinnedRepos ?? [];
+
     const aboutLines = (profile.about || '')
         .split(/\n+/)
         .map((line) => line.trim())
         .filter(Boolean)
         .slice(0, 4);
 
-    const educationTitle = [profile.gradCourse || profile.educationLevel, profile.gradSpecialization]
+    const educationTitle = [profile.gradCourse || (profile.educationLevel ? readableValue(profile.educationLevel) : null), profile.gradSpecialization]
         .filter(Boolean).join(' · ');
-    const educationMeta = [profile.collegeName, profile.gradYear ? `Batch of ${profile.gradYear}` : null]
+    const educationMeta = [profile.collegeName, profile.collegeState, profile.gradYear ? `Batch of ${profile.gradYear}` : null]
         .filter((value): value is string => Boolean(value));
 
     // One row per qualification, from school upwards. Only saved years are shown.
@@ -233,7 +247,7 @@ export default function PublicProfileClient({
         ...(profile.pgCourse || profile.pgSpecialization || profile.pgYear
             ? [{
                 label: 'Post graduation',
-                value: [profile.pgCourse, profile.pgSpecialization].filter(Boolean).join(' · ') || '—',
+                value: [profile.pgCourse, profile.pgSpecialization].filter(Boolean).join(' · ') || 'Postgraduate',
                 meta: profile.pgYear ? `Batch of ${profile.pgYear}` : null,
             }]
             : []),
@@ -259,13 +273,14 @@ export default function PublicProfileClient({
         ...(aboutLines.length ? [{ id: 'about', label: 'About' }] : []),
         ...(skills.length ? [{ id: 'skills', label: 'Skills' }] : []),
         ...(projects.length ? [{ id: 'projects', label: 'Projects' }] : []),
+        ...((githubContributions || pinnedRepos.length > 0) ? [{ id: 'github', label: 'GitHub' }] : []),
         ...(hasEducation ? [{ id: 'education', label: 'Education' }] : []),
         ...(hasPreferences ? [{ id: 'preferences', label: 'Preferences' }] : []),
         { id: 'contact', label: 'Contact' },
     ];
 
     const hasDetails = aboutLines.length > 0 || skills.length > 0 || projects.length > 0
-        || hasEducation || hasPreferences;
+        || hasEducation || hasPreferences || pinnedRepos.length > 0 || Boolean(githubContributions);
 
     const profileUrl = () => {
         const origin = typeof window === 'undefined' ? 'https://fresherflow.in' : window.location.origin;
@@ -385,6 +400,7 @@ export default function PublicProfileClient({
                             <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                                 {location && <span>{location}</span>}
                                 {profile.gradYear && <span>Batch of {profile.gradYear}</span>}
+                                {joinedLabel && <span>{joinedLabel}</span>}
                                 {availabilityLabel && (
                                     <span className="inline-flex items-center gap-1.5 text-success">
                                         <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
@@ -474,6 +490,57 @@ export default function PublicProfileClient({
                                 </li>
                             ))}
                         </ul>
+                    </ProfileSection>
+                )}
+
+                {(githubContributions || pinnedRepos.length > 0) && (
+                    <ProfileSection id="github" edit={editButton('links')} title="GitHub">
+                        <div className="space-y-5">
+                            {githubContributions && <GithubContributionChart data={githubContributions} />}
+                            {pinnedRepos.length > 0 && (
+                                <ul className="grid gap-3 sm:grid-cols-2" aria-label="Pinned repositories">
+                                    {pinnedRepos.map((repo) => {
+                                        const href = repo.html_url
+                                            || (repo.name && extractGithubUsername(profile.githubUrl)
+                                                ? `https://github.com/${extractGithubUsername(profile.githubUrl)}/${repo.name}`
+                                                : null);
+                                        if (!href) return null;
+                                        return (
+                                            <li key={repo.id}>
+                                                <a
+                                                    href={href}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="flex h-full flex-col gap-1.5 rounded-lg border border-border p-3.5 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/40"
+                                                >
+                                                    <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-primary">
+                                                        <GitHubBrandIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                                        <span className="truncate">{repo.name}</span>
+                                                    </span>
+                                                    {repo.description && (
+                                                        <span className="line-clamp-2 text-sm text-muted-foreground">{repo.description}</span>
+                                                    )}
+                                                    <span className="mt-auto flex items-center gap-3 pt-1 text-xs text-muted-foreground">
+                                                        {repo.language && (
+                                                            <span className="inline-flex items-center gap-1.5">
+                                                                <span className="h-2.5 w-2.5 rounded-full bg-primary/50" aria-hidden="true" />
+                                                                {repo.language}
+                                                            </span>
+                                                        )}
+                                                        {typeof repo.stargazers_count === 'number' && (
+                                                            <span className="inline-flex items-center gap-1">
+                                                                <Star className="h-3.5 w-3.5" aria-hidden="true" />
+                                                                {repo.stargazers_count.toLocaleString('en-IN')}
+                                                            </span>
+                                                        )}
+                                                    </span>
+                                                </a>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            )}
+                        </div>
                     </ProfileSection>
                 )}
 

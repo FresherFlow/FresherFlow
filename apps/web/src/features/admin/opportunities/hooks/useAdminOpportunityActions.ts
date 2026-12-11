@@ -167,7 +167,7 @@ export function useAdminOpportunityActions(options: {
                     setBulkActionPending(true);
                     setBulkActionLabel(labels[action]);
 
-                    const res = await adminApi.bulkAction(selectedIds, action) as any;
+                    const res = await adminApi.bulkAction(selectedIds, action);
                     setLastBulkResult({
                         action,
                         requestedCount: res.requestedCount || selectedIds.length,

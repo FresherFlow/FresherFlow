@@ -31,7 +31,7 @@ export function CopyButton({
 }: {
   value: string;
   className?: string;
-  icon?: any;
+  icon?: LucideIcon;
   iconClassName?: string;
   successMessage?: string;
 } & VariantProps<typeof copyButtonVariants>) {

@@ -44,6 +44,13 @@ import { SkillPill } from '@/features/jobs/components/SkillPill';
 import { SmartInput } from '@/features/admin/components/SmartInput';
 import { SmartSelect } from '@/features/admin/components/SmartSelect';
 import { SmartTextarea } from '@/features/admin/components/SmartTextarea';
+import {
+    modeForResource,
+    seedForm,
+    type ResourceFormItem,
+    type ResourceFormState,
+    type UiMode,
+} from './adminResourcesClientUtils';
 import { AlertDialog } from '@/ui/AlertDialog';
 import { Badge } from '@/ui/Badge';
 import { Button } from '@/ui/Button';
@@ -74,25 +81,6 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50, 100];
 const DEFAULT_PAGE_SIZE = 50;
 /** The grid's box filters as you type; the query param waits for a pause. */
 const SEARCH_DEBOUNCE_MS = 300;
-
-type UiMode = 'SINGLE' | 'COLLECTION';
-
-interface ResourceFormItem {
-    id?: string;
-    title: string;
-    type: string;
-    url: string;
-}
-
-interface ResourceFormState {
-    title: string;
-    description: string;
-    company: string;
-    skills: string;
-    status: ResourceItemStatus;
-    sector: ResourceSector;
-    items: ResourceFormItem[];
-}
 
 const ITEM_TYPE_OPTIONS = [
     { value: ResourceItemType.LINK, label: 'LINK' },
@@ -349,39 +337,6 @@ function TagAutocomplete({
 }
 
 // ─── Create / edit dialog ─────────────────────────────────────────────────────
-
-function seedForm(resource: SharedResource | null): ResourceFormState {
-    if (!resource) {
-        return {
-            title: '',
-            description: '',
-            company: '',
-            skills: '',
-            status: ResourceItemStatus.APPROVED,
-            sector: ResourceSector.PRIVATE,
-            items: [{ title: '', type: 'LINK', url: '' }],
-        };
-    }
-    return {
-        title: resource.title || '',
-        description: resource.description || '',
-        company: resource.company || '',
-        skills: resource.skills?.join(', ') || '',
-        status: resource.status,
-        sector: resource.sector || ResourceSector.PRIVATE,
-        items:
-            resource.items?.map((item) => ({
-                id: item.id,
-                title: item.title,
-                type: item.type,
-                url: item.url,
-            })) || [],
-    };
-}
-
-function modeForResource(resource: SharedResource | null): UiMode {
-    return resource && resource.items && resource.items.length === 1 ? 'SINGLE' : 'COLLECTION';
-}
 
 type ResourceFormDialogProps = {
     open: boolean;

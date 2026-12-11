@@ -86,16 +86,29 @@ async function loadCensus(): Promise<Census> {
   try {
     const res = await fetch(`${base}/aggregators.json`, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) return empty;
-    const raw = (await res.json()) as any;
-    const list: any[] = Array.isArray(raw) ? raw : raw?.sites ?? [];
+    const raw: unknown = await res.json();
+    const rawObject =
+      raw !== null && typeof raw === 'object' && !Array.isArray(raw)
+        ? (raw as Record<string, unknown>)
+        : null;
+    const list: unknown[] = Array.isArray(raw)
+      ? raw
+      : Array.isArray(rawObject?.sites)
+        ? rawObject.sites
+        : [];
     const sites: CensusSite[] = list
-      .filter((s) => s && typeof s.name === 'string')
+      .filter(
+        (s): s is { name: string; urls?: unknown } =>
+          typeof s === 'object' &&
+          s !== null &&
+          typeof (s as { name?: unknown }).name === 'string'
+      )
       .map((s) => ({
         name: s.name,
         urls: Array.isArray(s.urls) ? s.urls.filter((u: unknown): u is string => typeof u === 'string') : [],
         govtOnly: !(Array.isArray(s.urls) && s.urls.length > 0),
       }));
-    const channelsRaw = raw?.telegram_channels ?? raw?.channel_list ?? [];
+    const channelsRaw = rawObject?.telegram_channels ?? rawObject?.channel_list ?? [];
     const channels = Array.isArray(channelsRaw) ? channelsRaw.filter((c: unknown): c is string => typeof c === 'string') : [];
     const data = { sites, channels };
     censusCache = { at: Date.now(), data };

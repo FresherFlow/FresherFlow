@@ -16,6 +16,7 @@ import WrenchScrewdriverIcon from '@heroicons/react/24/outline/WrenchScrewdriver
 import HeartIcon from '@heroicons/react/24/outline/HeartIcon';
 import BuildingOffice2Icon from '@heroicons/react/24/outline/BuildingOffice2Icon';
 import type { ComponentType, ComponentProps } from 'react';
+import type { GovernmentJobDetails } from '@fresherflow/types';
 
 // ─── Phase Definitions ────────────────────────────────────────────────────────
 
@@ -104,7 +105,7 @@ export const GOVT_CATEGORIES: { label: string; Icon: IconComponent; match: strin
     { label: 'Nursing',     Icon: HeartIcon,             match: ['Nursing', 'Nurse', 'ANM', 'GNM', 'Medical', 'Health'] },
 ];
 
-export function jobMatchesCategory(govtDetails: any, categoryLabel: string): boolean {
+export function jobMatchesCategory(govtDetails: GovernmentJobDetails | null | undefined, categoryLabel: string): boolean {
     // Prefer the canonical column when set — it is what the sidebar counts read,
     // so a badge and this list always agree on categorised rows. Fall back to the
     // keyword heuristic for rows the column was never set on.

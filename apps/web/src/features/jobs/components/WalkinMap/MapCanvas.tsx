@@ -4,12 +4,29 @@ import React, { useEffect, useRef, useState } from 'react';
 import MapPinIcon from '@heroicons/react/24/outline/MapPinIcon';
 import { MAP_TILE_CONFIG } from '@/features/jobs/utils/mapTileConfig';
 import { INDIA_FALLBACK_CENTER } from '@/features/jobs/utils/walkinMapUtils';
+import type { Control, Map as LeafletMap, MapOptions, TileLayer, TileLayerOptions } from 'leaflet';
+
+/**
+ * Shape of the CDN-loaded Leaflet global (`window.L`), limited to the
+ * members this canvas uses. Leaflet loads by script tag, not bundled, so
+ * the runtime object is read through this structural type (same pattern as
+ * `WalkinMapPane`'s `getLeaflet`).
+ */
+interface LeafletGlobal {
+    map: (element: HTMLElement, options?: MapOptions) => LeafletMap;
+    control: { zoom: (options?: { position?: 'topleft' | 'topright' | 'bottomleft' | 'bottomright' }) => Control };
+    tileLayer: (url: string, options?: TileLayerOptions) => TileLayer;
+}
+
+function getLeaflet(): LeafletGlobal | undefined {
+    return (window as unknown as { L?: LeafletGlobal }).L;
+}
 
 interface MapCanvasProps {
     initialCenter?: [number, number];
     initialZoom?: number;
     loadingText?: string;
-    onMapReady: (map: any) => void;
+    onMapReady: (map: LeafletMap) => void;
     onViewportChange: (bounds: [number, number, number, number], zoom: number) => void;
     children?: React.ReactNode;
 }
@@ -23,7 +40,7 @@ export function MapCanvas({
     children,
 }: MapCanvasProps) {
     const mapContainerRef = useRef<HTMLDivElement>(null);
-    const mapInstanceRef = useRef<any>(null);
+    const mapInstanceRef = useRef<LeafletMap | null>(null);
     const [leafletLoaded, setLeafletLoaded] = useState(false);
     const [mapReady, setMapReady] = useState(false);
     const [loadError, setLoadError] = useState(false);
@@ -33,7 +50,7 @@ export function MapCanvas({
     useEffect(() => {
         if (typeof window === 'undefined') return;
 
-        if ((window as any).L) {
+        if (getLeaflet()) {
             setLeafletLoaded(true);
             return;
         }
@@ -63,7 +80,7 @@ export function MapCanvas({
         }
 
         const timeout = setTimeout(() => {
-            if (!(window as any).L) {
+            if (!getLeaflet()) {
                 setLoadError(true);
             }
         }, 5000);
@@ -74,7 +91,7 @@ export function MapCanvas({
     // 2. Initialize Leaflet Map Instance
     useEffect(() => {
         if (!leafletLoaded || !mapContainerRef.current || mapInstanceRef.current) return;
-        const L = (window as any).L;
+        const L = getLeaflet();
         if (!L) return;
 
         const map = L.map(mapContainerRef.current, {

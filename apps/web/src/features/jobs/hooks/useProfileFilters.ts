@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Opportunity, Profile } from '@fresherflow/types';
+import type { FeedOpportunityRow, Profile } from '@fresherflow/types';
 import { matchesDeclaredPassoutYear } from '@/features/jobs/domain/passoutYears';
 import { formatWorkMode } from '@/features/profile/preferences';
 
@@ -216,11 +216,11 @@ export function resetProfileFilterDims() {
 
 // ─── Matching ────────────────────────────────────────────────────────────────
 
-function workModeOf(opportunity: Opportunity): string {
+function workModeOf(opportunity: FeedOpportunityRow): string {
     return String((opportunity as unknown as { workMode?: string | null }).workMode ?? '').toUpperCase();
 }
 
-export function matchesProfileFilters(opportunity: Opportunity, chips: ProfileFilterChip[]): boolean {
+export function matchesProfileFilters(opportunity: FeedOpportunityRow, chips: ProfileFilterChip[]): boolean {
     if (chips.length === 0) return true;
 
     const cities = chips.filter((chip) => chip.dim === 'city').map((chip) => chip.value.toLowerCase());

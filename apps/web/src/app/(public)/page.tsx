@@ -2,13 +2,12 @@ import type { Metadata } from 'next';
 import { SITE_TITLE, SITE_ORIGIN } from '../layout';
 import { HeroSection } from '@/features/landing/HeroSection';
 import { LiveBoard } from '@/features/landing/LiveBoard';
-import { TaglineReveal } from '@/features/landing/TaglineReveal';
 import { ClaimsSection } from '@/features/landing/ClaimsSection';
 import { SmoothScroll } from '@/features/landing/SmoothScroll';
 
 import { fetchFeedIndex } from '@/lib/api/feedServer';
 import { toOpportunityCardDTO } from '@fresherflow/types';
-import { isInternshipOpportunity } from '@/features/jobs/utils/walkinMapUtils';
+import { isDriveOpportunity, isGovernmentOpportunity, isInternshipOpportunity, isWalkinOpportunity } from '@/features/jobs/utils/walkinMapUtils';
 
 // No timer, by design — see `lib/api/feedCache.ts` for the full policy.
 // Freshness arrives when the API says so: a rebuild calls /api/revalidate,
@@ -57,23 +56,47 @@ export default async function LandingPage() {
     // expressed in the independent taxonomy dimensions).
     const jobs = opps.filter((o) => {
         const isIntern = isInternshipOpportunity(o);
-        const isGov = o.sector === 'GOVERNMENT' || (o as any).governmentJobDetails;
-        const isWalkin = o.recruitmentMethod === 'WALK_IN' || (o as any).walkInDetails || (o as any).driveDetails || (o as any).walkin || (o.recruitmentMethod === 'OFF_CAMPUS') || (o.recruitmentMethod === 'ON_CAMPUS') || (o.recruitmentMethod === 'POOL_CAMPUS');
+        const isGov = isGovernmentOpportunity(o);
+        const isWalkin = isDriveOpportunity(o);
         if (isIntern || isGov || isWalkin) return false;
         return true;
     }).length;
     const internships = opps.filter((o) => isInternshipOpportunity(o)).length;
-    const walkins = opps.filter((o) => o.recruitmentMethod === 'WALK_IN' || (o as any).walkInDetails || (o as any).driveDetails || (o as any).walkin).length;
-    const govt = opps.filter((o) => o.sector === 'GOVERNMENT' || (o as any).governmentJobDetails).length;
+    const walkins = opps.filter((o) => isWalkinOpportunity(o)).length;
+    const govt = opps.filter((o) => isGovernmentOpportunity(o)).length;
 
     // New today (posted since local midnight, capped by feed freshness)
     const newToday = opps.filter((o) => new Date(o.postedAt).getTime() >= startOfToday.getTime()).length;
 
-    // The five most recent postings, for the board section below the fold.
+    // Top locations for the hero search suggestions — counted from the same
+    // feed fetch, rendered as a native datalist (no extra request or JS).
+    const locationCounts = new Map<string, number>();
+    for (const opp of opps) {
+        for (const loc of opp.locations ?? []) {
+            const name = loc?.trim();
+            if (name) locationCounts.set(name, (locationCounts.get(name) ?? 0) + 1);
+        }
+    }
+    const locationSuggestions = [...locationCounts.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 60)
+        .map(([name]) => name);
+
+    // The five most recent postings, with the board type each belongs to,
+    // for the board section below the hero search.
     const latest = [...opps]
         .sort((a, b) => new Date(b.postedAt).getTime() - new Date(a.postedAt).getTime())
         .slice(0, 5)
-        .map(toOpportunityCardDTO);
+        .map((opp) => ({
+            job: toOpportunityCardDTO(opp),
+            typeLabel: isGovernmentOpportunity(opp)
+                ? 'Government'
+                : isInternshipOpportunity(opp)
+                  ? 'Internship'
+                  : isWalkinOpportunity(opp)
+                    ? 'Walk-in'
+                    : 'Job',
+        }));
 
     return (
         <>
@@ -86,9 +109,8 @@ export default async function LandingPage() {
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(WEBSITE_JSON_LD) }}
             />
 
-            <HeroSection newToday={newToday} total={opps.length} />
+            <HeroSection newToday={newToday} total={opps.length} locations={locationSuggestions} />
             <LiveBoard counts={{ jobs, internships, walkins, govt }} total={opps.length} latest={latest} />
-            <TaglineReveal />
             <ClaimsSection />
         </>
     );

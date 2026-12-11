@@ -5,6 +5,7 @@ import { getErrorMessage } from '@/lib/utils/error';
 import { profileApi } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { validateEducationData } from '@fresherflow/utils';
+import type { Availability, EducationLevel, OpportunityCategory, WorkMode } from '@fresherflow/types';
 
 export interface ProfileCompleteForm {
     fullName: string;
@@ -102,7 +103,10 @@ export function useProfileCompleteHandlers(
             // Awaited so a failed save is surfaced here instead of being swallowed and
             // then shown on a page missing the education the user just entered.
             await profileApi.updateEducation(payload);
-            updateProfileState(payload as any);
+            updateProfileState({
+                ...payload,
+                educationLevel: payload.educationLevel as EducationLevel,
+            });
             onEducationSaved();
             window.scrollTo({ top: 0, behavior: 'smooth' });
             return true;
@@ -160,7 +164,13 @@ export function useProfileCompleteHandlers(
         try {
             await profileApi.updatePreferences(prefPayload);
             await profileApi.updateReadiness(readinessPayload);
-            updateProfileState({ ...prefPayload, ...readinessPayload } as any);
+            updateProfileState({
+                ...prefPayload,
+                interestedIn: prefPayload.interestedIn as OpportunityCategory[],
+                workModes: prefPayload.workModes as WorkMode[],
+                ...readinessPayload,
+                availability: readinessPayload.availability as Availability,
+            });
 
             const username = user?.username;
             if (username) {

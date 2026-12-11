@@ -3,7 +3,7 @@ import { permanentRedirect, notFound } from 'next/navigation';
 import { startRouteTrace } from '@/lib/routeMetrics';
 import { Suspense } from 'react';
 import OpportunityDetailClient from '@/features/jobs/components/detail/OpportunityDetailClient';
-import { Skeleton } from '@/ui/Skeleton';
+import GovernmentDetailSkeleton from './_components/GovernmentDetailSkeleton';
 import { getOpportunityPath } from '@/features/jobs/domain/opportunityPath';
 import { fetchFeedIndex, fetchGovernmentFeed, fetchCompaniesMetadata } from '@/lib/api/feedServer';
 import { CompanySlugger } from '@/features/companies/utils/companySlugger';
@@ -21,7 +21,7 @@ import {
 // from /api/revalidate. The page is cached and regenerated once per publish.
 // connection() on miss paths threw DYNAMIC_SERVER_USAGE inside this ISR path,
 // so bogus slugs now notFound() normally.
-export const revalidate = 3600;
+export const revalidate = false;
 export const dynamicParams = true;
 
 
@@ -68,69 +68,6 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 function isNextNavigationError(err: unknown): boolean {
     const digest = (err as { digest?: string })?.digest ?? '';
     return digest === 'NEXT_HTTP_ERROR_FALLBACK;404' || digest.startsWith('NEXT_REDIRECT');
-}
-
-function GovernmentDetailSkeleton() {
-    return (
-        <div className="mx-auto max-w-7xl space-y-6 px-4 py-6" aria-hidden="true">
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                <div className="space-y-4 lg:col-span-2">
-                    <div className="rounded-xl border border-border bg-card p-5 md:p-6">
-                        <div className="flex items-start justify-between gap-4">
-                            <div className="flex-1 space-y-3">
-                                <div className="flex items-center gap-2">
-                                    <Skeleton variant="pill" className="h-5 w-20" />
-                                    <Skeleton variant="pill" className="h-5 w-16" />
-                                </div>
-                                <Skeleton className="h-3 w-32" />
-                                <Skeleton className="h-7 w-3/4" />
-                                <Skeleton className="h-4 w-5/6" />
-                            </div>
-                            <Skeleton variant="pill" className="h-16 w-16" />
-                        </div>
-                        <div className="mt-5 grid grid-cols-3 gap-4 border-t border-border pt-4">
-                            {Array.from({ length: 3 }).map((_, index) => (
-                                <div key={index} className="space-y-2">
-                                    <Skeleton className="h-3 w-20" />
-                                    <Skeleton className="h-4 w-16" />
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                    <div className="overflow-hidden rounded-xl border border-border bg-card">
-                        <div className="border-b border-border bg-muted/30 px-5 py-3">
-                            <Skeleton className="h-4 w-32" />
-                        </div>
-                        <div className="space-y-3 p-5">
-                            {Array.from({ length: 5 }).map((_, index) => (
-                                <div key={index} className="flex items-center justify-between gap-4 border-b border-border/40 pb-3 last:border-0 last:pb-0">
-                                    <Skeleton className="h-3 w-28" />
-                                    <Skeleton className="h-3 w-32" />
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                    <div className="rounded-xl border border-border bg-card p-5">
-                        <Skeleton className="h-4 w-40" />
-                        <div className="mt-4 space-y-3">
-                            <Skeleton className="h-3 w-full" />
-                            <Skeleton className="h-3 w-11/12" />
-                            <Skeleton className="h-3 w-4/5" />
-                        </div>
-                    </div>
-                </div>
-                <div className="space-y-4">
-                    {Array.from({ length: 4 }).map((_, index) => (
-                        <div key={index} className="rounded-xl border border-border bg-card p-4">
-                            <Skeleton className="h-4 w-28" />
-                            <Skeleton className="mt-4 h-3 w-3/4" />
-                            <Skeleton className="mt-2 h-3 w-1/2" />
-                        </div>
-                    ))}
-                </div>
-            </div>
-        </div>
-    );
 }
 
 export default async function GovernmentJobDetailPage({ params }: { params: Promise<{ slug: string }> }) {

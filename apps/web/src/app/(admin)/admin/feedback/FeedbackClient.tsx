@@ -56,6 +56,31 @@ interface FirebaseAppFeedback {
     user?: UserProfile;
 }
 
+/** RTDB /users node as read below (career profile + feedback subtrees). */
+interface FirebaseUserNode {
+    careerProfile?: {
+        fullName?: string;
+        email?: string;
+        username?: string;
+        personalInfo?: { fullName?: string; email?: string };
+    };
+    feedback?: {
+        opportunities?: Record<string, { reason?: string; createdAt?: number }>;
+        global?: Record<string, { type?: string; rating?: number; message?: string; createdAt?: number }>;
+    };
+}
+
+/** RTDB /comments node as read below (one comment inside a job bucket). */
+interface FirebaseCommentNode {
+    text?: string;
+    createdAt?: string;
+    user?: {
+        id?: string;
+        fullName?: string | null;
+        username?: string | null;
+    };
+}
+
 interface LiveCommentItem {
     id: string;
     jobId: string;
@@ -131,18 +156,15 @@ export default function FeedbackPage() {
 
             // 1. Fetch the REAL production/staging CDN JSON feed via our server-side secure proxy
             try {
-                const res = await fetch('/api/admin/bootstrap-feed', { cache: 'no-store' });
-                if (res.ok) {
-                    const data = await res.json() as { opportunities?: any[] };
-                    if (data && Array.isArray(data.opportunities)) {
-                        data.opportunities.forEach((item) => {
-                            lookup[item.id] = {
-                                title: item.title,
-                                company: item.company,
-                                slug: item.slug || undefined,
-                            };
-                        });
-                    }
+                const data = await adminApi.getBootstrapFeed({ cache: 'no-store' });
+                if (data) {
+                    data.opportunities.forEach((item) => {
+                        lookup[item.id] = {
+                            title: item.title,
+                            company: item.company,
+                            slug: item.slug || undefined,
+                        };
+                    });
                 }
             } catch (cdnErr) {
                 console.warn('CDN JSON fetch failed, falling back:', cdnErr);
@@ -202,12 +224,12 @@ export default function FeedbackPage() {
         const usersBounded = query(ref(database, '/users'), limitToLast(FEEDBACK_USER_SCAN_LIMIT));
         void get(usersBounded).then((snapshot) => {
             if (cancelled) return;
-            const data = snapshot.val();
+            const data = snapshot.val() as Record<string, FirebaseUserNode> | null;
             const reports: FirebaseOpportunityReport[] = [];
             const feedbackList: FirebaseAppFeedback[] = [];
 
             if (data) {
-                Object.entries(data).forEach(([userId, userNode]: [string, any]) => {
+                Object.entries(data).forEach(([userId, userNode]) => {
                     const profile = userNode.careerProfile || {};
                     const userProfile = {
                         fullName: profile.fullName || profile.personalInfo?.fullName || '',
@@ -218,7 +240,7 @@ export default function FeedbackPage() {
                     // Extract opportunity reports
                     const reportsNode = userNode.feedback?.opportunities;
                     if (reportsNode && typeof reportsNode === 'object') {
-                        Object.entries(reportsNode).forEach(([jobId, reportItem]: [string, any]) => {
+                        Object.entries(reportsNode).forEach(([jobId, reportItem]) => {
                             reports.push({
                                 id: `${userId}_${jobId}`,
                                 jobId,
@@ -233,7 +255,7 @@ export default function FeedbackPage() {
                     // Extract app feedback
                     const feedbackNode = userNode.feedback?.global;
                     if (feedbackNode && typeof feedbackNode === 'object') {
-                        Object.entries(feedbackNode).forEach(([pushId, feedbackItem]: [string, any]) => {
+                        Object.entries(feedbackNode).forEach(([pushId, feedbackItem]) => {
                             feedbackList.push({
                                 id: pushId,
                                 type: feedbackItem.type || 'FEEDBACK',
@@ -268,13 +290,13 @@ export default function FeedbackPage() {
         // N most-recent job buckets so each fire downloads recent activity only.
         const commentsBounded = query(ref(database, '/comments'), limitToLast(FEEDBACK_COMMENTS_JOB_LIMIT));
         const unsubscribeComments = onValue(commentsBounded, (snapshot) => {
-            const data = snapshot.val();
+            const data = snapshot.val() as Record<string, Record<string, FirebaseCommentNode>> | null;
             const commentsList: LiveCommentItem[] = [];
 
             if (data) {
-                Object.entries(data).forEach(([jobId, jobComments]: [string, any]) => {
+                Object.entries(data).forEach(([jobId, jobComments]) => {
                     if (jobComments && typeof jobComments === 'object') {
-                        Object.entries(jobComments).forEach(([commentId, commentItem]: [string, any]) => {
+                        Object.entries(jobComments).forEach(([commentId, commentItem]) => {
                             commentsList.push({
                                 id: commentId,
                                 jobId,

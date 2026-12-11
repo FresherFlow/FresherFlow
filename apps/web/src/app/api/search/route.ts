@@ -66,8 +66,12 @@ async function handleSearch(request: NextRequest) {
 
         const data = await res.json();
         return NextResponse.json(data);
-    } catch (error: any) {
-        if (error?.name === 'TimeoutError' || error?.message?.includes('timeout')) {
+    } catch (error) {
+        const errorName =
+            typeof error === 'object' && error !== null && 'name' in error ? error.name : undefined;
+        const errorMessage =
+            typeof error === 'object' && error !== null && 'message' in error ? error.message : undefined;
+        if (errorName === 'TimeoutError' || (typeof errorMessage === 'string' && errorMessage.includes('timeout'))) {
             return NextResponse.json(
                 { error: 'Search timed out. Try a more specific query.' },
                 { status: 504 }

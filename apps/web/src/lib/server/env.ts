@@ -63,6 +63,10 @@ export const HAS_ADMIN_SIGNING_SECRET = hasAdminTokenSecret();
 // ── ISR revalidation webhook ─────────────────────────────────────────────────
 export const REVALIDATE_SECRET_TOKEN = clean(process.env.REVALIDATE_SECRET_TOKEN);
 
+// ── GitHub API (public profile contribution calendar) ───────────────────────
+/** Optional: without it, profile pages simply omit the GitHub chart. */
+export const GITHUB_TOKEN = clean(process.env.GITHUB_TOKEN);
+
 // ── Cloudflare R2 (server-side JSON reads) ───────────────────────────────────
 export const R2_ENDPOINT = clean(process.env.R2_ENDPOINT);
 export const R2_ACCESS_KEY_ID = clean(process.env.R2_ACCESS_KEY_ID);

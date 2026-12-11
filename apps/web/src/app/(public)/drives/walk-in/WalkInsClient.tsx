@@ -1,14 +1,14 @@
 'use client';
 
 import { useMemo } from 'react';
-import { Opportunity } from '@fresherflow/types';
+import type { FeedOpportunityRow } from '@fresherflow/types';
 import CategoryPage from '@/features/jobs/components/CategoryPage';
 import { useGeolocation } from '@/hooks/useGeolocation';
 import { WalkinEventBoard } from '@/features/jobs/components/WalkinEventBoard';
 
 interface WalkInsClientProps {
     initialData: {
-        opportunities: Opportunity[];
+        opportunities: FeedOpportunityRow[];
         total: number;
         cachedAt: number;
     } | null;

@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useEffect, useState, type ReactNode } from 'react';
-import { Opportunity } from '@fresherflow/types';
+import type { FeedOpportunityRow } from '@fresherflow/types';
 import JobCard from './JobCard';
 import { JobCardMobile } from './JobCardMobile';
 
 interface JobCardResponsiveProps {
-    job: Opportunity & { matchScore?: number; matchReason?: string };
+    job: FeedOpportunityRow & { matchScore?: number; matchReason?: string };
     jobId: string;
     onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
     isSaved?: boolean;

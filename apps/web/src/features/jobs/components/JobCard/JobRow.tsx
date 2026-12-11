@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import type { Opportunity } from '@fresherflow/types';
+import type { FeedOpportunityRow } from '@fresherflow/types';
 import { cn } from '@fresherflow/ui/utils/cn';
 import BookmarkIcon from '@heroicons/react/24/outline/BookmarkIcon';
 import BookmarkSolidIcon from '@heroicons/react/24/solid/BookmarkIcon';
@@ -45,7 +45,7 @@ import { getWorkModeMetaLabel } from './JobCardMetaConfig';
 export type JobRowLayout = 'list' | 'split';
 
 export interface JobRowProps {
-    opp: Opportunity;
+    opp: FeedOpportunityRow;
     layout?: JobRowLayout;
     isSaved?: boolean;
     isApplied?: boolean;

@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { Opportunity } from '@fresherflow/types';
+import type { FeedOpportunityRow } from '@fresherflow/types';
 import CurrencyRupeeIcon from '@heroicons/react/24/outline/CurrencyRupeeIcon';
 import HomeIcon from '@heroicons/react/24/outline/HomeIcon';
 import BuildingOffice2Icon from '@heroicons/react/24/outline/BuildingOffice2Icon';
@@ -59,7 +59,7 @@ function workModeIcon(mode: string | null): ComponentType<{ className?: string }
 }
 
 export function buildMetaItems(
-    job: Opportunity,
+    job: FeedOpportunityRow,
     opts: {
         isGovernment: boolean;
         isDrive: boolean;

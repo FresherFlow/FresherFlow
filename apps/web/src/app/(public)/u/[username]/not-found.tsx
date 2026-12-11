@@ -5,7 +5,7 @@ import Link from 'next/link';
 //
 // It must also stay free of cookies. Reading them here would opt the whole (public)/u
 // branch out of ISR and into per-request rendering for every crawler hit.
-export const revalidate = 3600;
+export const revalidate = false;
 
 /**
  * Rendered when `notFound()` is thrown by the profile page: the handle does not exist, or
@@ -18,14 +18,14 @@ export default function ProfilePageNotFound() {
         <div className="flex w-full items-center justify-center bg-background px-6 py-16 text-foreground" style={{ minHeight: '70vh' }}>
             <div className="w-full max-w-lg space-y-5">
                 <div className="flex items-center gap-3 font-record text-micro uppercase text-muted-foreground" style={{ letterSpacing: '0.14em' }}>
-                    <span className="h-1.75 w-1.75 rounded-full bg-warning" aria-hidden />
+                    <span className="h-1.75 w-1.75 rounded-full bg-primary" aria-hidden />
                     Profile
                     <span className="h-px flex-1 bg-border" aria-hidden />
                     <span>Not found</span>
                 </div>
 
                 <div className="space-y-3 rounded-xs border border-border bg-card p-6 md:p-8">
-                    <h1 className="font-display text-2xl font-extrabold tracking-tight text-foreground">
+                    <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
                         We couldn&apos;t find that fresher
                     </h1>
                     <p className="text-sm leading-relaxed text-muted-foreground">

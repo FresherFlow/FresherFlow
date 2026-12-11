@@ -2,7 +2,7 @@
  * Canonical opportunity → source display name.
  *
  * Single home for the "Source" taxonomy used by the jobs Source filter
- * (`JobFilterBar`/`JobsFilterBar`, feed aggregates) and the companies directory.
+ * (`JobsFilterBar`, feed aggregates) and the companies directory.
  * Maps applyLink || sourceLink || companyWebsite to names like
  * Greenhouse, Naukri, Careers, Website. Keep in sync — do not duplicate.
  */

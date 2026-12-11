@@ -20,37 +20,28 @@ export default function ContributePage() {
             </header>
             <Suspense
                 fallback={
-                    // Mirrors the real ContributeHub layout: the helper line + 3
-                    // contribution cards in the same responsive grid, the status
-                    // summary trio, then the "Your contributions" heading,
-                    // action and history rows.
+                    // Mirrors the real ContributeHub layout: the link-first
+                    // share card, then the submissions heading with its
+                    // history button. History rows are on demand now, so the
+                    // skeleton stops where the real page stops.
                     <div className="space-y-8" aria-hidden>
-                        <section className="space-y-3">
-                            <Skeleton className="h-4 w-64" />
-                            <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
-                                {Array.from({ length: 3 }).map((_, i) => (
-                                    <div key={i} className="space-y-3 rounded-2xl border border-border bg-card p-4">
-                                        <Skeleton className="h-5 w-3/4" />
-                                        <Skeleton className="h-4 w-full" />
-                                        <Skeleton className="h-3 w-1/2" />
-                                    </div>
-                                ))}
+                        <section className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+                            <Skeleton className="h-6 w-40" />
+                            <Skeleton className="h-4 w-2/3" />
+                            <div className="flex flex-col gap-2 sm:flex-row">
+                                <Skeleton className="h-11 flex-1" />
+                                <Skeleton className="h-11 w-full shrink-0 sm:w-28" />
+                            </div>
+                            <div className="flex flex-wrap gap-2 pt-1">
+                                <Skeleton className="h-8 w-28" />
+                                <Skeleton className="h-8 w-32" />
+                                <Skeleton className="h-8 w-40" />
                             </div>
                         </section>
-                        <section className="space-y-4">
+                        <section className="space-y-3">
                             <div className="flex items-center justify-between">
                                 <Skeleton className="h-6 w-44" />
-                                <Skeleton className="h-8 w-32" />
-                            </div>
-                            <div className="grid grid-cols-3 gap-3">
-                                {Array.from({ length: 3 }).map((_, i) => (
-                                    <Skeleton key={i} className="h-16 w-full" />
-                                ))}
-                            </div>
-                            <div className="space-y-3">
-                                <Skeleton className="h-20 w-full" />
-                                <Skeleton className="h-20 w-full" />
-                                <Skeleton className="h-20 w-full" />
+                                <Skeleton className="h-8 w-28" />
                             </div>
                         </section>
                     </div>

@@ -1,4 +1,11 @@
-import { Opportunity } from '@fresherflow/types';
+import type { FeedOpportunityRow } from '@fresherflow/types';
+
+/** Legacy payload keys that predate the typed DTO fields but may still be present on feed JSON. */
+type SearchableOpportunityExtras = {
+    skills?: string[];
+    roles?: string[];
+    categories?: string[];
+};
 
 const BOILERPLATE_PATTERNS = [
     /https?:\/\/\S+/gi,
@@ -75,7 +82,7 @@ export function extractSearchTokens(query: string): string[] {
 /**
  * Robust fuzzy search matcher for an opportunity against a search query.
  */
-export function opportunityMatchesSearch(opp: Opportunity, rawQuery: string): boolean {
+export function opportunityMatchesSearch(opp: FeedOpportunityRow, rawQuery: string): boolean {
     if (!rawQuery || !rawQuery.trim()) return true;
 
     const tokens = extractSearchTokens(rawQuery);
@@ -89,11 +96,11 @@ export function opportunityMatchesSearch(opp: Opportunity, rawQuery: string): bo
         opp.normalizedRole,
         opp.company,
         ...(opp.locations || []),
-        ...((opp as any).skills || opp.requiredSkills || []),
-        ...((opp as any).allowedCourses || []),
-        ...((opp as any).allowedDegrees || []),
-        ...((opp as any).roles || []),
-        ...((opp as any).categories || []),
+        ...((opp as FeedOpportunityRow & SearchableOpportunityExtras).skills || opp.requiredSkills || []),
+        ...(opp.allowedCourses || []),
+        ...(opp.allowedDegrees || []),
+        ...((opp as FeedOpportunityRow & SearchableOpportunityExtras).roles || []),
+        ...((opp as FeedOpportunityRow & SearchableOpportunityExtras).categories || []),
         govtDetails?.recruitingBody,
         govtDetails?.organization,
         govtDetails?.department,

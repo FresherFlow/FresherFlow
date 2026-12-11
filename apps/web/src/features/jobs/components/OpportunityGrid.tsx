@@ -6,8 +6,6 @@ import { SkeletonJobCard } from '@/features/jobs/components/OpportunitySkeletons
 import { ErrorMessage } from '@/ui/ErrorMessage';
 import { cn } from '@fresherflow/ui/utils/cn';
 
-type OpportunityAction = { actionType: string };
-
 interface OpportunityGridProps {
     opportunities: (Opportunity | OpportunityCardDTO)[];
     isLoading: boolean;
@@ -89,17 +87,17 @@ export function OpportunityGrid({
                                     {
                                         ...opp,
                                         normalizedRole: opp.title,
-                                        salary: ((opp as any).salaryMin !== undefined && (opp as any).salaryMax !== undefined) ? { min: (opp as any).salaryMin, max: (opp as any).salaryMax } : undefined,
-                                    } as any
+                                        salary: (opp.salaryMin !== undefined && opp.salaryMax !== undefined) ? { min: opp.salaryMin, max: opp.salaryMax } : undefined,
+                                    } as unknown as Opportunity
                                 }
                                 jobId={opp.id}
-                                isSaved={(opp as any).isSaved || false}
-                                isApplied={((opp as any).actions || []).some((a: OpportunityAction) => a.actionType === 'APPLIED')}
+                                isSaved={('isSaved' in opp ? opp.isSaved : undefined) || false}
+                                isApplied={((('actions' in opp ? opp.actions : undefined) || []).some((a) => a.actionType === 'APPLIED'))}
                                 onToggleSave={() => onToggleSave(opp.id)}
                                 isAdmin={isAdmin}
                                 priority={index < 4}
                                 variant={isSplitView ? 'compact' : 'wide'}
-                                isSelected={opp.id === selectedOppId || (opp as any).slug === selectedOppId}
+                                isSelected={opp.id === selectedOppId || opp.slug === selectedOppId}
                                 searchQuery={searchQuery}
                                 onClick={(e) => {
                                     if (onSelectOpportunity) {

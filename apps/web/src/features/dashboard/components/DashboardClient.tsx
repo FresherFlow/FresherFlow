@@ -163,7 +163,7 @@ export default function DashboardClient({ initialData }: { initialData?: { oppor
     const [submissionsCount, setSubmissionsCount] = useState(0);
 
     useEffect(() => {
-        getSubmissionHistoryAction().then((res: any) => {
+        getSubmissionHistoryAction().then((res) => {
             if ('submissions' in res) setSubmissionsCount(res.submissions.length);
         });
     }, [user?.id]);
@@ -392,7 +392,7 @@ export default function DashboardClient({ initialData }: { initialData?: { oppor
                         <DashboardStats
                             savedCount={Object.keys(savedJobsMap).filter((k) => savedJobsMap[k]).length}
                             trackerCount={Object.keys(trackerMap).length}
-                            interviewCount={Object.values(trackerMap).filter((t: any) => ['INTERVIEWED', 'SHORTLISTED', 'ASSESSMENT'].includes(t.status)).length}
+                            interviewCount={Object.values(trackerMap).filter((t) => ['INTERVIEWED', 'SHORTLISTED', 'ASSESSMENT'].includes(t.status)).length}
                             profileCompletion={profileCompletion}
                             submissionsCount={submissionsCount}
                         />

@@ -14,7 +14,7 @@ export interface DiscoveredJob {
   ats_type?: string;
   fresher_score?: number;
   created_at?: string;
-  rawData?: any;
+  rawData?: unknown;
 }
 
 export interface DiscoveryRun {
@@ -57,7 +57,7 @@ export interface ProcessedJob {
   required_skills?: string[];
   apply_link?: string;
   created_at?: string;
-  rawData?: any;
+  rawData?: unknown;
 }
 
 export interface Company {

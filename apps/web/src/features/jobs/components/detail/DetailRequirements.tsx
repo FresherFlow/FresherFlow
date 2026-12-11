@@ -10,7 +10,10 @@ interface DetailRequirementsProps {
         specializations: string | null;
     };
     userProfileSkills?: string[];
-    userProfile?: any;
+    userProfile?: {
+        gradYear?: number | string | null;
+        degree?: string | null;
+    } | null;
 }
 
 export function RequirementsBox({ opp, educationDetails, userProfileSkills = [], userProfile }: DetailRequirementsProps) {

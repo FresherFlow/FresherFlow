@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ActionType, type Opportunity } from '@fresherflow/types';
+import { ActionType, type FeedOpportunityRow, type Opportunity } from '@fresherflow/types';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { useFirebaseSaved } from '@/features/dashboard/hooks/useSavedJobs';
@@ -35,7 +35,7 @@ import { resolveShowApplied } from '@/features/jobs/domain/trackerState';
 /** Search params that carry the skill a visitor searched for. */
 const SEARCH_PARAM_KEYS = ['q', 'search', 'skill', 'query'];
 
-export type JobCardOpportunity = Opportunity & { matchScore?: number; matchReason?: string };
+export type JobCardOpportunity = FeedOpportunityRow & { matchScore?: number; matchReason?: string };
 
 export interface UseJobCardActionsOptions {
     job: JobCardOpportunity;

@@ -57,7 +57,7 @@ export default function PushNotificationClient() {
                 setMessage('');
                 setUrl('');
             }
-        } catch (error: any) {
+        } catch (error) {
             console.error(`Failed to send push notification - ${getErrorMessage(error)}`);
             toast.error(getErrorMessage(error, 'Failed to send push notification'));
         } finally {

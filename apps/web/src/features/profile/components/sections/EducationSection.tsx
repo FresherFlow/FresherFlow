@@ -8,6 +8,7 @@ import {
     buildCollegeSearchUrl,
     buildEducationTimeline,
     COLLEGE_SEARCH_DEBOUNCE_MS,
+    fetchCollegeSearchResults,
     COLLEGE_SEARCH_MIN_CHARS,
     type CollegeItem,
 } from '@/features/profile/education';
@@ -165,9 +166,8 @@ export const EducationSection = ({
         const controller = new AbortController();
         setIsLoadingColleges(true);
         const timer = setTimeout(() => {
-            fetch(url, { signal: controller.signal })
-                .then((res) => (res.ok ? res.json() : []))
-                .then((list: CollegeItem[]) => {
+            fetchCollegeSearchResults(url, controller.signal)
+                .then((list) => {
                     setCollegeList(list);
                     setIsLoadingColleges(false);
                 })

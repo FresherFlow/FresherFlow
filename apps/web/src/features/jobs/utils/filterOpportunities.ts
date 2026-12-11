@@ -1,4 +1,4 @@
-import { Opportunity, EducationLevel } from '@fresherflow/types';
+import { FeedOpportunityRow, EducationLevel } from '@fresherflow/types';
 import { haversineKm } from '@fresherflow/utils';
 import {
     isStaleWalkin,
@@ -25,10 +25,15 @@ import {
  * both follow. Never duplicate this logic at a callsite.
  */
 
-const opportunitySkillList = (opp: Opportunity): string[] =>
-    ((opp as any).skills || opp.requiredSkills || []) as string[];
+type OpportunityFilterExtras = {
+    skills?: string[];
+    roles?: string[];
+};
 
-const matchesSkills = (opp: Opportunity, skills?: string[] | null): boolean => {
+const opportunitySkillList = (opp: FeedOpportunityRow): string[] =>
+    (opp as FeedOpportunityRow & OpportunityFilterExtras).skills || opp.requiredSkills || [];
+
+const matchesSkills = (opp: FeedOpportunityRow, skills?: string[] | null): boolean => {
     if (!skills || skills.length === 0) return true;
     const listing = opportunitySkillList(opp);
     if (listing.length === 0) return true;
@@ -37,18 +42,18 @@ const matchesSkills = (opp: Opportunity, skills?: string[] | null): boolean => {
     );
 };
 
-const matchesRoles = (opp: Opportunity, roles?: string[] | null): boolean => {
+const matchesRoles = (opp: FeedOpportunityRow, roles?: string[] | null): boolean => {
     if (!roles || roles.length === 0) return true;
     return roles.some((r) => {
         const rLower = r.toLowerCase();
         const titleMatch = (opp.title || '').toLowerCase().includes(rLower);
         const normRoleMatch = ((opp.normalizedRole || '') as string).toLowerCase().includes(rLower);
-        const rolesMatch = ((opp as any).roles || []).some((or: string) => or.toLowerCase().includes(rLower));
+        const rolesMatch = ((opp as FeedOpportunityRow & OpportunityFilterExtras).roles || []).some((or) => or.toLowerCase().includes(rLower));
         return titleMatch || normRoleMatch || rolesMatch;
     });
 };
 
-const matchesWorkMode = (opp: Opportunity, mode?: string[] | string | null): boolean => {
+const matchesWorkMode = (opp: FeedOpportunityRow, mode?: string[] | string | null): boolean => {
     if (!mode) return true;
     const modeArray = Array.isArray(mode) ? mode : [mode];
     if (modeArray.length === 0) return true;
@@ -103,7 +108,7 @@ export interface FeedFilterCriteria {
 }
 
 /** Pass 1: facet filtering over the loaded feed (or live-search results). */
-export function filterOpportunities(opps: Opportunity[], criteria: FeedFilterCriteria): Opportunity[] {
+export function filterOpportunities(opps: FeedOpportunityRow[], criteria: FeedFilterCriteria): FeedOpportunityRow[] {
     const {
         showOnlySaved,
         savedIds,
@@ -157,7 +162,7 @@ export function filterOpportunities(opps: Opportunity[], criteria: FeedFilterCri
         if (!matchesWorkMode(opp, mode)) return false;
 
         if (source && source.length > 0) {
-            const atsName = getAtsName(opp.applyLink || (opp as any).sourceLink || opp.companyWebsite);
+            const atsName = getAtsName(opp.applyLink || opp.sourceLink || opp.companyWebsite);
             if (!atsName || !source.some(s => s.toLowerCase() === atsName.toLowerCase())) {
                 return false;
             }
@@ -206,16 +211,16 @@ export function filterOpportunities(opps: Opportunity[], criteria: FeedFilterCri
         const mappedQual = qualification ? qualMap[qualification.toLowerCase()] : null;
 
         const matchesQualification = !qualification ||
-            (mappedQual && ((opp as any).allowedDegrees || []).includes(mappedQual)) ||
+            (mappedQual && (opp.allowedDegrees || []).includes(mappedQual)) ||
             ((opp.governmentJobDetails as unknown as Record<string, unknown>)?.minimumQualification && String((opp.governmentJobDetails as unknown as Record<string, unknown>).minimumQualification).toLowerCase().includes(qualification.toLowerCase()));
 
         const courseParts = course ? course.split('/').map(p => p.trim().toLowerCase()) : [];
         const matchesCourse = !course ||
-            ((opp as any).allowedCourses || []).some((c: string) => {
+            (opp.allowedCourses || []).some((c) => {
                 const cl = c.toLowerCase();
                 return courseParts.some(cp => cl.includes(cp));
             }) ||
-            (course === 'Diploma' && ((opp as any).allowedDegrees || []).includes(EducationLevel.DIPLOMA));
+            (course === 'Diploma' && (opp.allowedDegrees || []).includes(EducationLevel.DIPLOMA));
 
         // Selecting a batch means "show me listings that state this batch".
         // Treating an undeclared batch as a match kept ~450 listings in every
@@ -223,8 +228,8 @@ export function filterOpportunities(opps: Opportunity[], criteria: FeedFilterCri
         const matchesYear = !selectedYear || getDeclaredPassoutYears(opp).includes(Number(selectedYear));
 
         const matchesExperience = !experience || experience.length === 0 || experience.some(expStr => {
-            const oppMin = opp.experienceMin ?? (opp as any).experienceRange?.min ?? 0;
-            const oppMax = opp.experienceMax ?? (opp as any).experienceRange?.max ?? oppMin;
+            const oppMin = opp.experienceMin ?? opp.experienceRange?.min ?? 0;
+            const oppMax = opp.experienceMax ?? opp.experienceRange?.max ?? oppMin;
             if (expStr.includes('Fresher') || expStr.includes('0 years')) {
                 return oppMin === 0;
             }
@@ -262,9 +267,9 @@ export interface ProfileVisibilityInput {
 
 /** Profile layer gate: hides preference-mismatched jobs unless revealed. */
 export function applyProfileVisibility(
-    opps: Opportunity[],
+    opps: FeedOpportunityRow[],
     input: ProfileVisibilityInput,
-): Opportunity[] {
+): FeedOpportunityRow[] {
     const { activeProfileChips, layerOn, showHiddenProfile } = input;
     const matchedByProfile = activeProfileChips.length > 0
         ? opps.filter((opp) => matchesProfileFilters(opp, activeProfileChips))
@@ -295,7 +300,7 @@ export interface LocalFilterInput {
  * counts — a city-centre fallback would present an approximate number as if it
  * were the venue, which is exactly what the shared ranking helper rejects.
  */
-function exactWalkinDistanceKm(opp: Opportunity, latitude: number, longitude: number): number | null {
+function exactWalkinDistanceKm(opp: FeedOpportunityRow, latitude: number, longitude: number): number | null {
     const drive = getDriveDetails(opp);
     if (!drive || typeof drive.latitude !== 'number' || typeof drive.longitude !== 'number') return null;
     return haversineKm(
@@ -305,7 +310,7 @@ function exactWalkinDistanceKm(opp: Opportunity, latitude: number, longitude: nu
 }
 
 /** Pass 2: workMode/skills/role/saved/govt/drive scoping over pass-1 output. */
-export function applyLocalFilters(opps: Opportunity[], input: LocalFilterInput): Opportunity[] {
+export function applyLocalFilters(opps: FeedOpportunityRow[], input: LocalFilterInput): FeedOpportunityRow[] {
     const { workMode, skills, role, type, govtPhase, govtCategory, userLocation, driveDate, driveRadiusKm } = input;
 
     const filtered = opps.filter((opp) => {
@@ -317,7 +322,7 @@ export function applyLocalFilters(opps: Opportunity[], input: LocalFilterInput):
             return false;
         if (type === 'GOVERNMENT' && govtPhase !== "ALL") {
             const s =
-                (opp.governmentJobDetails as any)?.applicationStatus || "OPEN";
+                opp.governmentJobDetails?.applicationStatus || "OPEN";
             if (!s || !GOVT_PHASE_STATUSES[govtPhase].includes(s)) return false;
         }
         if (type === 'GOVERNMENT' && govtCategory !== null) {
@@ -379,7 +384,7 @@ export interface FacetCounts {
  * exact `type` value the feed hook receives, so counts and list can never
  * disagree about what "here" means. Null/undefined type = whole feed.
  */
-export function countFilterFacets(opps: Opportunity[], type?: string | null): FacetCounts {
+export function countFilterFacets(opps: FeedOpportunityRow[], type?: string | null): FacetCounts {
     const scoped = type ? opps.filter((opp) => matchesFeedType(opp, type)) : opps;
 
     const locations: Record<string, number> = {};
@@ -397,7 +402,7 @@ export function countFilterFacets(opps: Opportunity[], type?: string | null): Fa
             const skill = s.trim();
             if (skill) skills[skill] = (skills[skill] || 0) + 1;
         });
-        const atsName = getAtsName(opp.applyLink || (opp as any).sourceLink || opp.companyWebsite);
+        const atsName = getAtsName(opp.applyLink || opp.sourceLink || opp.companyWebsite);
         if (atsName) {
             sources[atsName] = (sources[atsName] || 0) + 1;
         }

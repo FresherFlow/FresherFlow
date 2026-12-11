@@ -1,4 +1,4 @@
-import { EmploymentType, Opportunity, OpportunityCategory, RecruitmentMethod, Sector } from '@fresherflow/types';
+import { EmploymentType, FeedOpportunityRow, OpportunityCategory, RecruitmentMethod, Sector } from '@fresherflow/types';
 import { CITY_FALLBACK_COORDS, INDIA_FALLBACK_CENTER, matchTechCluster } from '@fresherflow/utils';
 
 // One home for the city/country fallback table is packages/utils. Re-export so
@@ -49,7 +49,7 @@ export interface DriveDetailsLike {
     selectionProcess?: string | null;
 }
 
-export function getDriveDetails(opp: Opportunity): DriveDetailsLike | undefined {
+export function getDriveDetails(opp: FeedOpportunityRow): DriveDetailsLike | undefined {
     const raw = opp as unknown as {
         walkInDetails?: DriveDetailsLike | null;
         driveDetails?: DriveDetailsLike | null;
@@ -62,24 +62,24 @@ export function getDriveDetails(opp: Opportunity): DriveDetailsLike | undefined 
 }
 
 /** Cluster / corridor label for a drive (`techCluster` or `clusterName`). */
-export function getDriveClusterName(opp: Opportunity): string | undefined {
+export function getDriveClusterName(opp: FeedOpportunityRow): string | undefined {
     return getDriveDetails(opp)?.techCluster ?? undefined;
 }
 
 /** A walk-in / drive listing: WALK_IN recruitment method or drive details present. */
-export function isWalkinOpportunity(opp: Opportunity): boolean {
+export function isWalkinOpportunity(opp: FeedOpportunityRow): boolean {
     return opp.recruitmentMethod === RecruitmentMethod.WALK_IN || Boolean(getDriveDetails(opp));
 }
 
 /** An internship listing: INTERNSHIP in the employment-types dimension. */
-export function isInternshipOpportunity(opp: Opportunity): boolean {
+export function isInternshipOpportunity(opp: FeedOpportunityRow): boolean {
     if ((opp.employmentTypes || []).includes(EmploymentType.INTERNSHIP)) return true;
     const legacySingular = (opp as unknown as { employmentType?: unknown }).employmentType;
     return typeof legacySingular === 'string' && legacySingular.toUpperCase() === 'INTERNSHIP';
 }
 
 /** An off-campus drive: campus-based recruitment (not a walk-in, not the regular channel). */
-export function isOffCampusOpportunity(opp: Opportunity): boolean {
+export function isOffCampusOpportunity(opp: FeedOpportunityRow): boolean {
     return (
         opp.recruitmentMethod === RecruitmentMethod.OFF_CAMPUS ||
         opp.recruitmentMethod === RecruitmentMethod.ON_CAMPUS ||
@@ -88,12 +88,12 @@ export function isOffCampusOpportunity(opp: Opportunity): boolean {
 }
 
 /** Any drive on the platform: walk-ins plus campus drives. */
-export function isDriveOpportunity(opp: Opportunity): boolean {
+export function isDriveOpportunity(opp: FeedOpportunityRow): boolean {
     return isWalkinOpportunity(opp) || isOffCampusOpportunity(opp);
 }
 
 /** A full-time listing. */
-export function isFullTimeOpportunity(opp: Opportunity): boolean {
+export function isFullTimeOpportunity(opp: FeedOpportunityRow): boolean {
     if ((opp.employmentTypes || []).includes(EmploymentType.FULL_TIME)) return true;
     const legacy = (opp as unknown as { employmentType?: unknown }).employmentType;
     if (typeof legacy === 'string') {
@@ -113,7 +113,7 @@ export function isFullTimeOpportunity(opp: Opportunity): boolean {
 }
 
 /** A part-time listing. */
-export function isPartTimeOpportunity(opp: Opportunity): boolean {
+export function isPartTimeOpportunity(opp: FeedOpportunityRow): boolean {
     if ((opp.employmentTypes || []).includes(EmploymentType.PART_TIME)) return true;
     const legacy = (opp as unknown as { employmentType?: unknown }).employmentType;
     if (typeof legacy === 'string') {
@@ -124,12 +124,12 @@ export function isPartTimeOpportunity(opp: Opportunity): boolean {
 }
 
 /** A government listing: GOVERNMENT sector or government details present. */
-export function isGovernmentOpportunity(opp: Opportunity): boolean {
+export function isGovernmentOpportunity(opp: FeedOpportunityRow): boolean {
     return opp.sector === Sector.GOVERNMENT || Boolean(opp.governmentJobDetails);
 }
 
 /** A remote listing: REMOTE work mode, or remote signals in locations/title. */
-export function isRemoteOpportunity(opp: Opportunity): boolean {
+export function isRemoteOpportunity(opp: FeedOpportunityRow): boolean {
     if (opp.workMode === 'REMOTE') return true;
     const locLabel = (opp.locations || []).join(' ').toLowerCase();
     if (
@@ -144,7 +144,7 @@ export function isRemoteOpportunity(opp: Opportunity): boolean {
 }
 
 /** First employment-type label for display, with legacy singular fallback. */
-export function getPrimaryEmploymentType(opp: Opportunity): string | null {
+export function getPrimaryEmploymentType(opp: FeedOpportunityRow): string | null {
     const legacySingular = (opp as unknown as { employmentType?: unknown }).employmentType;
     if (typeof legacySingular === 'string' && legacySingular.trim()) return legacySingular;
     return opp.employmentTypes?.[0] ?? null;
@@ -155,7 +155,7 @@ export function getPrimaryEmploymentType(opp: Opportunity): string | null {
  * Same filtering outcomes as the old single-enum `opp.type === kind`
  * checks, expressed in the new independent dimensions.
  */
-export function matchesFeedType(opp: Opportunity, type: CategoryFeedType | string | null | undefined): boolean {
+export function matchesFeedType(opp: FeedOpportunityRow, type: CategoryFeedType | string | null | undefined): boolean {
     if (!type) return true;
     switch (type) {
         case 'GOVERNMENT':
@@ -198,7 +198,7 @@ export function matchesFeedType(opp: Opportunity, type: CategoryFeedType | strin
  * Single display badge for a card row, mirroring the old raw `opp.type`
  * values (JOB / INTERNSHIP / WALKIN / GOVERNMENT / REMOTE / HACKATHONS).
  */
-export function getFeedBadgeLabel(opp: Opportunity): string {
+export function getFeedBadgeLabel(opp: FeedOpportunityRow): string {
     if (isGovernmentOpportunity(opp)) return 'GOVERNMENT';
     if (isWalkinOpportunity(opp)) return 'WALKIN';
     if (isInternshipOpportunity(opp)) return 'INTERNSHIP';
@@ -265,7 +265,7 @@ export const CLUSTER_COORDS: Record<string, [number, number]> = Object.values(
  * Pune-only view does not open on Hyderabad.
  */
 export function getMapFallbackCenter(
-    opportunities: Opportunity[],
+    opportunities: FeedOpportunityRow[],
 ): [number, number] {
     for (const opp of opportunities) {
         const d = getDriveDetails(opp);
@@ -313,7 +313,7 @@ export function formatDistance(km: number): string {
  * Returns null if coordinates are unavailable.
  */
 export function getOpportunityDistanceKm(
-    opp: Opportunity,
+    opp: FeedOpportunityRow,
     userLat: number,
     userLng: number
 ): number | null {
@@ -350,7 +350,7 @@ function findCityCoords(text: string): [number, number] | null {
  * Counts location mentions across all opps and returns the most common one.
  * Falls back to 'India' if no locations are found.
  */
-export function getDominantCity(opportunities: Opportunity[]): string {
+export function getDominantCity(opportunities: FeedOpportunityRow[]): string {
     // Work modes and regions are not cities, so they must not win the count.
     // This list deliberately contains no city names: it previously held 'delhi',
     // which is a real city, so a Delhi-only view reported "India" and then fell
@@ -418,7 +418,7 @@ export function getDominantCity(opportunities: Opportunity[]): string {
     return dominant;
 }
 
-function getBaseCoords(opp: Opportunity): [number, number] {
+function getBaseCoords(opp: FeedOpportunityRow): [number, number] {
     const d = getDriveDetails(opp);
     if (d?.latitude && d?.longitude && !isNaN(d.latitude) && !isNaN(d.longitude)) {
         return [d.latitude, d.longitude];
@@ -465,7 +465,7 @@ function seededRandom(seed: string): number {
  * Adds a tiny deterministic jitter (~50m) so identical fallbacks (e.g. all in Gachibowli)
  * don't perfectly overlap, allowing them to naturally uncluster at max zoom.
  */
-export function getOpportunityCoords(opp: Opportunity): [number, number] {
+export function getOpportunityCoords(opp: FeedOpportunityRow): [number, number] {
     const [lat, lng] = getBaseCoords(opp);
     
     // ~100-200m jitter spread so markers at the same venue separate visibly
@@ -480,7 +480,7 @@ export function getOpportunityCoords(opp: Opportunity): [number, number] {
 /**
  * Cleanly format salary string (e.g. ₹3.5-4.5L or ₹5L+)
  */
-export function formatSalaryBadge(opp: Opportunity): string {
+export function formatSalaryBadge(opp: FeedOpportunityRow): string {
     const minSal = opp.salaryMin ? (opp.salaryMin / 100000).toFixed(1).replace(/\.0$/, '') : null;
     const maxSal = opp.salaryMax ? (opp.salaryMax / 100000).toFixed(1).replace(/\.0$/, '') : null;
     if (minSal && maxSal) return `₹${minSal}-${maxSal}L`;
@@ -534,7 +534,7 @@ export function getDriveRequiredDocuments(
 /**
  * 1-Tap Google Calendar event generator with pre-filled document checklist & directions
  */
-export function getGoogleCalendarUrl(opp: Opportunity): string {
+export function getGoogleCalendarUrl(opp: FeedOpportunityRow): string {
     const details = getDriveDetails(opp);
     const title = encodeURIComponent(`Walk-in Interview: ${opp.company} - ${opp.normalizedRole || opp.title}`);
     const location = encodeURIComponent(details?.venueAddress || (opp.locations || []).join(', '));
@@ -565,7 +565,7 @@ export function getGoogleCalendarUrl(opp: Opportunity): string {
  * Message includes: company, role, salary, dates, venue, transit info,
  * walking directions from nearest metro, and a Google Maps link.
  */
-export function getWhatsAppShareUrl(opp: Opportunity): string {
+export function getWhatsAppShareUrl(opp: FeedOpportunityRow): string {
     const details = getDriveDetails(opp);
     const salaryText = formatSalaryBadge(opp) ? `${formatSalaryBadge(opp)} PA` : 'Best in Industry';
     const transit = parseTransitInfo(details?.transitInfo);
@@ -768,7 +768,7 @@ export function parseWalkinDateRange(dateRange: string): { start: Date; end: Dat
 /**
  * Checks if a walk-in opportunity is stale (all scheduled drive dates are strictly in the past).
  */
-export function isStaleWalkin(opp: Opportunity): boolean {
+export function isStaleWalkin(opp: FeedOpportunityRow): boolean {
     const isWalkin = isWalkinOpportunity(opp);
     if (!isWalkin) return false;
 
@@ -821,7 +821,7 @@ export function isStaleWalkin(opp: Opportunity): boolean {
  * Check if a walk-in drive overlaps with a given period relative to now.
  */
 export function isWalkinInPeriod(
-    opp: Opportunity,
+    opp: FeedOpportunityRow,
     period: WalkinDrivePeriod
 ): boolean {
     if (period === 'all') return true;
@@ -920,7 +920,7 @@ export function parseTransitInfo(transitInfo?: string | null): TransitInfo | nul
  * Generate a Google Maps URL with transit-specific travel mode.
  * Falls back to directions mode if transit isn't available.
  */
-export function getTransitDirectionsUrl(opp: Opportunity): string {
+export function getTransitDirectionsUrl(opp: FeedOpportunityRow): string {
     const details = getDriveDetails(opp);
     const dest = details?.latitude && details?.longitude
         ? `${details.latitude},${details.longitude}`
@@ -955,7 +955,7 @@ export function getTransitDirectionsUrl(opp: Opportunity): string {
  * Generate a Google Maps walking-only URL from nearest station to venue.
  * Used for the "Walk from Metro" button.
  */
-export function getWalkingFromStationUrl(opp: Opportunity): string | null {
+export function getWalkingFromStationUrl(opp: FeedOpportunityRow): string | null {
     const details = getDriveDetails(opp);
     const transit = parseTransitInfo(details?.transitInfo);
     if (!transit?.station) return null;

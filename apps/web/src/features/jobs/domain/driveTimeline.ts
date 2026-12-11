@@ -1,4 +1,4 @@
-import { Opportunity, OpportunityEventType } from '@fresherflow/types';
+import { FeedOpportunityRow, OpportunityEventType } from '@fresherflow/types';
 
 type DriveDates = {
     regStart: Date | null;
@@ -30,7 +30,7 @@ function toDate(value?: Date | string | null): Date | null {
     return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function pickEarliestEventDate(opportunity: Opportunity, type: OpportunityEventType): Date | null {
+function pickEarliestEventDate(opportunity: FeedOpportunityRow, type: OpportunityEventType): Date | null {
     const events = opportunity.events || [];
     const matchingDates = events
         .filter((event) => event.eventType === type)
@@ -42,7 +42,7 @@ function pickEarliestEventDate(opportunity: Opportunity, type: OpportunityEventT
     return matchingDates.sort((a, b) => a.getTime() - b.getTime())[0];
 }
 
-export function getDriveDates(opportunity: Opportunity): DriveDates {
+export function getDriveDates(opportunity: FeedOpportunityRow): DriveDates {
     return {
         regStart: pickEarliestEventDate(opportunity, OpportunityEventType.REG_START),
         regEnd: pickEarliestEventDate(opportunity, OpportunityEventType.REG_END),
@@ -50,7 +50,7 @@ export function getDriveDates(opportunity: Opportunity): DriveDates {
     };
 }
 
-export function isCampusDriveOpportunity(opportunity: Opportunity): boolean {
+export function isCampusDriveOpportunity(opportunity: FeedOpportunityRow): boolean {
     const title = (opportunity.title || '').toLowerCase();
     const hasDriveKeyword = title.includes('nqt') || title.includes('campus drive');
     const hasDriveEvents = (opportunity.events || []).some((event) =>
@@ -62,7 +62,7 @@ export function isCampusDriveOpportunity(opportunity: Opportunity): boolean {
     return hasDriveKeyword || hasDriveEvents;
 }
 
-export function getDriveMetadata(opportunity: Opportunity): DriveMetadata {
+export function getDriveMetadata(opportunity: FeedOpportunityRow): DriveMetadata {
     const title = (opportunity.title || '').toLowerCase();
     const company = (opportunity.company || '').toLowerCase();
     const isTcsNqt = title.includes('nqt') && company.includes('tata');

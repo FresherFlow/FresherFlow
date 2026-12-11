@@ -8,7 +8,19 @@
     "global_fetch_strictly_public"
   ],
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "head_sampling_rate": 0.1,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 0.1,
+      "invocation_logs": true,
+      "persist": true
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.01,
+      "persist": true
+    }
   },
   "assets": {
     "directory": ".open-next/assets",
@@ -49,6 +61,13 @@
     {
       "binding": "NEXT_TAG_CACHE_KV",
       "id": "3924e4cd851843e7a10840939561a729"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "NEXT_TAG_CACHE_D1",
+      "database_name": "fresherflow-web-tag-cache",
+      "database_id": "b70e66a1-52e1-4a7e-a639-cedd5ae53d84"
     }
   ],
   "durable_objects": {

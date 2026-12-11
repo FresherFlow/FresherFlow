@@ -1,6 +1,6 @@
 'use client';
 
-import type { Opportunity } from '@fresherflow/types';
+import type { FeedOpportunityRow } from '@fresherflow/types';
 import CalendarIcon from '@heroicons/react/24/outline/CalendarIcon';
 import ArrowTopRightOnSquareIcon from '@heroicons/react/24/outline/ArrowTopRightOnSquareIcon';
 import MapPinIcon from '@heroicons/react/24/outline/MapPinIcon';
@@ -21,7 +21,7 @@ import { cn } from '@fresherflow/ui/utils/cn';
  */
 
 /** Next-drive date chip. Renders nothing when the drive has no upcoming date. */
-export function WalkinDateChip({ opp, className }: { opp: Opportunity; className?: string }) {
+export function WalkinDateChip({ opp, className }: { opp: FeedOpportunityRow; className?: string }) {
     const label = formatNextWalkinLabel(opp);
     if (!label) return null;
 
@@ -47,7 +47,7 @@ export function WalkinDateChip({ opp, className }: { opp: Opportunity; className
 }
 
 /** Compact event fact row: next date + time + venue, one line each. */
-export function WalkinEventFacts({ opp, className }: { opp: Opportunity; className?: string }) {
+export function WalkinEventFacts({ opp, className }: { opp: FeedOpportunityRow; className?: string }) {
     const d = getDriveDetails(opp);
     if (!d) return null;
 
@@ -83,7 +83,7 @@ export function WalkinEventFacts({ opp, className }: { opp: Opportunity; classNa
 }
 
 /** Calendar + Directions action row. Hidden when there is nothing to link. */
-export function WalkinEventActions({ opp, compact = false, className }: { opp: Opportunity; compact?: boolean; className?: string }) {
+export function WalkinEventActions({ opp, compact = false, className }: { opp: FeedOpportunityRow; compact?: boolean; className?: string }) {
     const d = getDriveDetails(opp);
     if (!d) return null;
 

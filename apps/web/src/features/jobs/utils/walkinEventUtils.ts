@@ -1,4 +1,4 @@
-import type { Opportunity } from '@fresherflow/types';
+import type { FeedOpportunityRow } from '@fresherflow/types';
 import { getDriveDetails, parseWalkinDateRange } from './walkinMapUtils';
 
 /**
@@ -49,7 +49,7 @@ function endOfLocalDay(d: Date): number {
  * inconsistent ordering and scrambles the whole list. Both the date board and
  * the map's cluster list sort on this.
  */
-export function firstDriveDateMs(opp: Opportunity): number {
+export function firstDriveDateMs(opp: FeedOpportunityRow): number {
     const d = getDriveDetails(opp);
     if (d && Array.isArray(d.dates) && d.dates.length > 0) {
         const dt = new Date(String(d.dates[0]));
@@ -58,7 +58,7 @@ export function firstDriveDateMs(opp: Opportunity): number {
     return Infinity;
 }
 
-export function getWalkinDates(opp: Opportunity): Date[] {
+export function getWalkinDates(opp: FeedOpportunityRow): Date[] {
     const d = getDriveDetails(opp);
     const out: Date[] = [];
 
@@ -100,7 +100,7 @@ export function getWalkinDates(opp: Opportunity): Date[] {
  * The next upcoming drive date (>= start of today), or null when the drive
  * has no upcoming date left.
  */
-export function getNextWalkinDate(opp: Opportunity): Date | null {
+export function getNextWalkinDate(opp: FeedOpportunityRow): Date | null {
     const todayStart = startOfLocalDay(new Date());
     const upcoming = getWalkinDates(opp).find((d) => d.getTime() >= todayStart);
     return upcoming ?? null;
@@ -110,7 +110,7 @@ export function getNextWalkinDate(opp: Opportunity): Date | null {
  * Short badge label for the next drive date.
  * "Today" / "Tomorrow" / "Sat, 19 Sep" / "19 Sep".
  */
-export function formatNextWalkinLabel(opp: Opportunity): string | null {
+export function formatNextWalkinLabel(opp: FeedOpportunityRow): string | null {
     const next = getNextWalkinDate(opp);
     if (!next) return null;
     const todayStart = startOfLocalDay(new Date());
@@ -143,8 +143,8 @@ export function bucketForDate(date: Date): WalkinDateBucket['key'] {
  * upcoming date are dropped — they are dead drives (expiry cron removes them
  * server-side; this is the client-side safety net).
  */
-export function groupWalkinsByDate(opps: Opportunity[]): Array<{ bucket: WalkinDateBucket; items: Opportunity[] }> {
-    const groups = new Map<WalkinDateBucket['key'], Opportunity[]>();
+export function groupWalkinsByDate(opps: FeedOpportunityRow[]): Array<{ bucket: WalkinDateBucket; items: FeedOpportunityRow[] }> {
+    const groups = new Map<WalkinDateBucket['key'], FeedOpportunityRow[]>();
     for (const opp of opps) {
         const next = getNextWalkinDate(opp);
         if (!next) continue; // dead drive — skip

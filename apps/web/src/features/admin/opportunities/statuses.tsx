@@ -3,19 +3,22 @@
 import { cn } from "@/ui/cn"
 import { getStatusLabel } from "./listUtils"
 
+import { StatusTextBadge, type StatusOption } from "../statuses"
+
+export type { StatusOption } from "../statuses"
+export { formatStatusText } from "../statuses"
+
 /**
- * Opportunity status presentation, mirroring the discovery workspace's
- * `statuses.tsx`: one badge component, one option list, one badge map.
+ * Opportunity status presentation. The badge shell, `StatusOption` and
+ * `formatStatusText` are shared with the discovery workspace via
+ * `../statuses`; the option lists and the variant map below stay local
+ * because they differ per workspace (this map treats DRAFT/EXPIRED as warning
+ * and falls back to muted, where discovery uses muted and REJECTED).
  *
  * Statuses are derived, not raw: `getStatusLabel` folds `deletedAt`,
  * `expiredAt`/`expiresAt` and the stored status into the operator-facing label
  * (LIVE / EXPIRED / DELETED / ARCHIVED / DRAFT / REJECTED / PENDING).
  */
-
-export interface StatusOption {
-  value: string
-  label: string
-}
 
 /** Options for the DataGrid status facet. `''` means "no status filter". */
 export const OPPORTUNITY_STATUS_OPTIONS: StatusOption[] = [
@@ -49,22 +52,9 @@ const STATUS_VARIANT: Record<string, string> = {
   DELETED: "bg-error/10 text-error dark:text-error border-error/30",
 }
 
-export function formatStatusText(status: string) {
-  return status.charAt(0).toUpperCase() + status.slice(1).toLowerCase().replace(/_/g, " ")
-}
-
 export function OpportunityStatusBadge({ status }: { status: string }) {
   const variant = STATUS_VARIANT[status] ?? "bg-muted/60 text-muted-foreground border-border/40"
-  return (
-    <span
-      className={cn(
-        "px-2 py-0.5 rounded text-xs font-bold border inline-block whitespace-nowrap",
-        variant
-      )}
-    >
-      {formatStatusText(status)}
-    </span>
-  )
+  return <StatusTextBadge status={status} variant={variant} />
 }
 
 /**

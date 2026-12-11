@@ -6,6 +6,8 @@
  * import the same definitions without importing a React component.
  */
 
+import type { PinnedRepoItem } from './socialLinks';
+
 export interface PublicProfile {
     userId: string;
     fullName: string | null;
@@ -41,6 +43,8 @@ export interface PublicProfile {
     githubUrl: string | null;
     linkedinUrl: string | null;
     portfolioUrl: string | null;
+    /** Repos the owner pinned via the GitHub picker; rendered on the GitHub card. */
+    githubPinnedRepos: PinnedRepoItem[];
     willingToRelocate: boolean | null;
     openToRecruiters: boolean;
     /** Last boost stamp. Present only while the boost window is open — a freshness signal,
@@ -55,6 +59,15 @@ export interface PublicProfile {
         liveUrl: string | null;
         skills: string[];
     }>;
+}
+
+/** Last-year contribution calendar for the GitHub card (server-fetched, token-gated). */
+export interface GithubContributionsData {
+    totalContributions: number;
+    /** Week columns (Sunday-first), each with up to 7 day cells. */
+    weeks: Array<Array<{ date: string; count: number }>>;
+    publicRepos: number | null;
+    followers: number | null;
 }
 
 /** The database enum stored on the profile, in the words a visitor reads. */

@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Opportunity } from '@fresherflow/types';
+import type { FeedOpportunityRow } from '@fresherflow/types';
 import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
 import ArrowTopRightOnSquareIcon from '@heroicons/react/24/outline/ArrowTopRightOnSquareIcon';
 import { useRouter } from 'next/navigation';
@@ -9,7 +9,7 @@ import { getOpportunityPathFromItem } from '@/features/jobs/domain/opportunityPa
 import { getTransitDirectionsUrl, getDriveDetails } from '@/features/jobs/utils/walkinMapUtils';
 
 interface MapBottomDriveCardProps {
-    opportunity: Opportunity | null;
+    opportunity: FeedOpportunityRow | null;
     totalDrives: number;
     cityName?: string;
     onClose: () => void;

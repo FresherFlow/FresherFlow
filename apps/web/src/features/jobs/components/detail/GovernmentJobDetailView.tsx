@@ -1,6 +1,6 @@
 'use client';
 
-import { ActionType, type Opportunity, type User, type GovernmentExamStage } from '@fresherflow/types';
+import { ActionType, type Opportunity, type User, type GovernmentExamStage, type GovernmentExamDates, type GovernmentRequiredDocument } from '@fresherflow/types';
 import { cn } from '@/ui/cn';
 import { Button } from '@/ui/Button';
 import CalendarIcon from '@heroicons/react/24/outline/CalendarIcon';
@@ -20,18 +20,41 @@ import MapPinIcon from '@heroicons/react/24/outline/MapPinIcon';
 import ExclamationTriangleIcon from '@heroicons/react/24/outline/ExclamationTriangleIcon';
 import UserGroupIcon from '@heroicons/react/24/outline/UserGroupIcon';
 import InformationCircleIcon from '@heroicons/react/24/outline/InformationCircleIcon';
-import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
 import BookmarkIcon from '@heroicons/react/24/outline/BookmarkIcon';
 import { BookmarkIcon as BookmarkSolidIcon } from '@heroicons/react/24/solid';
 import CompanyLogo from '@/features/companies/components/CompanyLogo';
+import {
+    cleanAsteriskPrefix,
+    formatDate,
+    formatFee,
+    getAgeLabel,
+    getDocumentsAndInstructions,
+    getExamLanguagesLabel,
+    getFeeDetails,
+    getKeyChanges,
+    getStageSubLabel,
+    getTightDescription,
+    getTimelineEvents,
+    getValidRequiredDocumentDetails,
+    getValidRequiredDocuments,
+    groupFeesByAmount,
+    hasRelaxationNotes,
+    isHeavyVacancyTable,
+    normalizeExamRules,
+    normalizeVacancyTableData,
+    normalizeVacancyTrends,
+    parseInstructions,
+    parseKeyDates,
+    type GovernmentDetailsView,
+    type StructuredFeeDetails,
+} from './governmentJobDetailUtils';
+import { ExamCentersWidget, FaqAccordion, SyllabusCell, VacancyTable } from './GovernmentJobDetailParts';
 
 import React from 'react';
 
 // Import reusable UI components directly from files to avoid client-side package issues
 import { Timeline } from '@fresherflow/ui/components/Timeline';
 import { DataTable } from '@/ui/data-table/DataTable';
-import { DataTableColumnHeader } from '@/ui/data-table/DataTableColumnHeader';
-import { DataTableToolbar } from '@/ui/data-table/DataTableToolbar';
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@/ui/Table';
 import { ColumnDef, StockFeatures } from '@tanstack/react-table';
 import { Tabs } from '@fresherflow/ui/components/Tabs';
@@ -51,236 +74,21 @@ interface GovernmentJobDetailViewProps {
     listingState: string;
 }
 
+interface RelaxationRow {
+    category: React.ReactNode;
+    relaxation: React.ReactNode;
+    notes?: React.ReactNode;
+}
+
+interface SyllabusSubjectRow {
+    subject: React.ReactNode;
+    questions: React.ReactNode;
+    marks: React.ReactNode;
+    duration: React.ReactNode;
+    syllabus: React.ReactNode;
+}
 
 
-// Collapsible FAQ accordion
-const FaqAccordion = ({ faqs }: { faqs: Array<{ question?: string; q?: string; answer?: string; a?: string }> }) => {
-    const [openIdx, setOpenIdx] = React.useState<number | null>(null);
-    return (
-        <div className="bg-card border border-border rounded-xl overflow-hidden shadow-sm">
-            <div className="px-5 py-3.5 border-b border-border bg-muted/30">
-                <h3 className="text-base font-semibold text-foreground">Frequently Asked Questions</h3>
-            </div>
-            <div className="divide-y divide-border/40">
-                {faqs.map((faq, idx) => {
-                    const q = faq.question || faq.q || '';
-                    const a = faq.answer || faq.a || '';
-                    const isOpen = openIdx === idx;
-                    return (
-                        <div key={idx}>
-                            <button
-                                onClick={() => setOpenIdx(isOpen ? null : idx)}
-                                className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-muted/20 transition-colors gap-4"
-                            >
-                                <span className="text-sm font-semibold text-foreground leading-snug">{q}</span>
-                                <span className="text-muted-foreground text-xs shrink-0">{isOpen ? '▲' : '▼'}</span>
-                            </button>
-                            {isOpen && (
-                                <div className="px-5 pb-4 pt-2 text-sm text-muted-foreground leading-relaxed bg-muted/10">
-                                    {a}
-                                </div>
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
-        </div>
-    );
-};
-
-// Syllabus topics cell
-const SyllabusCell = ({ topics }: { topics: string[] }) => {
-    if (!topics || topics.length === 0) return <span>-</span>;
-    
-    // Check if the topics contain colons (indicating long subject-level paragraph blocks like RRB ALP)
-    const hasColons = topics.some(t => String(t).includes(':') && String(t).indexOf(':') < 30);
-    
-    if (!hasColons) {
-        // Render all topics inline, joined by commas
-        const text = topics.join(', ');
-        return (
-            <div className="text-sm text-muted-foreground leading-relaxed min-w-70 sm:min-w-80 md:min-w-100 max-w-xl py-1">
-                {text}
-            </div>
-        );
-    }
-    
-    // Otherwise, render all topics as clean paragraph blocks
-    return (
-        <div className="space-y-2 py-1 min-w-70 sm:min-w-80 md:min-w-100 max-w-xl">
-            {topics.map((topic, idx) => {
-                const colonIdx = topic.indexOf(':');
-                if (colonIdx > 0 && colonIdx < 35) {
-                    const prefix = topic.substring(0, colonIdx + 1);
-                    const rest = topic.substring(colonIdx + 1);
-                    return (
-                        <p key={idx} className="text-sm text-muted-foreground leading-relaxed">
-                            <span className="font-semibold text-foreground mr-1">{prefix}</span>
-                            {rest}
-                        </p>
-                    );
-                }
-                return (
-                    <p key={idx} className="text-sm text-muted-foreground leading-relaxed">
-                        {topic}
-                    </p>
-                );
-            })}
-        </div>
-    );
-};
-
-const VacancyTable = ({ data }: { data: { columns: string[]; rows: (string | number)[][]; notes?: string } }) => {
-    const { columns, rows, notes } = data;
-
-    // Detect if a column contains numeric data (at least one number across all rows)
-    const isNumericColumn = React.useMemo(() => {
-        return columns.map((_, colIdx) => {
-            if (colIdx === 0) return false;
-            return rows.some(row => typeof row[colIdx] === 'number');
-        });
-    }, [columns, rows]);
-
-    // Strict formatting: replace empty, null, undefined, or malformed strings with hyphen
-    const formatCellValue = (val: any) => {
-        if (val === null || val === undefined) return '-';
-        const strVal = String(val).trim();
-        if (strVal === '' || strVal === '-') return '-';
-        return val;
-    };
-
-    const tableColumns = React.useMemo<ColumnDef<StockFeatures, any, any>[]>(() => {
-        return columns.map((col, idx) => {
-            const isNumeric = isNumericColumn[idx];
-            return {
-                accessorKey: `col_${idx}`,
-                header: ({ column }) => <DataTableColumnHeader column={column} title={col} />,
-                cell: ({ row }) => {
-                    const val = row.original[`col_${idx}`];
-                    const formattedVal = formatCellValue(val);
-                    return (
-                        <div className={cn(
-                            idx === 0 ? "font-medium text-foreground" : isNumeric ? "font-medium text-foreground/80 tabular-nums" : "text-muted-foreground"
-                        )}>
-                            {formattedVal}
-                        </div>
-                    );
-                }
-            };
-        });
-    }, [columns, isNumericColumn]);
-
-    const tableData = React.useMemo(() => {
-        return rows.map(row => {
-            const rowData: Record<string, any> = {};
-            row.forEach((cell, idx) => {
-                rowData[`col_${idx}`] = cell;
-            });
-            return rowData;
-        });
-    }, [rows]);
-
-    const needsPagination = rows.length >= 20;
-    const needsFiltering = rows.length > 8;
-
-    return (
-        <div className="space-y-3">
-            {rows.length > 0 ? (
-                <div className="w-full">
-                    <DataTable 
-                        columns={tableColumns} 
-                        data={tableData} 
-                        enableSorting={true}
-                        enableFiltering={needsFiltering}
-                        enablePagination={needsPagination}
-                        toolbar={needsFiltering ? (table) => (
-                            <DataTableToolbar 
-                                table={table} 
-                                searchColumn="col_0" 
-                                searchPlaceholder="Search vacancies..." 
-                            />
-                        ) : undefined}
-                    />
-                </div>
-            ) : (
-                <div className="border border-border rounded-lg p-8 text-center text-muted-foreground w-full">
-                    No results found.
-                </div>
-            )}
-            
-            {notes && <p className="text-sm text-muted-foreground leading-relaxed">{notes}</p>}
-        </div>
-    );
-};
-
-// Collapsible Exam Centers widget with search capabilities
-const ExamCentersWidget = ({ centers }: { centers: string[] }) => {
-    const [search, setSearch] = React.useState('');
-    const [isOpen, setIsOpen] = React.useState(false);
-
-    const filtered = React.useMemo(() => {
-        if (!search.trim()) return centers;
-        const q = search.toLowerCase();
-        return centers.filter(c => c.toLowerCase().includes(q));
-    }, [centers, search]);
-
-    return (
-        <div className="bg-card border border-border rounded-xl p-5 shadow-sm space-y-4">
-            <button 
-                onClick={() => setIsOpen(!isOpen)}
-                className="w-full flex items-center justify-between pb-1 focus:outline-none"
-            >
-                <div className="flex items-center gap-2">
-                    <MapPinIcon className="w-4 h-4 text-muted-foreground" />
-                    <h3 className="text-sm font-semibold text-foreground">Exam Centers</h3>
-                </div>
-                <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold bg-muted px-2 py-0.5 rounded text-muted-foreground">
-                        {centers.length} Cities
-                    </span>
-                    <span className="text-muted-foreground text-xs font-bold">{isOpen ? '▲' : '▼'}</span>
-                </div>
-            </button>
-
-            {isOpen && (
-                <div className="space-y-4 pt-4 border-t border-border/50">
-                    <div className="relative">
-                        <input
-                            type="text"
-                            placeholder="Search city..."
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            className="w-full h-8 pl-3 pr-8 text-base sm:text-xs bg-muted border border-border/80 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary/40 text-foreground font-semibold"
-                        />
-                        {search && (
-                            <button 
-                                onClick={() => setSearch('')}
-                                aria-label="Clear Search"
-                                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground text-xs font-bold"
-                            >
-                                <XMarkIcon className="w-4 h-4" />
-                            </button>
-                        )}
-                    </div>
-
-                    <div className="max-h-60 overflow-y-auto pr-1 text-xs">
-                        {filtered.length > 0 ? (
-                            <div className="grid grid-cols-2 gap-2">
-                                {filtered.map((center: string, idx: number) => (
-                                    <div key={idx} className="bg-muted/10 border border-border/30 p-2 rounded text-center truncate font-semibold text-foreground/80 hover:bg-muted/20 hover:border-border transition-colors">
-                                        {center}
-                                    </div>
-                                ))}
-                            </div>
-                        ) : (
-                            <p className="text-muted-foreground py-2 font-semibold">No centers found matching &quot;{search}&quot;</p>
-                        )}
-                    </div>
-                </div>
-            )}
-        </div>
-    );
-};
 
 export function GovernmentJobDetailView({
     opp,
@@ -296,7 +104,7 @@ export function GovernmentJobDetailView({
     handleCopyLink,
     listingState,
 }: GovernmentJobDetailViewProps) {
-    const details = opp.governmentJobDetails || {} as any;
+    const details = (opp.governmentJobDetails || {}) as unknown as GovernmentDetailsView;
     const hasSalaryInfo = Boolean(details.basicPay || details.payLevel || (details.allowances && details.allowances.length > 0) || details.extraMetadata?.promotionPath || details.extraMetadata?.careerGrowth || details.extraMetadata?.promotionOpportunities);
 
     const isOppSaved = Boolean(opp.isSaved);
@@ -314,94 +122,13 @@ export function GovernmentJobDetailView({
         void handleToggleSave();
     };
 
-    // Helper to clean leading asterisk from text
-    const cleanAsteriskPrefix = (text: string) => {
-        if (!text) return '';
-        const trimmed = text.trim();
-        return trimmed.startsWith('*') ? trimmed.slice(1).trim() : trimmed;
-    };
+    const { parsedStartDate, parsedEndDate, parsedExamDate, parsedNotificationIssuedDate, parsedAdmitCardDate, parsedResultDate } = parseKeyDates(details);
 
-    // Helper to format date safely
-    const formatDate = (dateStr?: string) => {
-        if (!dateStr) return 'TBA';
-        try {
-            return new Date(dateStr).toLocaleDateString('en-IN', {
-                day: 'numeric',
-                month: 'short',
-                year: 'numeric',
-            });
-        } catch {
-            return dateStr;
-        }
-    };
+    const { keyChangesList, keyChangesYear } = getKeyChanges(details);
 
-    // Helper to extract a date from importantDates by keyword
-    const findDateByKeyword = (keywords: string[]) => {
-        if (!details.importantDates || !Array.isArray(details.importantDates)) return null;
-        const match = details.importantDates.find((item: any) => {
-            const label = (item.label || item.title || '').toLowerCase();
-            return keywords.some(keyword => label.includes(keyword));
-        });
-        return match && match.date ? formatDate(match.date) : null;
-    };
+    const vacancyTrends = React.useMemo(() => normalizeVacancyTrends(details), [details.extraMetadata?.vacancyTrend]);
 
-    const parsedStartDate = details.applicationStartDate
-        ? formatDate(details.applicationStartDate)
-        : (findDateByKeyword(['starts', 'open', 'registration start', 'apply start']) || 'To Be Announced');
-
-    const parsedEndDate = details.applicationEndDate
-        ? formatDate(details.applicationEndDate)
-        : (findDateByKeyword(['ends', 'last date', 'closes', 'registration end', 'apply end']) || 'To Be Announced');
-
-    const parsedExamDate = details.examDate
-        ? formatDate(details.examDate)
-        : (details.examDates?.prelims
-            ? formatDate(details.examDates.prelims)
-            : (findDateByKeyword(['exam', 'tier 1', 'tier i', 'examination']) || 'To Be Announced'));
-
-    const parsedNotificationIssuedDate = (details.notificationIssuedDate && details.notificationIssuedDate.trim() !== '')
-        ? formatDate(details.notificationIssuedDate)
-        : (findDateByKeyword(['released', 'issued', 'advertisement', 'notification date']) || 'Refer to Notice');
-
-    const parsedAdmitCardDate = (details.admitCardDate && details.admitCardDate.trim() !== '')
-        ? formatDate(details.admitCardDate)
-        : (findDateByKeyword(['admit card', 'hall ticket', 'call letter']) || 'Available Soon');
-
-    const parsedResultDate = (details.resultDate && details.resultDate.trim() !== '')
-        ? formatDate(details.resultDate)
-        : (findDateByKeyword(['result', 'declaration']) || 'To Be Announced');
-
-    // Dynamic extraction of metadata keys
-    const changesKey = Object.keys(details.extraMetadata || {}).find(key => key.startsWith('changesIn'));
-    const keyChangesList = changesKey ? (details.extraMetadata[changesKey] as string[]) : null;
-    const keyChangesYear = changesKey ? changesKey.replace('changesIn', '') : '';
-
-    // vacancyTrend: support both array [{year,vacancies}] and legacy object {year: count}
-    const vacancyTrends = React.useMemo(() => {
-        const raw = details.extraMetadata?.vacancyTrend;
-        if (!raw) return null;
-        if (Array.isArray(raw)) {
-            // Convert [{year, vacancies}] → { year: count }
-            const obj: Record<string, number> = {};
-            raw.forEach((e: any) => { if (e.year) obj[String(e.year)] = Number(e.vacancies ?? e.count ?? 0); });
-            return obj;
-        }
-        return raw as Record<string, number>;
-    }, [details.extraMetadata?.vacancyTrend]);
-
-    // rules: support both array of strings and legacy keyed object
-    const examRules = React.useMemo(() => {
-        const raw = details.extraMetadata?.rules;
-        if (!raw) return null;
-        if (Array.isArray(raw) && raw.length > 0) {
-            // Render as numbered list; convert to object for existing renderer
-            const obj: Record<string, string> = {};
-            raw.forEach((r: string, i: number) => { obj[`step${i + 1}`] = r; });
-            return obj;
-        }
-        if (typeof raw === 'object' && !Array.isArray(raw)) return raw as Record<string, string>;
-        return null;
-    }, [details.extraMetadata?.rules]);
+    const examRules = React.useMemo(() => normalizeExamRules(details), [details.extraMetadata?.rules]);
 
     const examRegions = details.extraMetadata?.examCenterRegions || details.extraMetadata?.regions || null;
     const cutOffData = Array.isArray(details.cutOffMarks) && details.cutOffMarks.length > 0 ? details.cutOffMarks : null;
@@ -409,93 +136,28 @@ export function GovernmentJobDetailView({
         ? details.extraMetadata.postWiseSalary : null;
     const helplineNumber = details.extraMetadata?.helpline || null;
 
-    // Helper to format fee values safely
-    const formatFee = (value: number | string | undefined | null) => {
-        if (value === undefined || value === null) return 'N/A';
-        return value === 0 || value === '0' || String(value).toLowerCase() === 'nil' ? 'Free' : `₹${value}`;
-    };
+    const { feeDetails, isStructuredFee, hasFees } = getFeeDetails(details);
 
-    // Category-wise fee details (supporting both feeBreakdown and applicationFeeDetails)
-    const feeDetails = details.feeBreakdown || details.applicationFeeDetails;
-    const isStructuredFee = !!(feeDetails && typeof feeDetails === 'object' && 'rows' in feeDetails && Array.isArray((feeDetails as any).rows));
-    const hasFees = feeDetails && (
-        isStructuredFee 
-            ? ((feeDetails as any).rows.length > 0)
-            : (Object.keys(feeDetails).length > 0)
-    );
-
-    // Group categories with identical formatted fee amounts
-    const groupedFees = React.useMemo(() => {
-        if (!feeDetails || isStructuredFee) return [];
-        const groups: { [amount: string]: string[] } = {};
-        Object.entries(feeDetails).forEach(([category, amount]) => {
-            if (amount && typeof amount === 'object') return;
-            const formatted = formatFee(amount as any);
-            if (!groups[formatted]) {
-                groups[formatted] = [];
-            }
-            groups[formatted].push(category);
-        });
-        return Object.entries(groups);
-    }, [feeDetails, isStructuredFee]);
+    const groupedFees = React.useMemo(() => groupFeesByAmount(feeDetails, isStructuredFee), [feeDetails, isStructuredFee]);
 
     const education = details.eligibilityDetails?.education || [];
-    const ageLabel = details.eligibilityDetails?.age
-        ? `${details.eligibilityDetails.age.min ?? details.ageMin ?? '?'} - ${details.eligibilityDetails.age.max ?? details.ageMax ?? '?'} Years`
-        : details.ageMin != null || details.ageMax != null
-            ? `${details.ageMin ?? '?'} - ${details.ageMax ?? '?'} Years`
-            : null;
+    const ageLabel = getAgeLabel(details);
 
-    // Safe parsing for array data types in Json fields
-    // Normalize vacancyBreakdown to the generic { columns, rows } contract.
-    // Handles both the new shape and legacy array-of-objects.
-    const vacancyTableData = React.useMemo(() => {
-        const raw = details.vacancyBreakdown as any;
-        if (!raw) return null;
-        // New shape: { columns: string[], rows: any[][], notes?: string }
-        if (raw && !Array.isArray(raw) && Array.isArray(raw.columns) && Array.isArray(raw.rows)) {
-            return raw as { columns: string[]; rows: (string | number)[][]; notes?: string };
-        }
-        // Legacy shape: array of objects — auto-derive columns from first item's keys
-        if (Array.isArray(raw) && raw.length > 0) {
-            const keys = Object.keys(raw[0]);
-            const columns = keys.map((k) => k.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase()).trim());
-            const rows = raw.map((item: any) => keys.map((k) => item[k] ?? '-'));
-            return { columns, rows };
-        }
-        return null;
-    }, [details.vacancyBreakdown]);
+    const examLanguagesLabel = getExamLanguagesLabel(details);
 
-    const isHeavyTable = React.useMemo(() => {
-        if (!vacancyTableData) return false;
-        const colMaxLens = vacancyTableData.columns.map((col, colIdx) => {
-            const rowLens = vacancyTableData.rows.map(row => {
-                const cellVal = row[colIdx];
-                return cellVal != null ? String(cellVal).length : 0;
-            });
-            return Math.max(col.length, ...rowLens);
-        });
-        const totalWidth = colMaxLens.reduce((sum, len) => sum + len, 0);
-        return totalWidth > 65;
-    }, [vacancyTableData]);
+    const vacancyTableData = React.useMemo(() => normalizeVacancyTableData(details), [details.vacancyBreakdown]);
+
+    const isHeavyTable = React.useMemo(() => isHeavyVacancyTable(vacancyTableData), [vacancyTableData]);
 
     const examStagesList = Array.isArray(details.examStages)
         ? (details.examStages as unknown as GovernmentExamStage[])
         : [];
 
-    // Mapping important dates timeline
-    const timelineEvents = (Array.isArray(details.importantDates) ? details.importantDates : []).map((d: any) => ({
-        label: d.label || d.title || 'Event',
-        date: d.date ? formatDate(d.date) : 'TBA',
-        description: d.description || d.notes || '',
-    }));
+    const timelineEvents = getTimelineEvents(details);
 
-    // Mapping age relaxation rules
-    const hasAnyRelaxationNotes = (Array.isArray(details.ageRelaxationRules) ? details.ageRelaxationRules : []).some(
-        (r: any) => r.notes && r.notes.trim() !== '' && r.notes.trim() !== '-'
-    );
+    const hasAnyRelaxationNotes = hasRelaxationNotes(details);
 
-    const relaxationColumns: ColumnDef<StockFeatures, any, any>[] = hasAnyRelaxationNotes
+    const relaxationColumns: ColumnDef<StockFeatures, RelaxationRow, unknown>[] = hasAnyRelaxationNotes
         ? [
             { accessorKey: "category", header: "Category", enableSorting: false },
             { accessorKey: "relaxation", header: "Age Relaxation", enableSorting: false },
@@ -506,11 +168,11 @@ export function GovernmentJobDetailView({
             { accessorKey: "relaxation", header: "Age Relaxation", enableSorting: false },
           ];
 
-    const relaxationData = (Array.isArray(details.ageRelaxationRules) ? details.ageRelaxationRules : []).map((r: any) => {
+    const relaxationData = (Array.isArray(details.ageRelaxationRules) ? details.ageRelaxationRules : []).map((r) => {
         const category = r.category || '-';
         const relaxation = r.relaxationYears ? `+ ${r.relaxationYears} Years` : (r.relaxation || '-');
         const notes = r.notes || '-';
-        const rowData: any = {
+        const rowData: RelaxationRow = {
             category: <span className="font-medium text-foreground text-sm" key="cat">{category}</span>,
             relaxation: <span className="text-muted-foreground text-sm" key="years">{relaxation}</span>,
         };
@@ -521,20 +183,20 @@ export function GovernmentJobDetailView({
     });
 
     // Mapping exam pattern syllabus tabs
-    const syllabusTabs = (Array.isArray(details.examPattern?.tiers) ? details.examPattern.tiers : []).map((tier: any, index: number) => {
-        const subjectsColumns: ColumnDef<StockFeatures, any, any>[] = [
+    const syllabusTabs = (Array.isArray(details.examPattern?.tiers) ? details.examPattern.tiers : []).map((tier, index) => {
+        const subjectsColumns: ColumnDef<StockFeatures, SyllabusSubjectRow, unknown>[] = [
             { accessorKey: "subject", header: "Subject", enableSorting: false },
             { accessorKey: "questions", header: "Questions", enableSorting: false },
             { accessorKey: "marks", header: "Marks", enableSorting: false },
             { accessorKey: "duration", header: "Duration", enableSorting: false },
             { accessorKey: "syllabus", header: "Syllabus", enableSorting: false },
         ];
-        const subjectsData = (Array.isArray(tier.subjects) ? tier.subjects : []).map((s: any) => ({
+        const subjectsData = (Array.isArray(tier.subjects) ? tier.subjects : []).map((s) => ({
             subject: <div className="font-medium text-foreground text-sm min-w-36 md:min-w-48" key="name">{s.name}</div>,
             questions: <span className="text-muted-foreground text-sm whitespace-nowrap" key="q">{s.questions ?? '-'}</span>,
             marks: <span className="text-muted-foreground text-sm whitespace-nowrap" key="m">{s.marks ?? '-'}</span>,
             duration: <span className="text-muted-foreground text-sm whitespace-nowrap" key="time">{s.sectionTimeMinutes ? `${s.sectionTimeMinutes} Mins` : '-'}</span>,
-            syllabus: <SyllabusCell topics={s.syllabus} key="syll" />,
+            syllabus: <SyllabusCell topics={s.syllabus ?? []} key="syll" />,
         }));
 
         const tabContent = (
@@ -586,107 +248,16 @@ export function GovernmentJobDetailView({
         };
     });
 
-    const getTightDescription = (desc?: string) => {
-        if (!desc) return '';
-        const sentences = desc.split(/(?<=\.)\s+/);
-        if (sentences.length > 0) {
-            return sentences[0] + '.';
-        }
-        return desc;
-    };
+    const validRequiredDocuments = React.useMemo(() => getValidRequiredDocuments(details), [details.requiredDocuments]);
 
-    const getStageSubLabel = (stageName: string, qualifying?: boolean) => {
-        const name = stageName.toLowerCase();
-        if (name.includes('tier 1') || name.includes('tier i') || name.includes('phase 1') || name.includes('phase i')) {
-            return 'Objective CBT';
-        }
-        if (name.includes('tier 2') || name.includes('tier ii') || name.includes('phase 2') || name.includes('phase ii')) {
-            return 'Merit Determining Stage';
-        }
-        if (name.includes('document verification') || name.includes('dv')) {
-            return 'Final Eligibility Check';
-        }
-        return qualifying ? 'Qualifying Stage' : 'Merit Determining Stage';
-    };
-
-    const parseInstructions = (text?: string) => {
-        if (!text) return [];
-        return text
-            .split(/(?<=\.)\s+/)
-            .map(s => s.trim())
-            .filter(s => s.length > 0 && s !== '.');
-    };
-
-    // Filter documents checklist to avoid empty layouts
-    const validRequiredDocuments = React.useMemo(() => {
-        return (Array.isArray(details.requiredDocuments) ? details.requiredDocuments : []).filter((doc: string) => doc && doc.trim() !== "");
-    }, [details.requiredDocuments]);
-
-    const validRequiredDocumentDetails = React.useMemo(() => {
-        return Array.isArray(details.requiredDocumentDetails)
-            ? (details.requiredDocumentDetails as any[]).filter((doc: any) => doc && doc.name && doc.name.trim() !== "")
-            : [];
-    }, [details.requiredDocumentDetails]);
+    const validRequiredDocumentDetails = React.useMemo(() => getValidRequiredDocumentDetails(details), [details.requiredDocumentDetails]);
 
     const instructionBullets = parseInstructions(details.importantInstructions);
 
-    const { documents, instructions } = React.useMemo(() => {
-        const title = opp.title.toLowerCase();
-        
-        // SSC CGL specific overrides
-        if (title.includes('ssc') && (title.includes('cgl') || title.includes('combined graduate level'))) {
-            return {
-                documents: [
-                    'Graduation Marksheet (or equivalent degree certificate)',
-                    'Valid Photo ID Proof (Aadhaar, PAN, Voter ID, etc.)',
-                    'Category Certificate (SC/ST/OBC/EWS, if applicable)',
-                    'Scanned Photograph (Recent passport-size, clear background)',
-                    'Scanned Signature (Sign in black ink on white paper)',
-                    '10th & 12th Class Marksheets (for DOB & board proof)',
-                    'PwD Certificate (if claiming disability reservation)'
-                ],
-                instructions: [
-                    'One-Time Registration (OTR) is mandatory on the new SSC website.',
-                    'Live photo capture required using a webcam or smartphone camera.',
-                    'Verify all details carefully before final submission (No changes allowed after lock).',
-                    'Ensure signature file matches the exact 1–12 KB size limit.',
-                    'Obtain category certificates before the specified cutoff/closing date.'
-                ]
-            };
-        }
-
-        // Clean fallback
-        const cleanDocs = validRequiredDocuments.map((doc: string) => {
-            let clean = doc;
-            if (clean.toLowerCase().includes('signature (')) {
-                clean = 'Scanned Signature';
-            } else if (clean.toLowerCase().includes('photograph (')) {
-                clean = 'Scanned Photograph';
-            } else if (clean.toLowerCase().includes('id proof (')) {
-                clean = 'Valid ID Proof';
-            }
-            return clean;
-        });
-
-        const defaultDocs = cleanDocs.length > 0 ? cleanDocs : [
-            'Graduation Marksheet',
-            'Valid ID Proof',
-            'Category Certificate',
-            'Photograph',
-            'Signature'
-        ];
-
-        const defaultInstructions = instructionBullets.length > 0 ? instructionBullets : [
-            'OTR (One-Time Registration) mandatory',
-            'Capture live photo if required by portal',
-            'Verify details before final submit'
-        ];
-
-        return {
-            documents: defaultDocs,
-            instructions: defaultInstructions
-        };
-    }, [opp.title, validRequiredDocuments, instructionBullets]);
+    const { documents, instructions } = React.useMemo(
+        () => getDocumentsAndInstructions(opp.title, validRequiredDocuments, instructionBullets),
+        [opp.title, validRequiredDocuments, instructionBullets]
+    );
 
     const applicationStatus = details.applicationStatus as string | undefined;
 
@@ -972,7 +543,7 @@ export function GovernmentJobDetailView({
                 <div className="space-y-2 text-sm">
                     {isStructuredFee ? (
                         <>
-                            {((feeDetails as any).rows as Array<{ category: string; amount: string | number }>).map((row, idx) => (
+                            {((feeDetails as StructuredFeeDetails).rows).map((row, idx) => (
                                 <div key={idx} className="flex justify-between items-center bg-muted/10 border border-border/50 p-2.5 rounded-lg text-sm leading-snug">
                                     <span className="text-xs font-semibold text-muted-foreground leading-normal pr-4">{row.category}</span>
                                     <span className="font-bold text-foreground shrink-0">
@@ -981,18 +552,18 @@ export function GovernmentJobDetailView({
                                 </div>
                             ))}
                             {/* Notes / Payment modes */}
-                            {((feeDetails as any).notes || ((feeDetails as any).paymentModes && (feeDetails as any).paymentModes.length > 0)) && (
+                            {(((feeDetails as StructuredFeeDetails).notes) || ((feeDetails as StructuredFeeDetails).paymentModes && ((feeDetails as StructuredFeeDetails).paymentModes?.length ?? 0) > 0)) && (
                                 <div className="pt-2.5 border-t border-border/50 space-y-2 text-xs text-muted-foreground font-medium">
-                                    {(feeDetails as any).notes && (
+                                    {(feeDetails as StructuredFeeDetails).notes && (
                                         <div>
                                             <p className="font-semibold text-foreground/80 uppercase text-xs tracking-wider mb-0.5">Notes</p>
-                                            <p className="text-foreground/70">{cleanAsteriskPrefix((feeDetails as any).notes)}</p>
+                                            <p className="text-foreground/70">{cleanAsteriskPrefix((feeDetails as StructuredFeeDetails).notes ?? '')}</p>
                                         </div>
                                     )}
-                                    {(feeDetails as any).paymentModes && (feeDetails as any).paymentModes.length > 0 && (
+                                    {(feeDetails as StructuredFeeDetails).paymentModes && ((feeDetails as StructuredFeeDetails).paymentModes?.length ?? 0) > 0 && (
                                         <div>
                                             <p className="font-semibold text-foreground/80 uppercase text-xs tracking-wider mb-0.5">Payment Modes</p>
-                                            <p className="text-foreground/70">{cleanAsteriskPrefix((feeDetails as any).paymentModes.join(', '))}</p>
+                                            <p className="text-foreground/70">{cleanAsteriskPrefix(((feeDetails as StructuredFeeDetails).paymentModes ?? []).join(', '))}</p>
                                         </div>
                                     )}
                                 </div>
@@ -1077,7 +648,7 @@ export function GovernmentJobDetailView({
                         "grid gap-3",
                         isLeft ? "grid-cols-1 sm:grid-cols-2 md:grid-cols-3" : "grid-cols-1"
                     )}>
-                        {details.selectionStages.map((stage: any, index: number) => {
+                        {details.selectionStages.map((stage, index) => {
                             const stageName = typeof stage === 'string' ? stage : stage.name;
                             const stageQualifying = typeof stage === 'string' ? undefined : stage.qualifying;
                             const stageDesc = typeof stage === 'string' ? undefined : (stage.description || stage.notes);
@@ -1117,7 +688,7 @@ export function GovernmentJobDetailView({
                             "grid gap-3",
                             isLeft ? "grid-cols-1 sm:grid-cols-2 md:grid-cols-3" : "grid-cols-1"
                         )}>
-                            {details.skillTests.map((test: any, idx: number) => (
+                            {details.skillTests.map((test, idx) => (
                                 <div key={idx} className="bg-muted/10 border border-border/40 p-3 rounded-lg flex flex-col justify-between">
                                     <div className="flex items-start justify-between gap-3">
                                         <p className="font-semibold text-foreground text-sm">{test.name}</p>
@@ -1148,7 +719,9 @@ export function GovernmentJobDetailView({
     };
 
     const renderPhysicalStandards = (isLeft: boolean) => {
-        const showPhysical = details.physicalStandards && (details.physicalStandards.notes || (details.physicalStandards.applicablePosts && Array.isArray(details.physicalStandards.applicablePosts) && details.physicalStandards.applicablePosts.length > 0));
+        const physicalStandards = details.physicalStandards;
+        if (!physicalStandards) return null;
+        const showPhysical = physicalStandards && (physicalStandards.notes || (physicalStandards.applicablePosts && Array.isArray(physicalStandards.applicablePosts) && physicalStandards.applicablePosts.length > 0));
         if (!showPhysical) return null;
 
         return (
@@ -1163,11 +736,11 @@ export function GovernmentJobDetailView({
                     </h3>
                 </div>
                 <div className="space-y-3 text-xs leading-relaxed text-muted-foreground font-medium">
-                    {details.physicalStandards.applicablePosts && Array.isArray(details.physicalStandards.applicablePosts) && details.physicalStandards.applicablePosts.length > 0 && (
+                    {physicalStandards.applicablePosts && Array.isArray(physicalStandards.applicablePosts) && physicalStandards.applicablePosts.length > 0 && (
                         <div>
                             <p className="font-bold text-foreground uppercase text-xs tracking-wider mb-1">Applicable Posts</p>
                             <div className="flex flex-wrap gap-1">
-                                {details.physicalStandards.applicablePosts.map((post: string, idx: number) => (
+                                {physicalStandards.applicablePosts.map((post: string, idx: number) => (
                                     <span key={idx} className="bg-muted border border-border px-2 py-0.5 rounded font-medium text-xs text-foreground">
                                         {post}
                                     </span>
@@ -1175,10 +748,10 @@ export function GovernmentJobDetailView({
                             </div>
                         </div>
                     )}
-                    {details.physicalStandards.notes && (
+                    {physicalStandards.notes && (
                         <div>
                             <p className="font-bold text-foreground uppercase text-xs tracking-wider mb-0.5">Physical / Medical Notes</p>
-                            <p className="text-foreground/90 text-sm leading-relaxed">{details.physicalStandards.notes}</p>
+                            <p className="text-foreground/90 text-sm leading-relaxed">{physicalStandards.notes}</p>
                         </div>
                     )}
                 </div>
@@ -1292,17 +865,17 @@ export function GovernmentJobDetailView({
                             <TableBody >
                                 {([
                                     ['Conducting Body', details.recruitingBody || details.organization || opp.company],
-                                    ['Total Vacancies', (details as any).totalVacancies ? Number((details as any).totalVacancies).toLocaleString() : null],
+                                    ['Total Vacancies', details.totalVacancies ? Number(details.totalVacancies).toLocaleString() : null],
                                     ['Apply Online', parsedStartDate !== 'To Be Announced' || parsedEndDate !== 'To Be Announced' ? `${parsedStartDate} — ${parsedEndDate}` : null],
                                     ['Exam Date', parsedExamDate !== 'To Be Announced' ? parsedExamDate : null],
-                                    ['Eligibility', (details as any).minimumQualification || (education.length > 0 ? ((education[0] as any)?.requirement || (education[0] as any)?.degree) : null)],
+                                    ['Eligibility', details.minimumQualification || (education.length > 0 && education[0] != null && typeof education[0] === 'object' ? (education[0].requirement || education[0].degree) : null)],
                                     ['Age Limit', ageLabel],
                                     ['Apply Mode', details.applicationMode || 'Online'],
-                                    ['Exam Languages', details.extraMetadata?.languages || details.extraMetadata?.examLanguages ? (Array.isArray(details.extraMetadata.languages || details.extraMetadata.examLanguages) ? (details.extraMetadata.languages || details.extraMetadata.examLanguages).join(', ') : String(details.extraMetadata.languages || details.extraMetadata.examLanguages)) : null],
+                                    ['Exam Languages', examLanguagesLabel],
                                     ['Selection Process', Array.isArray(details.selectionStages) && details.selectionStages.length > 0
-                                        ? details.selectionStages.map((s: any) => typeof s === 'string' ? s : s.name).join(' · ')
+                                        ? details.selectionStages.map((s) => typeof s === 'string' ? s : s.name).join(' · ')
                                         : null],
-                                    ['Official Website', details.officialWebsiteUrl || (opp as any).companyWebsite],
+                                    ['Official Website', details.officialWebsiteUrl || opp.companyWebsite],
                                 ] as [string, string | null | undefined][]).filter(([, val]) => val).map(([label, value], idx) => (
                                     <TableRow key={idx} className={idx % 2 === 0 ? '' : ''}>
                                         <TableCell >{label}</TableCell>
@@ -1395,7 +968,7 @@ export function GovernmentJobDetailView({
                                         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Career Path & Promotion Opportunities</p>
                                         {Array.isArray(growthData) ? (
                                             <div className="flex flex-wrap items-center gap-2 pt-1">
-                                                {stages.map((stage: string, idx: number) => (
+                                                {stages.map((stage, idx) => (
                                                     <React.Fragment key={idx}>
                                                         <span className="px-3 py-1.5 text-xs font-semibold bg-muted border border-border/50 rounded-lg text-foreground">
                                                             {stage}
@@ -1428,7 +1001,7 @@ export function GovernmentJobDetailView({
                                 <div className="space-y-3">
                                     {Array.isArray(highlights) ? (
                                         <ul className="list-disc list-inside space-y-2 text-sm text-muted-foreground leading-relaxed">
-                                            {highlightsList.map((highlight: string, idx: number) => (
+                                            {highlightsList.map((highlight, idx) => (
                                                 <li key={idx} className="marker:text-primary"><span className="text-foreground/90 font-semibold">{highlight}</span></li>
                                             ))}
                                         </ul>
@@ -1453,7 +1026,7 @@ export function GovernmentJobDetailView({
                                 <div className="space-y-3">
                                     {Array.isArray(tips) ? (
                                         <ul className="list-disc list-inside space-y-2 text-sm text-muted-foreground leading-relaxed">
-                                            {tipsList.map((tip: string, idx: number) => (
+                                            {tipsList.map((tip, idx) => (
                                                 <li key={idx} className="marker:text-primary"><span className="text-foreground/90 font-semibold">{tip}</span></li>
                                             ))}
                                         </ul>
@@ -1554,7 +1127,7 @@ export function GovernmentJobDetailView({
                                     ? "grid-cols-1"
                                     : "grid-cols-1 md:grid-cols-2"
                             )}>
-                                {details.qualificationDetails.map((q: any, idx: number) => (
+                                {details.qualificationDetails.map((q, idx) => (
                                     <div key={idx} className="bg-muted/10 border border-border/40 p-3 rounded-lg flex flex-col gap-1 justify-between">
                                         <p className="text-sm font-semibold text-foreground">{q.post || q.postName}</p>
                                         <p className="text-sm text-muted-foreground leading-relaxed mt-1">{q.requirement || q.qualification}</p>
@@ -1580,7 +1153,7 @@ export function GovernmentJobDetailView({
                                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Required Documents</p>
                                     <div className="space-y-2.5">
                                         {validRequiredDocumentDetails.length > 0 ? (
-                                            validRequiredDocumentDetails.map((doc: any, idx: any) => (
+                                            validRequiredDocumentDetails.map((doc, idx) => (
                                                 <div key={idx} className="bg-muted/10 border border-border/45 p-3 rounded-lg flex flex-col justify-between space-y-1">
                                                     <div className="flex items-start justify-between gap-3">
                                                         <p className="font-semibold text-foreground leading-snug">{doc.name}</p>
@@ -1597,7 +1170,7 @@ export function GovernmentJobDetailView({
                                                 </div>
                                             ))
                                         ) : (
-                                            documents.map((doc: any, idx: any) => (
+                                            documents.map((doc, idx) => (
                                                 <div key={idx} className="flex items-start gap-2 text-sm text-muted-foreground leading-relaxed">
                                                     <span className="text-primary mt-0.5 shrink-0 font-extrabold text-sm leading-none">•</span>
                                                     <span className="text-foreground">{doc}</span>
@@ -1611,7 +1184,7 @@ export function GovernmentJobDetailView({
                                 <div className="space-y-3">
                                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Important Instructions</p>
                                     <div className="space-y-2.5">
-                                        {instructions.map((bullet: any, idx: any) => (
+                                        {instructions.map((bullet, idx) => (
                                             <div key={idx} className="flex items-start gap-2 text-sm text-muted-foreground leading-relaxed">
                                                 <span className="text-primary mt-0.5 shrink-0 font-extrabold text-sm leading-none">•</span>
                                                 <span className="text-foreground/90 font-semibold">{bullet}</span>
@@ -1696,7 +1269,7 @@ export function GovernmentJobDetailView({
                     )}
 
                     {(() => {
-                        const steps = ((details as any).applicationProcess || (details.extraMetadata as any)?.applicationProcess) as string[] | undefined;
+                        const steps = details.applicationProcess || details.extraMetadata?.applicationProcess;
                         if (!steps || !Array.isArray(steps) || steps.length === 0) return null;
                         return (
                             <div className="bg-card border border-border rounded-xl p-4 shadow-sm space-y-3">
@@ -1767,7 +1340,7 @@ export function GovernmentJobDetailView({
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody >
-                                        {(postWiseSalary as any[]).map((row: any, idx: number) => (
+                                        {postWiseSalary.map((row, idx) => (
                                             <TableRow key={idx}>
                                                 <TableCell >{row.post}</TableCell>
                                                 <TableCell >{row.payLevel}</TableCell>
@@ -1794,17 +1367,17 @@ export function GovernmentJobDetailView({
                                 <h3 className="text-base font-semibold text-foreground">Previous Year Cut-off Marks</h3>
                             </div>
                             <div className="space-y-6">
-                                {(cutOffData as any[]).map((tierData: any, tIdx: number) => (
+                                {cutOffData.map((tierData, tIdx) => (
                                     <div key={tIdx} className="space-y-2">
                                         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                                             {tierData.year} — {tierData.tier || 'Tier 1'}
                                         </p>
                                         {Array.isArray(tierData.data) && tierData.data.length > 0 && (() => {
                                             // Group by post
-                                            const posts = [...new Set((tierData.data as any[]).map((r: any) => r.post))];
-                                            const categories = [...new Set((tierData.data as any[]).map((r: any) => r.category))];
+                                            const posts = [...new Set((tierData.data ?? []).map((r) => r.post))];
+                                            const categories = [...new Set((tierData.data ?? []).map((r) => r.category))];
                                             const getMarks = (cat: string, post: string) => {
-                                                const match = (tierData.data as any[]).find((r: any) => r.category === cat && r.post === post);
+                                                const match = (tierData.data ?? []).find((r) => r.category === cat && r.post === post);
                                                 return match ? Number(match.marks).toFixed(2) : '—';
                                             };
                                             return (
@@ -1846,7 +1419,7 @@ export function GovernmentJobDetailView({
                                 <h3 className="text-base font-semibold text-foreground">Important Rules & Policies</h3>
                             </div>
                             <div className="space-y-4 text-sm leading-relaxed text-muted-foreground">
-                                {Object.entries(examRules).map(([title, ruleText]: [string, any]) => {
+                                {Object.entries(examRules).map(([title, ruleText]) => {
                                     const formattedTitle = title.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
                                     return (
                                         <div key={title} className="space-y-1">
@@ -1867,7 +1440,7 @@ export function GovernmentJobDetailView({
                                 <h3 className="text-base font-semibold text-foreground">Exam Centers by Region</h3>
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                                {examRegions.map((reg: any, idx: number) => (
+                                {examRegions.map((reg, idx) => (
                                     <div key={idx} className="bg-muted/10 border border-border/40 p-3.5 rounded-lg flex flex-col gap-1.5 justify-between">
                                         <div>
                                             <p className="font-bold text-foreground text-sm">{reg.region}</p>
@@ -1895,8 +1468,8 @@ export function GovernmentJobDetailView({
             )}
 
             {/* FAQ Section */}
-            {details.extraMetadata?.faq && Array.isArray(details.extraMetadata.faq) && (details.extraMetadata.faq as any[]).length > 0 && (
-                <FaqAccordion faqs={details.extraMetadata.faq as Array<{question?: string; q?: string; answer?: string; a?: string}>} />
+            {details.extraMetadata?.faq && Array.isArray(details.extraMetadata.faq) && details.extraMetadata.faq.length > 0 && (
+                <FaqAccordion faqs={details.extraMetadata.faq} />
             )}
         </div>
     );

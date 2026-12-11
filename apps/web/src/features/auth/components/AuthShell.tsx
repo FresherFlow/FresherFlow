@@ -24,13 +24,12 @@ interface AuthShellProps {
 export function AuthShell({ left, children }: AuthShellProps) {
     return (
         <div className="flex h-full min-h-0 flex-1 justify-center overflow-y-auto bg-background p-4 lg:items-center lg:overflow-hidden lg:ff-shell-gutter xl:px-10 lg:py-8">
-            <div className="relative m-auto w-full max-w-md animate-in fade-in duration-300 border border-transparent bg-transparent lg:h-150 lg:max-w-5xl lg:ff-shell-max-h lg:overflow-hidden lg:rounded-4xl lg:border-border lg:bg-background lg:shadow-lg">
+            <div className="relative m-auto w-full max-w-md rounded-2xl border border-border-strong bg-card shadow-sm lg:h-150 lg:max-w-5xl lg:ff-shell-max-h lg:overflow-hidden">
                 <div className="hidden absolute right-4 top-4 z-10 lg:block lg:right-6 lg:top-6">
                     <ThemeSwitcher />
                 </div>
                 <div className="lg:grid lg:h-full lg:min-h-0 lg:ff-auth-split">
-                    <div className="relative hidden min-h-0 w-full flex-col gap-6 overflow-hidden border-r border-border bg-background p-8 lg:flex">
-                        <div aria-hidden className="pointer-events-none absolute inset-0 opacity-40 ff-dot-grid" />
+                    <div className="relative hidden min-h-0 w-full flex-col gap-6 overflow-hidden border-r border-border bg-surface-sunken p-8 lg:flex">
                         <Link
                             href="/"
                             aria-label="FresherFlow home"
@@ -41,7 +40,7 @@ export function AuthShell({ left, children }: AuthShellProps) {
                         </Link>
                         <div className="relative flex min-h-0 flex-1 flex-col justify-center overflow-hidden">{left}</div>
                     </div>
-                    <div id="auth-panel" className="relative flex min-h-0 w-full flex-col gap-6 overflow-y-auto overscroll-contain rounded-3xl bg-card px-7 pb-7 pt-6 lg:h-full lg:ff-shell-max-h lg:justify-start lg:rounded-none lg:bg-muted/30 lg:p-10">
+                    <div id="auth-panel" className="relative flex min-h-0 w-full flex-col gap-6 overflow-y-auto overscroll-contain px-7 pb-7 pt-6 lg:h-full lg:ff-shell-max-h lg:justify-start lg:p-10">
                         {children}
                     </div>
                 </div>

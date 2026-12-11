@@ -12,7 +12,7 @@ import { startRouteTrace } from '@/lib/routeMetrics';
 // which marks the feed tags stale, and the next request regenerates this
 // page once. A worker sweep re-sends those tags if that call was lost.
 // A number here would make every visitor and crawler pay for a full render.
-export const revalidate = 3600;
+export const revalidate = false;
 
 export const metadata: Metadata = {
     // 38 chars base + 13-char " | FresherFlow" template = 51 total (50-60).

@@ -1,4 +1,4 @@
-import type { Opportunity } from '@fresherflow/types';
+import type { FeedOpportunityRow } from '@fresherflow/types';
 import { isGovernmentOpportunity, isInternshipOpportunity } from '@/features/jobs/utils/walkinMapUtils';
 
 const HIDDEN_SALARY_PATTERNS = [
@@ -99,7 +99,7 @@ export const normalizeSalaryInput = (raw?: SalaryPrimitive): string | null => {
     return numeric >= 100000 ? normalizeLpa(numeric) : normalizeMonthly(numeric);
 };
 
-export const getOpportunityDisplaySalary = (opportunity: Opportunity): string | null => {
+export const getOpportunityDisplaySalary = (opportunity: FeedOpportunityRow): string | null => {
     // If salaryRange is already a human-readable string (e.g., "3 LPA", "6-8 LPA", "25k/month"),
     // prefer it directly — it was set by admin and is the source of truth.
     const rawRange = opportunity.salaryRange || opportunity.stipend;

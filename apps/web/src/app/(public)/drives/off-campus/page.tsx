@@ -1,57 +1,18 @@
-import { Metadata } from 'next';
-import CategoryPage from '@/features/jobs/components/CategoryPage';
-import { fetchFeedIndex } from '@/lib/api/feedServer';
-import { FEED_PAGE_SIZE } from '@/lib/utils/feedPageSize';
-import { toOpportunityCardDTO } from '@fresherflow/types';
+import { buildCategoryMetadata, CategoryFeedPage } from '@/features/jobs/components/CategoryFeedPage';
 import { matchesFeedType } from '@/features/jobs/utils/walkinMapUtils';
 
-// No timer, by design — see `lib/api/feedCache.ts` for the full policy.
-// Freshness arrives when the API says so: a rebuild calls /api/revalidate,
-// which marks the feed tags stale, and the next request regenerates this
-// page once. A worker sweep re-sends those tags if that call was lost.
-// A number here would make every visitor and crawler pay for a full render.
-export const revalidate = 3600;
+export const revalidate = false;
 
-export const metadata: Metadata = {
+export const metadata = buildCategoryMetadata({
     title: 'Off-Campus Drives for Freshers in India',
     description:
         'Off-campus hiring drives open to freshers across India — eligibility, registration deadlines and direct apply links.',
-    alternates: {
-        canonical: '/drives/off-campus',
-    },
-    openGraph: {
-        title: 'Off-Campus Drives for Freshers in India',
-        description:
-            'Off-campus hiring drives open to freshers, with eligibility, deadlines and apply links.',
-        type: 'website',
-        images: [
-            {
-                url: '/main.png',
-                width: 1200,
-                height: 630,
-                alt: 'Off-campus drives on FresherFlow',
-            },
-        ],
-    },
-    twitter: {
-        card: 'summary_large_image',
-        title: 'Off-Campus Drives for Freshers in India',
-        description:
-            'Off-campus hiring drives open to freshers, with eligibility, deadlines and apply links.',
-        images: ['/main.png'],
-    },
-};
+    socialDescription:
+        'Off-campus hiring drives open to freshers, with eligibility, deadlines and apply links.',
+    canonical: '/drives/off-campus',
+    imageAlt: 'Off-campus drives on FresherFlow',
+});
 
-export default async function OffCampusDrivesPage() {
-    const feed = await fetchFeedIndex();
-    const opps = (feed?.opportunities || []).filter((o) => matchesFeedType(o, 'OFF_CAMPUS'));
-    const initialData = opps.length
-        ? {
-              opportunities: opps.slice(0, FEED_PAGE_SIZE).map(toOpportunityCardDTO) as any,
-              total: opps.length,
-              cachedAt: new Date(feed?.generatedAt || Date.now()).getTime(),
-          }
-        : null;
-
-    return <CategoryPage type="OFF_CAMPUS" initialData={initialData} />;
+export default function OffCampusDrivesPage() {
+    return <CategoryFeedPage type="OFF_CAMPUS" matches={(o) => matchesFeedType(o, 'OFF_CAMPUS')} />;
 }

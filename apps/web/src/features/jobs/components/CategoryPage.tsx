@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense } from 'react';
-import { Opportunity } from '@fresherflow/types';
+import type { FeedOpportunityRow } from '@fresherflow/types';
 import type { CategoryFeedType } from '@/features/jobs/utils/walkinMapUtils';
 import { FeedPageSkeleton } from '@/features/jobs/components/OpportunitySkeletons';
 import { useCategoryPageState } from '@/features/jobs/hooks/useCategoryPageState';
@@ -9,8 +9,8 @@ import { CategoryPageView } from '@/features/jobs/components/CategoryPageView';
 
 interface CategoryPageProps {
     type: CategoryFeedType | null;
-    initialData?: { opportunities: Opportunity[]; total: number; cachedAt?: number } | null;
-    initialFilters?: Partial<import('@/features/jobs/components/JobFilterBar').FilterBarFilters>;
+    initialData?: { opportunities: FeedOpportunityRow[]; total: number; cachedAt?: number } | null;
+    initialFilters?: Partial<import('@/features/jobs/components/filterTypes').FilterBarFilters>;
     canonicalRedirect?: boolean;
     customTitle?: string;
     topContent?: React.ReactNode;

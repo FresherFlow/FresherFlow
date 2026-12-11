@@ -70,7 +70,7 @@ export function DiscoveryWorkspace() {
 
  const [engineStatus, setEngineStatus] = useState<'online' | 'offline' | 'loading'>('loading');
  const [enginePlugins, setEnginePlugins] = useState(0);
- const [stats, setStats] = useState<any>(null);
+ const [stats, setStats] = useState<TelemetryStats | null>(null);
  
  const [allPlugins, setAllPlugins] = useState<PluginEntry[]>([]);
  const [allTargets, setAllTargets] = useState<IngestionTarget[]>([]);
@@ -150,7 +150,7 @@ export function DiscoveryWorkspace() {
  };
 
   async function runCompany(target: IngestionTarget, dryRun = false) {
-    setRunResults(prev => ({ ...prev, [target.slug]: { running: true } as any }));
+    setRunResults(prev => ({ ...prev, [target.slug]: { running: true } as unknown as RunResult & { running?: boolean } }));
     const startTime = new Date().toISOString();
     try {
       const res = await adminApi.runIngestionTarget({
@@ -170,7 +170,7 @@ export function DiscoveryWorkspace() {
         setDryRunModal({ open: true, jobs: result.jobs, company: target.company });
       }
     } catch (e) {
-      setRunResults(prev => ({ ...prev, [target.slug]: { status: 'ERROR', error: String(e), running: false } as any }));
+      setRunResults(prev => ({ ...prev, [target.slug]: { status: 'ERROR', error: String(e), running: false } as unknown as RunResult & { running?: boolean } }));
     }
   }
 

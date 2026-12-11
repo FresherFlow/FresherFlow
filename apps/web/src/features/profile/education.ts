@@ -37,6 +37,26 @@ export function buildCollegeSearchUrl(nameQuery: string, state: string): string 
     return `/api/colleges/search?${params.toString()}`;
 }
 
+/**
+ * Fetch one college-search page for a URL from `buildCollegeSearchUrl`.
+ *
+ * Contract (so each caller keeps its own handling): resolves `[]` on a
+ * non-OK response, lets network/abort/JSON-parse failures reject to the
+ * caller, and resolves `[]` for a non-array 200 body (the route contract
+ * is a top-level array; this was ProfileEditor's guard, now shared).
+ * Debounce, loading state, abort handling and the null-URL case stay with
+ * the callers — they differ there on purpose.
+ */
+export async function fetchCollegeSearchResults(
+    url: string,
+    signal?: AbortSignal,
+): Promise<CollegeItem[]> {
+    const response = await fetch(url, { signal });
+    if (!response.ok) return [];
+    const list: unknown = await response.json();
+    return Array.isArray(list) ? (list as CollegeItem[]) : [];
+}
+
 export interface EducationTimelineItem {
     title: string;
     sub?: string | null;

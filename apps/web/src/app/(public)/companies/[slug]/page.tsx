@@ -5,14 +5,15 @@ import { startRouteTrace } from '@/lib/routeMetrics';
 import CompanyLogo from '@/features/companies/components/CompanyLogo';
 import { SITE_URL, CDN_URL } from '@/lib/utils/runtimeConfig';
 import { slugify } from '@fresherflow/utils/slugify';
+import type { Opportunity } from '@fresherflow/types';
 import { isGovernmentOpportunity } from '@/features/jobs/utils/walkinMapUtils';
-import { fetchCompanyShard, fetchCompaniesMetadata, fetchFeedIndex, fetchCompanySlugHistory, fetchExpiredFeed } from '@/lib/api/feedServer';
+import { fetchCompanyShard, fetchCompaniesMetadata, fetchFeedIndex, fetchCompanySlugHistory, fetchExpiredFeed, type BootstrapFeedResponse, type CompanyMetadata } from '@/lib/api/feedServer';
 import { CompanySlugger } from '@/features/companies/utils/companySlugger';
 import { resolveCompanySlugAlias } from '@/features/companies/utils/companySlugAliases';
 import { resolveCompanyCareersUrl } from '@/features/companies/utils/companyCareersUrl';
 import CompanyFollowButton from '@/features/companies/components/CompanyFollowButton';
 import CompanyShareTiles from '@/features/companies/components/CompanyShareTiles';
-import CompanyRoleCard from './_components/CompanyRoleCard';
+import CompanyRolesExplorer from './_components/CompanyRolesExplorer';
 import CompanyArchiveView from './_components/CompanyArchiveView';
 import { SkillPill } from '@/features/jobs/components/SkillPill';
 import { getOpportunityPathFromItem } from '@/features/jobs/domain/opportunityPath';
@@ -37,7 +38,7 @@ import {
 // feed index fallback), which is what drove the Vercel Fluid CPU burn.
 // connection() on miss paths threw DYNAMIC_SERVER_USAGE inside this ISR path,
 // so bogus slugs now notFound() normally.
-export const revalidate = 3600;
+export const revalidate = false;
 // dynamicParams = true: companies published after the last build (or slugs the
 // build-time feed snapshot missed) must render on demand instead of 404ing.
 // The page body itself is inventory-gated and calls notFound() when a company
@@ -45,12 +46,18 @@ export const revalidate = 3600;
 export const dynamicParams = true;
 
 /**
+ * Company shard payload (`companies/{slug}.json`): the feed envelope plus the
+ * company's canonical name. `fetchCompanyShard` is typed as the generic feed
+ * envelope, which omits `company`, so reads go through this intersection.
+ */
+type CompanyShard = BootstrapFeedResponse & { company?: string };
+/**
  * The most common real titles, each kept with a linkable job. The page renders
  * these as individual chips, never as one comma-joined sentence.
  */
-function getTypicalRoles(jobs: any[]): Array<{ title: string; job: any }> {
+function getTypicalRoles(jobs: Opportunity[]): Array<{ title: string; job: Opportunity }> {
     if (!jobs || jobs.length === 0) return [];
-    const groups = new Map<string, { count: number; job: any }>();
+    const groups = new Map<string, { count: number; job: Opportunity }>();
     for (const job of jobs) {
         const title = (job?.title || '').replace(/[([]\s*.*?\s*[)\]]/g, '').trim();
         if (!title) continue;
@@ -76,7 +83,7 @@ function getRelativeDate(value: string | number | Date): string | null {
     return months <= 1 ? '1mo ago' : `${months}mo ago`;
 }
 
-function getLastHiringActivity(jobs: any[]): string | null {
+function getLastHiringActivity(jobs: Opportunity[]): string | null {
     if (!jobs || jobs.length === 0) return null;
     // Sort by postedAt descending
     const sorted = [...jobs].sort((a, b) => {
@@ -105,7 +112,7 @@ export async function generateStaticParams() {
         const feed = await fetchFeedIndex();
         const activeCompanySlugs = new Set(
             (feed?.opportunities || [])
-                .map((o: any) => slugger.getSlug(o))
+                .map((o) => slugger.getSlug(o))
                 .filter(Boolean)
         );
 
@@ -171,7 +178,7 @@ export async function generateMetadata(
     const canonicalSlug = resolveCompanySlugAlias(properSlug, slugHistory.aliases);
     const canonicalUrl = `${base}/companies/${canonicalSlug}`;
 
-    let companyName = (shard as any)?.company || shard?.opportunities?.[0]?.company || properSlug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    let companyName = (shard as CompanyShard | null)?.company || shard?.opportunities?.[0]?.company || properSlug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
     // Indexability is about whether this company exists, not whether it is
     // hiring right now. A company with zero live jobs still renders a real
@@ -181,7 +188,7 @@ export async function generateMetadata(
     // Without this, a slug in the published history would be noindexed the
     // moment its last role expires, which drops a URL Google already crawls.
     const isKnownCompany = Boolean(
-        (shard as any)?.company ||
+        (shard as CompanyShard | null)?.company ||
         (shard?.opportunities?.length ?? 0) > 0 ||
         slugHistory.everLive.has(properSlug) ||
         slugHistory.everLive.has(canonicalSlug)
@@ -235,7 +242,7 @@ export default async function CompanyProfilePage({ params }: { params: Promise<{
     ]);
     let targetSlug = properSlug;
     let shouldRedirectTo: string | null = null;
-    let matched: any = null;
+    let matched: CompanyMetadata | undefined;
 
     // Explicit alias redirects (company renames) — checked before anything
     // else so a renamed company's old URL never 404s, even when the CDN
@@ -312,10 +319,10 @@ export default async function CompanyProfilePage({ params }: { params: Promise<{
         const feedIndex = await fetchFeedIndex();
         if (feedIndex?.opportunities?.length) {
             const slugger = new CompanySlugger(companyDirectory || []);
-            const derived = feedIndex.opportunities.filter((o: any) => slugger.getSlug(o) === targetSlug);
+            const derived = feedIndex.opportunities.filter((o) => slugger.getSlug(o) === targetSlug);
             if (derived.length > 0) {
                 companyJobs = derived;
-                feed = { opportunities: derived, count: derived.length, generatedAt: (feedIndex as any).generatedAt };
+                feed = { opportunities: derived, count: derived.length, generatedAt: feedIndex.generatedAt };
             }
         }
     }
@@ -340,9 +347,9 @@ export default async function CompanyProfilePage({ params }: { params: Promise<{
             companyDirectory,
         ]);
         const archiveSlugger = new CompanySlugger(dirForArchive || []);
-        const archivedRoles = ((expiredFeed?.opportunities ?? []) as any[])
-            .filter((o: any) => archiveSlugger.getSlug(o) === targetSlug)
-            .sort((a: any, b: any) => {
+        const archivedRoles = (expiredFeed?.opportunities ?? [])
+            .filter((o) => archiveSlugger.getSlug(o) === targetSlug)
+            .sort((a, b) => {
                 const da = a.postedAt ? new Date(a.postedAt).getTime() : 0;
                 const db = b.postedAt ? new Date(b.postedAt).getTime() : 0;
                 return db - da;
@@ -357,7 +364,7 @@ export default async function CompanyProfilePage({ params }: { params: Promise<{
         return <CompanyArchiveView companyName={archiveName} slug={targetSlug} archivedRoles={archivedRoles} />;
     }
 
-    const companyName = (feed as any)?.company || companyJobs[0]?.company ||
+    const companyName = (feed as CompanyShard | null)?.company || companyJobs[0]?.company ||
         targetSlug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
     const firstJob = companyJobs[0];
@@ -365,11 +372,11 @@ export default async function CompanyProfilePage({ params }: { params: Promise<{
     const companyStage = firstJob?.companyStage || null;
     const companySize = firstJob?.companySize || null;
     const companyIndustries = Array.from(new Set(
-        companyJobs.flatMap((j: any) => j.companyIndustry || [])
+        companyJobs.flatMap((j) => j.companyIndustry || [])
     )).filter(Boolean);
 
     const lastPosted = getLastHiringActivity(companyJobs);
-    const typicalRoles = getTypicalRoles(companyJobs.filter((j: any) => j.slug || j.id));
+    const typicalRoles = getTypicalRoles(companyJobs.filter((j) => j.slug || j.id));
     // The Careers button must reach the company's board, not one listing.
     // A scraped companyWebsite is often just that job's ATS apply link, so
     // resolve it to a real company domain or an ATS board root first.
@@ -378,7 +385,7 @@ export default async function CompanyProfilePage({ params }: { params: Promise<{
     // Skill frequency across this company's live roles.
     const skillCounts: Record<string, number> = {};
     for (const job of companyJobs) {
-        for (const s of ((job as any).requiredSkills || [])) {
+        for (const s of (job.requiredSkills || [])) {
             if (s) skillCounts[s] = (skillCounts[s] || 0) + 1;
         }
     }
@@ -390,8 +397,8 @@ export default async function CompanyProfilePage({ params }: { params: Promise<{
     // The roles this company has open, newest first. Built from the same array
     // as everything else above, so nothing on the page can disagree.
     const openRoles = [...companyJobs]
-        .filter((j: any) => !isGovernmentOpportunity(j))
-        .sort((a: any, b: any) => {
+        .filter((j) => !isGovernmentOpportunity(j))
+        .sort((a, b) => {
             const da = a.postedAt ? new Date(a.postedAt).getTime() : 0;
             const db = b.postedAt ? new Date(b.postedAt).getTime() : 0;
             return db - da;
@@ -399,7 +406,7 @@ export default async function CompanyProfilePage({ params }: { params: Promise<{
 
     // Government postings route to /govt/{slug}, not /jobs/{slug}. They stay in
     // the header count (it is the true total) but are kept out of this list.
-    const listableRoles = openRoles.filter((j: any) => j.slug || j.id);
+    const listableRoles = openRoles.filter((j) => j.slug || j.id);
     const hiddenRoleCount = openRoles.length - listableRoles.length;
     // Roles that exist on the feed but have no /jobs/ page to link to. Counted
     // separately from government roles so the "not listed" note is accurate.
@@ -415,7 +422,7 @@ export default async function CompanyProfilePage({ params }: { params: Promise<{
         CONTRACT: 'Contract',
     };
 
-    const roleMeta = (job: any) => {
+    const roleMeta = (job: Opportunity) => {
         const locs: string[] = Array.isArray(job.locations) ? job.locations.filter(Boolean) : [];
         const type = Array.isArray(job.employmentTypes) && job.employmentTypes.length > 0
             ? ROLE_TYPE_LABEL[job.employmentTypes[0]] ?? String(job.employmentTypes[0]).toLowerCase()
@@ -437,10 +444,10 @@ export default async function CompanyProfilePage({ params }: { params: Promise<{
     // Plain server-rendered overview. Every fact below comes from the same
     // feed as the cards on this page, so the copy cannot disagree with them.
     const introLocations = Array.from(new Set(
-        companyJobs.flatMap((j: any) => Array.isArray(j.locations) ? j.locations.filter(Boolean) : [])
+        companyJobs.flatMap((j) => Array.isArray(j.locations) ? j.locations.filter(Boolean) : [])
     )).slice(0, 3);
     const introBatches = Array.from(new Set(
-        companyJobs.flatMap((j: any) => Array.isArray(j.allowedPassoutYears) ? j.allowedPassoutYears : [])
+        companyJobs.flatMap((j) => Array.isArray(j.allowedPassoutYears) ? j.allowedPassoutYears : [])
     )).sort((a, b) => Number(b) - Number(a)).slice(0, 3);
     const introRoleNames = typicalRoles.slice(0, 3).map(({ title }) => title).join(', ');
     const introSkillNames = topSkills.slice(0, 4).join(', ');
@@ -606,27 +613,24 @@ export default async function CompanyProfilePage({ params }: { params: Promise<{
 
 
             {/* The roles list is why the page exists, so it takes the wider
-                track. Heading and rows share one panel, the same way the detail
-                page groups Related opportunities. Each row keeps the detail
-                page's card markup. */}
+                track. No panel around it: each role row is already a card,
+                and a card-inside-a-card read as a heavy double frame. */}
             <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-                <div className="rounded-xl border border-border bg-card p-4 dark:border-transparent lg:col-span-2">
+                <div className="lg:col-span-2">
                     <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                         <span className="inline-block h-4 w-1 rounded-full bg-primary" aria-hidden="true" />
                         {listedRoleCount} open {listedRoleCount === 1 ? 'role' : 'roles'}
                     </h2>
-                    <div className="mt-3 grid gap-2">
-                        {listableRoles.map((job: any) => {
-                            const meta = roleMeta(job);
-                            return (
-                                <CompanyRoleCard
-                                    key={job.id || job.slug}
-                                    opp={job}
-                                    applyHref={meta.applyHref}
-                                />
-                            );
-                        })}
-                    </div>
+                    {/* Type filter first (Jobs / Internships / Walk-ins, each
+                        shown only when this company has that type), then the
+                        matching role cards — desktop rows on web, the feed's
+                        mobile card on phones. */}
+                    <CompanyRolesExplorer
+                        roles={listableRoles.map((job) => ({
+                            job,
+                            applyHref: roleMeta(job).applyHref,
+                        }))}
+                    />
                     {(hiddenRoleCount > 0 || governmentRoleCount > 0) && (
                         <p className="mt-3 text-pretty text-meta text-muted-foreground">
                             {hiddenRoleCount > 0 && (

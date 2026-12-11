@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Opportunity, EducationLevel } from '@fresherflow/types';
+import { FeedOpportunityRow, Opportunity, EducationLevel } from '@fresherflow/types';
 // WEB PIVOT: keep API imports disabled while public web runs from CDN/static JSON.
 // import { opportunitiesApi, savedApi } from '@/lib/api/client';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -48,7 +48,7 @@ interface UseOpportunitiesFeedOptions {
     /** Apply the signed-in profile preferences as visible feed filters. */
     personalize?: boolean;
     initialData?: {
-        opportunities: Opportunity[];
+        opportunities: FeedOpportunityRow[];
         total: number;
         cachedAt?: number;
     } | null;
@@ -92,7 +92,7 @@ export function useOpportunitiesFeed({
         setIsMounted(true);
     }, []);
 
-    const [opportunities, setOpportunities] = useState<Opportunity[]>(() => {
+    const [opportunities, setOpportunities] = useState<FeedOpportunityRow[]>(() => {
         if (initialData?.opportunities) return initialData.opportunities;
         return [];
     });
@@ -118,7 +118,7 @@ export function useOpportunitiesFeed({
     // Holds the fully-hydrated feed (fetched post-paint via /api/public/feed) so
     // auth/search driven re-runs of loadOpportunities never clobber the list
     // back to the server-rendered first page (the "stuck at 20 jobs" bug).
-    const fullFeedRef = useRef<Opportunity[] | null>(null);
+    const fullFeedRef = useRef<FeedOpportunityRow[] | null>(null);
     const debouncedSearch = useDebounce(search, 500);
     const normalizedSearch = sanitizeSearchQuery(debouncedSearch);
     // Live fan-out (POST /api/search, 60s scraper timeout) is NEVER driven by

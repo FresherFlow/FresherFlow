@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
-import { Opportunity } from '@fresherflow/types';
+import type { FeedOpportunityRow } from '@fresherflow/types';
 import {
     getOpportunityCoords,
     getMapFallbackCenter,
@@ -17,9 +17,42 @@ import { MapCanvas } from './WalkinMap/MapCanvas';
 import { MapFilterHeader } from './WalkinMap/MapFilterHeader';
 
 import { MapBottomDriveCard } from './WalkinMap/MapBottomDriveCard';
+import type {
+    DivIcon,
+    DivIconOptions,
+    LatLngBounds,
+    LatLngExpression,
+    Map as LeafletMap,
+    Marker,
+    MarkerCluster,
+    MarkerClusterGroup,
+    MarkerClusterGroupOptions,
+    MarkerOptions,
+    Point,
+} from 'leaflet';
+
+/**
+ * Shape of the CDN-loaded Leaflet + markercluster global (`window.L`).
+ * Leaflet is loaded by script tag (see MapCanvas), not bundled, so the
+ * runtime object is read through this structural type; member signatures
+ * come from @types/leaflet and @types/leaflet.markercluster.
+ */
+interface LeafletGlobal {
+    divIcon: (options?: DivIconOptions) => DivIcon;
+    point: (x: number, y: number) => Point;
+    marker: (latlng: LatLngExpression, options?: MarkerOptions) => Marker;
+    markerClusterGroup: (options?: MarkerClusterGroupOptions) => MarkerClusterGroup;
+    latLngBounds: (latlngs: LatLngExpression[]) => LatLngBounds;
+    MarkerClusterGroup?: unknown;
+}
+
+function getLeaflet(): LeafletGlobal | undefined {
+    return (window as unknown as { L?: LeafletGlobal }).L;
+}
+
 interface WalkinMapPaneProps {
-    opportunity: Opportunity | null;
-    opportunities?: Opportunity[];
+    opportunity: FeedOpportunityRow | null;
+    opportunities?: FeedOpportunityRow[];
     totalDrives?: number;
     hoveredOppId?: string | null;
     userLocation?: { latitude: number; longitude: number } | null;
@@ -28,7 +61,7 @@ interface WalkinMapPaneProps {
     locationLoading?: boolean;
     locationRequested?: boolean;
     locationDenied?: boolean;
-    onSelectOpportunity?: (opp: Opportunity) => void;
+    onSelectOpportunity?: (opp: FeedOpportunityRow) => void;
     onClearSelection?: () => void;
     onHoverOpportunity?: (id: string | null) => void;
 }
@@ -42,8 +75,8 @@ function escapeHtml(value: string): string {
         .replace(/'/g, '&#39;');
 }
 
-function createVenueIcon(opp: Opportunity, isSelected: boolean, isHovered: boolean): any {
-    const L = (window as any).L;
+function createVenueIcon(opp: FeedOpportunityRow, isSelected: boolean, isHovered: boolean): DivIcon {
+    const L = getLeaflet() as LeafletGlobal;
     const salary = formatSalaryBadge(opp);
     const company = escapeHtml(formatShortCompany(opp.company));
     const stateClass = isSelected ? 'state-selected' : isHovered ? 'state-hovered' : 'state-default';
@@ -80,8 +113,8 @@ function createVenueIcon(opp: Opportunity, isSelected: boolean, isHovered: boole
     });
 }
 
-function createClusterIcon(cluster: any): any {
-    const L = (window as any).L;
+function createClusterIcon(cluster: MarkerCluster): DivIcon {
+    const L = getLeaflet() as LeafletGlobal;
     const count = cluster.getChildCount();
     const sizeClass = count < 10 ? 'size-sm' : count < 50 ? 'size-md' : 'size-lg';
 
@@ -108,10 +141,10 @@ export function WalkinMapPane({
     onClearSelection,
     onHoverOpportunity,
 }: WalkinMapPaneProps) {
-    const mapRef = useRef<any>(null);
-    const clusterGroupRef = useRef<any>(null);
+    const mapRef = useRef<LeafletMap | null>(null);
+    const clusterGroupRef = useRef<MarkerClusterGroup | null>(null);
     // Map from opp.id -> L.marker instance
-    const markerMapRef = useRef<Map<string, any>>(new Map());
+    const markerMapRef = useRef<Map<string, Marker>>(new Map());
 
     const [selectedCluster, setSelectedCluster] = useState<string>('ALL');
     const [markerclusterLoaded, setMarkerclusterLoaded] = useState(false);
@@ -141,7 +174,7 @@ export function WalkinMapPane({
 
     // Load Leaflet.markercluster CSS + JS after Leaflet itself is loaded
     const loadMarkerCluster = useCallback(() => {
-        if ((window as any).L?.MarkerClusterGroup) {
+        if (getLeaflet()?.MarkerClusterGroup) {
             setMarkerclusterLoaded(true);
             return;
         }
@@ -175,7 +208,7 @@ export function WalkinMapPane({
         } else {
             // Script tag exists, wait for it
             const el = document.getElementById(jsId) as HTMLScriptElement;
-            if ((window as any).L?.MarkerClusterGroup) {
+            if (getLeaflet()?.MarkerClusterGroup) {
                 setMarkerclusterLoaded(true);
             } else {
                 el.addEventListener('load', () => setMarkerclusterLoaded(true));
@@ -186,7 +219,7 @@ export function WalkinMapPane({
     // Build cluster group — only when data or library changes, NOT on theme change
     useEffect(() => {
         if (!mapRef.current || !markerclusterLoaded) return;
-        const L = (window as any).L;
+        const L = getLeaflet();
         if (!L?.MarkerClusterGroup) return;
 
         // Tear down previous — guarded: clearLayers during animation throws _leaflet_id error
@@ -209,7 +242,7 @@ export function WalkinMapPane({
             animate: true,
             maxClusterRadius: 60,
             spiderfyDistanceMultiplier: 1.2,
-            iconCreateFunction: (cluster: any) => createClusterIcon(cluster),
+            iconCreateFunction: (cluster: MarkerCluster) => createClusterIcon(cluster),
         });
 
         opportunities.forEach((opp) => {
@@ -306,7 +339,7 @@ export function WalkinMapPane({
         setSelectedCluster('ALL');
         onClearSelection?.();
         if (mapRef.current && opportunities.length > 0) {
-            const L = (window as any).L;
+            const L = getLeaflet();
             if (L) {
                 const coordsList = opportunities.map(getOpportunityCoords);
                 mapRef.current.fitBounds(L.latLngBounds(coordsList), {
@@ -322,11 +355,11 @@ export function WalkinMapPane({
             initialCenter={initialCenter}
             initialZoom={opportunity ? 15 : 13}
             loadingText={`Loading ${cityName} Walk-in Map...`}
-            onMapReady={(map) => {
+            onMapReady={(map: LeafletMap) => {
                 mapRef.current = map;
                 // Fit all drives into view on first load
                 if (!opportunity && opportunities.length > 0) {
-                    const L = (window as any).L;
+                    const L = getLeaflet();
                     if (L) {
                         const coordsList = opportunities.map(getOpportunityCoords);
                         map.fitBounds(L.latLngBounds(coordsList), { padding: [50, 50], maxZoom: 14 });

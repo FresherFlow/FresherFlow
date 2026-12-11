@@ -25,20 +25,13 @@ import LoadingScreen from '@/features/shell/LoadingScreen';
 import { profileApi } from '@/lib/api/profile';
 import { usernameApi } from '@fresherflow/api-client';
 import { AuthShell } from '@/features/auth/components/AuthShell';
+import { useDebouncedCallback } from '@/hooks/useDebounce';
 
 type LoginStep = 'email' | 'otp' | 'username';
 
 export type AuthMode = 'auto' | 'signup';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function useDebounce<T extends (...args: any[]) => any>(callback: T, delay: number) {
-    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    return useCallback((...args: Parameters<T>) => {
-        if (timerRef.current) clearTimeout(timerRef.current);
-        timerRef.current = setTimeout(() => callback(...args), delay);
-    }, [callback, delay]);
-}
 
 function LoginContent({ mode = 'auto' }: { mode?: AuthMode }) {
     const { email, setEmail } = useAuthFormData();
@@ -114,7 +107,7 @@ function LoginContent({ mode = 'auto' }: { mode?: AuthMode }) {
         } catch { setIsAvailable(true); setUsernameError(null); }
         finally { setIsChecking(false); }
     }, []);
-    const debouncedCheck = useDebounce(checkUsername, 300);
+    const debouncedCheck = useDebouncedCallback(checkUsername, 300);
 
     // prefill username claim from ?username=tarun (from /u claim)
     useEffect(() => {
@@ -143,7 +136,7 @@ function LoginContent({ mode = 'auto' }: { mode?: AuthMode }) {
     }, [mounted, isLoading, user, debouncedCheck, searchParams, step]);
 
     const navigateAfterLogin = useCallback((authedUser?: User | null) => {
-        const isLoggingOut = typeof window !== 'undefined' && (window as any).__isLoggingOut;
+        const isLoggingOut = typeof window !== 'undefined' && (window as unknown as { __isLoggingOut?: boolean }).__isLoggingOut;
         if (isLoggingOut || navigatedRef.current) return;
         const currentUser = authedUser ?? user;
         if (typeof document !== 'undefined') {
@@ -167,7 +160,7 @@ function LoginContent({ mode = 'auto' }: { mode?: AuthMode }) {
     }, [redirectTarget, user, debouncedCheck, searchParams]);
 
     useEffect(() => {
-        const isLoggingOut = typeof window !== 'undefined' && (window as any).__isLoggingOut;
+        const isLoggingOut = typeof window !== 'undefined' && (window as unknown as { __isLoggingOut?: boolean }).__isLoggingOut;
         if (user && !isLoading && !isLoggingOut && step === 'email' && !expiredFlow) {
             // if no username, navigateAfterLogin will switch to username step internally
             navigateAfterLogin();
@@ -321,7 +314,10 @@ function LoginContent({ mode = 'auto' }: { mode?: AuthMode }) {
                         : '/onboarding'
                 );
             } else setUsernameError(res.message || 'Failed to claim');
-        } catch (err: any) { setUsernameError(err.message || 'Failed to claim'); }
+        } catch (err: unknown) {
+            const message = (err as { message?: unknown } | null)?.message;
+            setUsernameError(typeof message === 'string' && message ? message : 'Failed to claim');
+        }
         finally { setIsClaiming(false); }
     };
     const isUsernameValid = username.length >= 3 && username.length <= 20 && isAvailable && !isChecking;
@@ -331,19 +327,19 @@ function LoginContent({ mode = 'auto' }: { mode?: AuthMode }) {
             left={
                 <>
                     <div className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-                        <span className="ff-hero-note ff-pin-in relative shrink-0 self-start">
-                            <span aria-hidden className="text-ff-accent">·</span>{' '}
-                            {step === 'username' ? (<><b>CLAIM</b> — your public link</>) : (<><b>LIVE</b> — fresher jobs</>)}
+                        <span className="relative flex shrink-0 items-center gap-2.5 self-start">
+                            <span aria-hidden className="h-4 w-1 rounded-full bg-primary" />
+                            <span className="text-sm font-semibold text-foreground">{step === 'username' ? 'Claim your public link' : 'Live fresher jobs'}</span>
                         </span>
                         <div aria-hidden className="pointer-events-none relative min-h-0 flex-1 shrink" />
                         {step === 'username' ? (
                             <>
-                                <h2 className="ff-hero-h1 font-display ff-display-h1 font-extrabold">
+                                <h2 className="ff-hero-h1 font-display ff-display-h1 font-bold">
                                     <span className="line" style={{ animationDelay: '0.05s' }}>
                                         Your public profile,
                                     </span>
                                     <span className="line" style={{ animationDelay: '0.18s' }}>
-                                        your <span className="accent">name.</span>
+                                        your name.
                                     </span>
                                 </h2>
                                 <p className="ff-hero-sub">
@@ -353,12 +349,12 @@ function LoginContent({ mode = 'auto' }: { mode?: AuthMode }) {
                             </>
                         ) : (
                             <>
-                                <h2 className="ff-hero-h1 font-display ff-display-h1 font-extrabold">
+                                <h2 className="ff-hero-h1 font-display ff-display-h1 font-bold">
                                     <span className="line" style={{ animationDelay: '0.05s' }}>
                                         Find jobs.
                                     </span>
                                     <span className="line" style={{ animationDelay: '0.18s' }}>
-                                        Help other <span className="accent">freshers.</span>
+                                        Help other freshers.
                                     </span>
                                 </h2>
                                 <p className="ff-hero-sub">
@@ -369,20 +365,13 @@ function LoginContent({ mode = 'auto' }: { mode?: AuthMode }) {
                         <ul className="relative mt-6 mb-6 shrink-0 space-y-2.5">
                             {[['Free', 'for freshers'], ['Pan-India', 'drives & walk-ins'], ['Community', 'shared by freshers']].map(([value, label]) => (
                                 <li key={label} className="flex items-center gap-2.5 text-meta leading-none">
-                                    <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-ff-accent" />
+                                    <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
                                     <span className="font-bold text-foreground">{value}</span>
                                     <span className="text-muted-foreground">{label}</span>
                                 </li>
                             ))}
                         </ul>
-                        <div className="relative mt-auto shrink-0">
-                            <div className="ff-hero-meta">
-                                <span>
-                                    · <b>100% FREE</b> FOR FRESHERS
-                                </span>
-                                <span>· MADE FOR FRESHERS</span>
-                            </div>
-                        </div>
+
                     </div>
                 </>
             }
@@ -395,21 +384,21 @@ function LoginContent({ mode = 'auto' }: { mode?: AuthMode }) {
                         </button>
                     )}
                     {step === 'username' && (
-                        <button onClick={() => setStep('otp')} className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-primary mb-1 transition-colors cursor-pointer">
+                        <button onClick={() => setStep('otp')} className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-primary mb-1 transition-colors cursor-pointer ff-press motion-reduce:transform-none">
                             <ChevronLeftIcon className="w-3.5 h-3.5" /><span>Back</span>
                         </button>
                     )}
                     <h1 className="text-2xl font-bold tracking-tight text-foreground">
                         {step === 'otp' ? 'Verify your email' : step === 'username' ? 'Choose your username' : isSignupIntent ? 'Create your account' : 'Sign in to FresherFlow'}
                     </h1>
-                    <p className="text-xs text-muted-foreground leading-relaxed">
+                    <p className="text-sm text-muted-foreground leading-relaxed">
                         {step === 'otp' ? `We sent a 6-digit code to ${email}` : step === 'username' ? 'This is your public link — choose carefully, you can’t change it later.' : isSignupIntent ? 'Free to join. We email you a 6-digit code to confirm your address.' : 'Find off-campus jobs, internships and walk-in drives'}
                     </p>
                 </div>
 
                 {isInviteFlow && step === 'email' && (
-                    <div className="rounded-xl border border-primary/25 bg-primary/5 p-3 text-center">
-                        <p className="text-xs font-semibold text-primary">Candidate Referral Invite</p>
+                    <div className="rounded-xl border border-border bg-surface-sunken p-3 text-center">
+                        <p className="text-xs font-semibold text-foreground">Candidate Referral Invite</p>
                         <p className="text-xs text-muted-foreground mt-0.5">Signing in from this invite unlocks direct feed access.</p>
                     </div>
                 )}
@@ -424,14 +413,14 @@ function LoginContent({ mode = 'auto' }: { mode?: AuthMode }) {
                                     <Input id="auth-email" type="email" variant="form" required autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} className="pl-11 h-12" placeholder="Enter your email address" />
                                 </div>
                             </div>
-                            <button type="submit" disabled={(mounted && isLoading) || isProcessing || !email.trim() || !EMAIL_PATTERN.test(email.trim())} className="w-full h-12 rounded-xl bg-ff-accent text-ff-accent-ink font-semibold text-sm flex items-center justify-center gap-2 hover:opacity-90 active-press-soft transition disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-100">
-                                {isProcessing ? <ArrowPathIcon className="w-4 h-4 animate-spin" /> : <>Continue <span aria-hidden>→</span></>}
-                            </button>
+                            <Button type="submit" className="w-full" disabled={(mounted && isLoading) || isProcessing || !email.trim() || !EMAIL_PATTERN.test(email.trim())}>
+                                {isProcessing ? <ArrowPathIcon className="w-4 h-4 animate-spin" /> : 'Continue'}
+                            </Button>
                             <div className="relative py-3"><div className="absolute inset-0 flex items-center"><span className="w-full border-t border-border" /></div><div className="relative flex justify-center"><span className="bg-card px-3 text-xs text-muted-foreground">or</span></div></div>
-                            <button type="button" onClick={handleGoogleSignIn} disabled={(mounted && isLoading) || isProcessing} className="w-full h-12 rounded-xl border border-border bg-card text-foreground font-medium text-sm flex items-center justify-center gap-2.5 hover:bg-muted active-press-soft transition disabled:opacity-50">
+                            <Button type="button" variant="outline" className="w-full" onClick={handleGoogleSignIn} disabled={(mounted && isLoading) || isProcessing}>
                                 {isProcessing ? <svg className="w-5 h-5 shrink-0 animate-spin text-muted-foreground" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> : <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24"><path fill="var(--color-brand-google-red)" d="M5.266 9.765A7.077 7.077 0 0 1 12 4.909c1.69 0 3.218.6 4.418 1.582L19.91 3C17.782 1.145 15.055 0 12 0 7.37 0 3.412 2.667 1.48 6.555l3.786 3.21z" /><path fill="var(--color-brand-google-yellow)" d="M1.48 6.555A12.049 12.049 0 0 0 0 12c0 1.927.455 3.746 1.258 5.373l3.967-3.07a7.086 7.086 0 0 1-.225-2.303c0-1.442.434-2.776 1.18-3.885L1.48 6.555z" /><path fill="var(--color-brand-google-blue)" d="M12 24c3.245 0 5.973-1.076 7.964-2.912l-3.836-2.973c-1.127.755-2.564 1.203-4.128 1.203-3.18 0-5.88-2.154-6.845-5.064L1.258 17.373C3.12 21.294 7.234 24 12 24z" /><path fill="var(--color-brand-google-green)" d="M24 12c0-.864-.077-1.697-.22-2.509H12v4.8h6.732c-.29 1.549-1.164 2.863-2.477 3.745l3.836 2.973C22.336 19.167 24 15.827 24 12z" /></svg>}
-                                <span>{isProcessing ? 'Connecting...' : 'Google'}</span>
-                            </button>
+                                <span>{isProcessing ? 'Connecting...' : 'Continue with Google'}</span>
+                            </Button>
                             {mounted && (() => { try { const last = localStorage.getItem('ff_last_auth_method'); if (last === 'otp') return <p className="text-center text-xs text-muted-foreground">You signed in with email code last time</p>; if (last === 'google') return <p className="text-center text-xs text-muted-foreground">You signed in with Google last time</p>; return null; } catch { return null; }})()}
                         </form>
                     )}
@@ -449,8 +438,8 @@ function LoginContent({ mode = 'auto' }: { mode?: AuthMode }) {
                                     <button type="button" onClick={() => void handleSendOtp()} disabled={isProcessing} className="text-xs font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50">Resend code</button>
                                 </div>
                             </div>
-                            <Button type="submit" disabled={isLoading || isProcessing || otpArray.join('').length !== 6} size="sm" className="w-full">
-                                {isProcessing ? <ArrowPathIcon className="w-4 h-4 animate-spin mx-auto" /> : isSignupIntent ? 'Verify & create account →' : 'Verify & sign in →'}
+                            <Button type="submit" disabled={isLoading || isProcessing || otpArray.join('').length !== 6} className="w-full">
+                                {isProcessing ? <ArrowPathIcon className="w-4 h-4 animate-spin mx-auto" /> : isSignupIntent ? 'Verify & create account' : 'Verify & sign in'}
                             </Button>
                         </form>
                     )}
@@ -487,15 +476,15 @@ function LoginContent({ mode = 'auto' }: { mode?: AuthMode }) {
                                 <div className="flex items-center gap-2"><div className={`w-1.5 h-1.5 rounded-full ${username.length > 0 && /^[a-z0-9_]+$/.test(username) ? 'bg-success' : 'bg-muted-foreground/30'}`} /><span>Lowercase letters, numbers, and underscores</span></div>
                                 <div className="flex items-center gap-2"><div className={`w-1.5 h-1.5 rounded-full ${isAvailable === true ? 'bg-success' : 'bg-muted-foreground/30'}`} /><span>Unique username</span></div>
                             </div>
-                            <Button type="submit" disabled={!isUsernameValid || isClaiming} size="sm" className="w-full">
-                                {isClaiming ? <ArrowPathIcon className="w-4 h-4 animate-spin mx-auto" /> : 'Confirm username →'}
+                            <Button type="submit" disabled={!isUsernameValid || isClaiming} className="w-full">
+                                {isClaiming ? <ArrowPathIcon className="w-4 h-4 animate-spin mx-auto" /> : 'Confirm username'}
                             </Button>
                         </form>
                         )
                     )}
                 </div>
                 <div className="pt-4 border-t border-border/50 flex flex-col items-center gap-2 text-center">
-                    <div className="flex items-center gap-3 text-xs text-muted-foreground font-medium">
+                    <div className="flex items-center gap-3 text-meta text-muted-foreground font-medium">
                         <Link href="/privacy" className="hover:text-foreground transition-colors">Privacy</Link>
                         <span className="text-muted-foreground/30">•</span>
                         <Link href="/terms" className="hover:text-foreground transition-colors">Terms</Link>

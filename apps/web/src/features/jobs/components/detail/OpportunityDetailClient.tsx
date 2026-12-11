@@ -49,6 +49,9 @@ import { useOpportunityDetail } from '@/features/jobs/hooks/useOpportunityDetail
 import { useOpportunityDerivedState } from '@/features/jobs/hooks/useOpportunityDerivedState';
 import { isInternshipOpportunity, isWalkinOpportunity } from '@/features/jobs/utils/walkinMapUtils';
 
+/** `companySlug` is carried on some detail payloads but is not a field of the shared Opportunity DTO. */
+type OpportunityWithCompanySlug = Opportunity & { companySlug?: string };
+
 type Props = {
     id: string;
     initialData?: Opportunity | null;
@@ -303,7 +306,7 @@ export default function OpportunityDetailClient({
                         {driveMode ? 'Walk-ins' : isInternshipOpportunity(opp) ? 'Internships' : 'Jobs'}
                     </Link>
                     <span className="text-muted-foreground/40">/</span>
-                    <Link href={`/companies/${(opp as any).companySlug || getCompanySlug((opp as any).companyWebsite, opp.company)}`} className="hover:text-primary transition-colors truncate max-w-30">
+                    <Link href={`/companies/${(opp as OpportunityWithCompanySlug).companySlug || getCompanySlug(opp.companyWebsite, opp.company)}`} className="hover:text-primary transition-colors truncate max-w-30">
                         {opp.company}
                     </Link>
                     <span className="text-muted-foreground/40">/</span>
@@ -415,8 +418,8 @@ export default function OpportunityDetailClient({
 
                         <RelatedSearches
                             company={opp.company}
-                            companyHref={(opp as any).companySlug ? `/companies/${(opp as any).companySlug}` : null}
-                            companyWebsite={(opp as any).companyWebsite}
+                            companyHref={(opp as OpportunityWithCompanySlug).companySlug ? `/companies/${(opp as OpportunityWithCompanySlug).companySlug}` : null}
+                            companyWebsite={opp.companyWebsite}
                             passoutYears={opp.allowedPassoutYears}
                             locations={opp.locations}
                             skills={opp.requiredSkills}

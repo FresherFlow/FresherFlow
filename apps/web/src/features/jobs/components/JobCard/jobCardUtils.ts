@@ -1,11 +1,11 @@
-import { Opportunity } from '@fresherflow/types';
+import type { FeedOpportunityRow } from '@fresherflow/types';
 import { getOpportunityDisplaySalary, normalizeSalaryInput } from '@/features/jobs/domain/opportunityDisplay';
 import { getDriveMetadata, isCampusDriveOpportunity } from '@/features/jobs/domain/driveTimeline';
 import { parseOpportunityLocation } from '@/features/jobs/domain/opportunityDisplay';
 import { getDriveDetails, isInternshipOpportunity, isWalkinOpportunity } from '@/features/jobs/utils/walkinMapUtils';
 import { getDeclaredPassoutYears } from '@/features/jobs/domain/passoutYears';
 
-export function resolvePassoutYears(job: Opportunity): number[] {
+export function resolvePassoutYears(job: FeedOpportunityRow): number[] {
     const declared = getDeclaredPassoutYears(job);
     if (declared.length > 0) return declared;
     return inferPassoutYearsFromText(job);
@@ -16,7 +16,7 @@ export function resolvePassoutYears(job: Opportunity): number[] {
  * the year only in its title or description. Filtering must not infer this way
  * — that is why it lives here and not in `getDeclaredPassoutYears`.
  */
-function inferPassoutYearsFromText(job: Opportunity): number[] {
+function inferPassoutYearsFromText(job: FeedOpportunityRow): number[] {
     const yearsIn = (text?: string | null): number[] => {
         const matches = text?.match(/(202[0-9]|2030)/g);
         return matches ? Array.from(new Set(matches.map(Number))).sort((a, b) => a - b) : [];
@@ -41,7 +41,7 @@ export function formatPassoutYears(years: number[]): string | null {
     return `${sorted[0]}, ${sorted.slice(1).map((y) => String(y).slice(-2)).join(', ')}`;
 }
 
-export function formatEducationEligibility(job: Opportunity): string | null {
+export function formatEducationEligibility(job: FeedOpportunityRow): string | null {
     const rawDegrees = (job.allowedDegrees || []).map((d) => d.trim()).filter(Boolean);
     const rawCourses = [...(job.allowedCourses || []), ...(job.allowedSpecializations || [])].map((c) => c.trim()).filter(Boolean);
 
@@ -83,7 +83,7 @@ export function formatEducationEligibility(job: Opportunity): string | null {
     return null;
 }
 
-export function generateJobSummaryText(job: Opportunity, shareUrl: string): string {
+export function generateJobSummaryText(job: FeedOpportunityRow, shareUrl: string): string {
     const loc = parseOpportunityLocation(job.locations).shortLabel;
     const rawMode = (job.workMode as string) || (job as { mode?: string }).mode || 'Onsite';
     const workMode = rawMode.toLowerCase().includes('remote')
@@ -146,7 +146,7 @@ export function reorderSkillsBySearch(skills: string[] = [], searchQuery?: strin
     return [...matches, ...nonMatches];
 }
 
-export function getPostedLabel(job: Opportunity): string | null {
+export function getPostedLabel(job: FeedOpportunityRow): string | null {
     const postedAt = job.postedAt ? new Date(job.postedAt) : null;
     if (!postedAt || Number.isNaN(postedAt.getTime())) return null;
     // The date the listing was posted, as a date. Not "Nov 2026" (which hid
@@ -161,24 +161,24 @@ export function getPostedLabel(job: Opportunity): string | null {
     );
 }
 
-export function isFreshlyPosted(job: Opportunity): boolean {
+export function isFreshlyPosted(job: FeedOpportunityRow): boolean {
     const postedAt = job.postedAt ? new Date(job.postedAt) : null;
     if (!postedAt || Number.isNaN(postedAt.getTime())) return false;
     const days = Math.max(0, Math.floor((Date.now() - postedAt.getTime()) / (24 * 60 * 60 * 1000)));
     return days <= 1;
 }
 
-export function isJobExpired(job: Opportunity): boolean {
+export function isJobExpired(job: FeedOpportunityRow): boolean {
     if (!job.expiresAt) return false;
     return new Date(job.expiresAt) < new Date();
 }
 
-export function daysToExpiry(job: Opportunity): number | null {
+export function daysToExpiry(job: FeedOpportunityRow): number | null {
     if (!job.expiresAt) return null;
     return Math.ceil((new Date(job.expiresAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000));
 }
 
-export function getExpiryLabel(job: Opportunity, isGovernment: boolean): string | null {
+export function getExpiryLabel(job: FeedOpportunityRow, isGovernment: boolean): string | null {
     if (!job.expiresAt) return null;
     if (isJobExpired(job)) return isGovernment ? 'Closed' : 'Expired';
     const days = daysToExpiry(job);
@@ -197,7 +197,7 @@ export function getExpiryLabel(job: Opportunity, isGovernment: boolean): string 
     return `Closes in ${days} days`;
 }
 
-export function getSalaryLabel(job: Opportunity, isGovernment: boolean, isDrive: boolean): string | null {
+export function getSalaryLabel(job: FeedOpportunityRow, isGovernment: boolean, isDrive: boolean): string | null {
     const govtMeta = job.governmentJobDetails as { payScale?: string } | undefined;
     const payScale = govtMeta?.payScale;
 
@@ -209,7 +209,7 @@ export function getSalaryLabel(job: Opportunity, isGovernment: boolean, isDrive:
     return getOpportunityDisplaySalary(job);
 }
 
-export function getJobTypeLabel(job: Opportunity, isDrive: boolean, isGovernment: boolean): string {
+export function getJobTypeLabel(job: FeedOpportunityRow, isDrive: boolean, isGovernment: boolean): string {
     if (isDrive) return 'Drive';
     // The type slot answers "what kind of listing is this" (Job / Intern /
     // Drive / Walk-in). A government listing used to print its first

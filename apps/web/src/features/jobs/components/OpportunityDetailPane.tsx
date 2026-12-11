@@ -1,7 +1,7 @@
 'use client';
 
 import { useAuth } from '@/lib/auth/AuthContext';
-import { type Opportunity } from '@fresherflow/types';
+import { type FeedOpportunityRow, type Opportunity } from '@fresherflow/types';
 import XMarkIcon from '@heroicons/react/24/outline/XMarkIcon';
 import ExclamationTriangleIcon from '@heroicons/react/24/outline/ExclamationTriangleIcon';
 import ClockIcon from '@heroicons/react/24/outline/ClockIcon';
@@ -45,10 +45,10 @@ import { getPrimaryEmploymentType, isInternshipOpportunity, isWalkinOpportunity 
 
 interface OpportunityDetailPaneProps {
     oppId: string;
-    initialData: Opportunity;
+    initialData: FeedOpportunityRow;
     onClose: () => void;
     isMobile?: boolean;
-    allOpps?: Opportunity[];
+    allOpps?: FeedOpportunityRow[];
 }
 
 function getPostedLabel(postedAtVal?: string | Date | null) {
@@ -87,6 +87,13 @@ export function OpportunityDetailPane({ oppId, initialData, onClose, isMobile = 
         }
     }, [oppId]);
 
+    // Detail seam (single retained cast): the list row is only a seed for
+    // the detail hook, whose interface stays Opportunity. When the seed has
+    // no description its upgrade effect merges the full shard record over
+    // it; until then the pane renders the same partial fields as before.
+    const detailSeed = initialData as unknown as Opportunity;
+    const detailAllOpps = allOpps as unknown as Opportunity[];
+
     const {
         opp,
         isLoading,
@@ -98,7 +105,7 @@ export function OpportunityDetailPane({ oppId, initialData, onClose, isMobile = 
         handleApply,
         handleShare,
         handleCopyLink
-    } = useOpportunityDetail(oppId, initialData, user, [], allOpps);
+    } = useOpportunityDetail(oppId, detailSeed, user, [], detailAllOpps);
 
     const ds = useOpportunityDerivedState(opp as Opportunity);
 

@@ -2,6 +2,7 @@ import { buildShareUrl, type SharePlatform } from '@/lib/utils/share';
 export type { SharePlatform };
 import { SITE_URL } from '@/lib/utils/runtimeConfig';
 import { buildSocialCaption } from '@fresherflow/utils/social';
+import type { ApplicationDetails } from '@fresherflow/types';
 
 import { getOpportunityPath } from '@/features/jobs/domain/opportunityPath';
 import {
@@ -105,10 +106,32 @@ export const prettifyEmploymentTypes = (types: unknown): string => {
         .join(', ');
 };
 
+/**
+ * A JSON-serialisable value.
+ *
+ * The free-form government detail blocks on `ParsedJob` below are `z.any()`
+ * in the API's `opportunitySchema` and stored in Prisma `Json` columns, so
+ * the real contract is "whatever JSON the pasted/posted payload carried" —
+ * this mirrors the API's `AdminJsonValue` without `any`. The form only ever
+ * `JSON.stringify`s these blocks whole (into the `*Json` fields) and
+ * `JSON.parse`s them back on submit; no sub-field is read or written.
+ */
+export type JsonValue =
+    | string
+    | number
+    | boolean
+    | null
+    | JsonValue[]
+    | { [key: string]: JsonValue };
+
 export interface ParsedJob {
     title?: string;
     company?: string;
     companyWebsite?: string;
+    companyLogoUrl?: string;
+    slug?: string;
+    customSlug?: string;
+    applicationDetails?: ApplicationDetails;
     type?: string;
     category?: string;
     sector?: string;
@@ -217,15 +240,15 @@ export interface ParsedJob {
         }>;
         seoTags?: string[];
         examCenters?: string[];
-        examPattern?: any;
-        skillTests?: any;
-        examStages?: any;
-        importantDates?: any;
-        qualificationDetails?: any;
-        physicalStandards?: any;
-        extraMetadata?: any;
-        feeBreakdown?: any;
-        ageRelaxationRules?: any;
+        examPattern?: JsonValue;
+        skillTests?: JsonValue;
+        examStages?: JsonValue;
+        importantDates?: JsonValue;
+        qualificationDetails?: unknown[];
+        physicalStandards?: JsonValue;
+        extraMetadata?: JsonValue;
+        feeBreakdown?: JsonValue;
+        ageRelaxationRules?: JsonValue;
         officialSourceVerified?: boolean;
         notificationPdfUrl?: string;
         admitCardUrl?: string;
@@ -234,13 +257,13 @@ export interface ParsedJob {
         syllabusUrl?: string;
         previousPapersUrl?: string;
         examName?: string;
-        categoryVacancies?: any;
-        cadreDetails?: any;
-        postPreferences?: any;
-        serviceBond?: any;
-        reservationDetails?: any;
-        referenceLinks?: any;
-        cutOffMarks?: any;
+        categoryVacancies?: JsonValue;
+        cadreDetails?: JsonValue;
+        postPreferences?: JsonValue;
+        serviceBond?: JsonValue;
+        reservationDetails?: JsonValue;
+        referenceLinks?: JsonValue;
+        cutOffMarks?: JsonValue;
         basicPay?: number | string;
         payLevel?: string;
         allowances?: string[];

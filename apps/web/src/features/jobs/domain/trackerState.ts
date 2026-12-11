@@ -1,4 +1,4 @@
-import type { Opportunity } from '@fresherflow/types';
+import type { FeedOpportunityRow } from '@fresherflow/types';
 import { ActionType } from '@fresherflow/types';
 import { CANONICAL_TRACKER_ACTION_TYPES, TRACKER_ACTION_ALIAS_KEYS, normalizeTrackerActionType } from '@fresherflow/utils';
 
@@ -18,7 +18,7 @@ export const PIPELINE_ACTION_TYPES: string[] = [
     ...TRACKER_ACTION_ALIAS_KEYS,
 ];
 
-type JobWithActions = Opportunity & { actions?: Array<{ actionType: string }> };
+type JobWithActions = FeedOpportunityRow & { actions?: Array<{ actionType: string }> };
 
 /**
  * The pipeline stage carried on the payload, or `null` when it carries none.
@@ -29,7 +29,7 @@ type JobWithActions = Opportunity & { actions?: Array<{ actionType: string }> };
  * row all answer "is this row Applied?" from the same list, so the same listing
  * cannot show Applied in the list and nothing in the sidebar.
  */
-export function getPipelineActionType(opp: Opportunity): ActionType | null {
+export function getPipelineActionType(opp: FeedOpportunityRow): ActionType | null {
     const found = (opp as JobWithActions).actions?.find?.((action) =>
         PIPELINE_ACTION_TYPES.includes(action.actionType)
     )?.actionType;
@@ -44,7 +44,7 @@ export function getPipelineActionType(opp: Opportunity): ActionType | null {
  * caller's `isApplied` prop is the fallback — a feed can know "applied" from its
  * own state before the actions array is hydrated.
  */
-export function resolveShowApplied(opp: Opportunity, isAppliedFallback = false): boolean {
+export function resolveShowApplied(opp: FeedOpportunityRow, isAppliedFallback = false): boolean {
     const status = getPipelineActionType(opp);
     return status === ActionType.APPLIED || (!status && isAppliedFallback);
 }

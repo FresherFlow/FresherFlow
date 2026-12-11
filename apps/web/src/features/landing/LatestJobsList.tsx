@@ -1,26 +1,35 @@
 'use client';
 
 import Link from 'next/link';
-import { ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline';
+import { ArrowRightIcon, ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline';
 import type { OpportunityCardDTO } from '@fresherflow/types';
 import { CommentCountsProvider, useCommentCount } from '@/features/jobs/hooks/useCommentCounts';
 import { COMMUNITY_UI_ENABLED } from '@/features/community/communityUi';
 import { toSafeOutboundUrl } from '@/lib/utils/safeOutboundUrl';
 import CompanyLogo from '@/features/companies/components/CompanyLogo';
+import { Button } from '@/ui/Button';
 
 /**
- * Latest jobs with community actions (V1 checklist §G): every card exposes
- * "N discussing · Discuss · Apply". Discuss always renders — even at zero —
- * and Apply opens the verified outbound link (or the detail page when the
- * job has no external link).
+ * Latest jobs with community actions: every row carries its type, when it was
+ * posted, how many people are discussing it, and a real Apply button. Apply
+ * opens the verified outbound link, or the detail page when the job has no
+ * external link.
  */
 
-function timeAgo(iso: string): string {
-    const mins = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
-    if (mins < 60) return `${Math.max(1, mins)}M AGO`;
-    const h = Math.floor(mins / 60);
-    if (h < 24) return `${h}H AGO`;
-    return h < 48 ? 'YDA' : `${Math.floor(h / 24)}D AGO`;
+export interface LatestJobItem {
+    job: OpportunityCardDTO;
+    typeLabel: string;
+}
+
+function postedLabel(iso: string): string {
+    const posted = new Date(iso);
+    if (Number.isNaN(posted.getTime())) return '';
+    const days = Math.floor((Date.now() - posted.getTime()) / 86400000);
+    if (days <= 0) return 'Today';
+    if (days === 1) return 'Yesterday';
+    if (days < 30) return `${days}d ago`;
+    const months = Math.round(days / 30);
+    return months <= 1 ? '1mo ago' : `${months}mo ago`;
 }
 
 function DiscussingCount({ id }: { id: string }) {
@@ -33,81 +42,80 @@ function DiscussingCount({ id }: { id: string }) {
     );
 }
 
-function LatestJobRow({ job }: { job: OpportunityCardDTO }) {
+function LatestJobRow({ item }: { item: LatestJobItem }) {
+    const { job, typeLabel } = item;
     const detailHref = `/jobs/${job.slug}`;
     const discussHref = `${detailHref}#discussion`;
     const outbound = toSafeOutboundUrl(job.applyLink ?? job.companyWebsite);
+    const city = job.locations[0];
+    const posted = postedLabel(String(job.postedAt));
 
     return (
         <article className="border-b border-border px-5 py-4 transition-colors last:border-b-0 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/40">
-            <div className="grid grid-cols-[56px_1fr_auto] items-center gap-4">
-                {/* Company mark, not a LIVE/AGING stamp: the logo is what the
-                    reader scans for, and the freshness signal already lives in
-                    the "posted" date on the right of the same row. */}
+            <div className="flex items-center gap-4">
                 <CompanyLogo
                     companyName={job.company}
                     companyWebsite={job.companyWebsite}
                     companyLogoUrl={job.companyLogoUrl}
                     applyLink={job.applyLink}
-                    className="h-10 w-10 object-contain"
+                    className="h-11 w-11 shrink-0 object-contain"
                 />
-                <span className="min-w-0">
-                    <Link prefetch={false} href={detailHref} className="block truncate text-[14.5px] font-semibold hover:underline">
+                <div className="min-w-0 flex-1">
+                    <Link
+                        prefetch={false}
+                        href={detailHref}
+                        className="line-clamp-2 text-sm font-semibold leading-snug text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
                         {job.title}
                     </Link>
-                    <span className="mt-0.5 block truncate font-record text-[11px] tracking-[0.02em] text-muted-foreground">
-                        {job.company.toUpperCase()}
-                        {job.locations[0] ? ` · ${job.locations[0].toUpperCase()}` : ''}
+                    <p className="mt-0.5 truncate text-sm text-muted-foreground">
+                        {job.company}
+                        {city ? ` · ${city}` : ''}
+                        {posted ? ` · ${posted}` : ''}
+                    </p>
+                    {COMMUNITY_UI_ENABLED && (
+                        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                            <DiscussingCount id={job.slug || job.id} />
+                            <Link
+                                href={discussHref}
+                                className="font-semibold text-foreground underline decoration-border underline-offset-2 transition-colors hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                                Discuss
+                            </Link>
+                        </p>
+                    )}
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center">
+                    <span className="hidden rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-foreground sm:inline-block">
+                        {typeLabel}
                     </span>
-                </span>
-                <span className="whitespace-nowrap font-record text-[11px] text-muted-foreground/70">
-                    {timeAgo(String(job.postedAt))}
-                </span>
-            </div>
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 pl-[72px] font-record text-[11px] tracking-[0.02em] text-muted-foreground">
-                {COMMUNITY_UI_ENABLED && (
-                    <>
-                        <DiscussingCount id={job.slug || job.id} />
-                        <Link
-                            href={discussHref}
-                            className="font-semibold text-foreground underline decoration-border underline-offset-2 transition-colors hover:decoration-foreground"
-                        >
-                            Discuss
-                        </Link>
-                    </>
-                )}
-                {outbound ? (
-                    <a
-                        href={outbound}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-semibold text-foreground underline decoration-border underline-offset-2 transition-colors hover:decoration-foreground"
-                    >
-                        Apply
-                    </a>
-                ) : (
-                    <Link prefetch={false}
-                        href={detailHref}
-                        className="font-semibold text-foreground underline decoration-border underline-offset-2 transition-colors hover:decoration-foreground"
-                    >
-                        Apply
-                    </Link>
-                )}
+                    <Button asChild size="sm">
+                        {outbound ? (
+                            <a href={outbound} target="_blank" rel="noopener noreferrer" aria-label={`Apply for ${job.title}`}>
+                                Apply
+                            </a>
+                        ) : (
+                            <Link prefetch={false} href={detailHref} aria-label={`Apply for ${job.title}`}>
+                                Apply
+                            </Link>
+                        )}
+                    </Button>
+                </div>
             </div>
         </article>
     );
 }
 
-export function LatestJobsList({ jobs }: { jobs: OpportunityCardDTO[] }) {
-    if (jobs.length === 0) {
+export function LatestJobsList({ items }: { items: LatestJobItem[] }) {
+    if (items.length === 0) {
         return (
-            <div className="px-5 py-10 text-center">
+            <div className="bg-card px-5 py-10 text-center">
                 <p className="text-sm text-muted-foreground">
                     New openings are being gathered right now — check the feed.
                 </p>
                 <Link
                     href="/contribute"
-                    className="mt-4 inline-flex items-center gap-2 rounded-[2px] border border-border px-[18px] py-[10px] text-[13.5px] font-semibold text-foreground transition-transform hover:-translate-y-px hover:border-foreground/40 active:scale-[0.98]"
+                    className="mt-4 inline-flex items-center gap-2 rounded-md border border-border px-4 py-2.5 text-sm font-semibold text-foreground transition-colors duration-150 ease-out ff-press motion-reduce:transform-none hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     Share a job you spotted
                 </Link>
@@ -118,16 +126,20 @@ export function LatestJobsList({ jobs }: { jobs: OpportunityCardDTO[] }) {
     return (
         <CommentCountsProvider>
             <div>
-                {jobs.map((o) => (
-                    <LatestJobRow key={o.id} job={o} />
+                {items.map((item) => (
+                    <LatestJobRow key={item.job.id} item={item} />
                 ))}
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 text-[13px] font-semibold">
-                <p className="font-record text-[11px] font-normal tracking-[0.02em] text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4">
+                <p className="text-meta text-muted-foreground">
                     Every posting links to the employer&apos;s own page.
                 </p>
-                <Link href="/jobs" className="text-muted-foreground transition-colors hover:text-foreground">
-                    All jobs →
+                <Link
+                    href="/jobs"
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                    All jobs
+                    <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
                 </Link>
             </div>
         </CommentCountsProvider>

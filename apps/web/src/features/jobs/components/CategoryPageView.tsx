@@ -7,7 +7,7 @@ import { useFeedHeader } from '@/lib/providers/FeedHeaderProvider';
 import Link from 'next/link';
 import { countFilterFacets } from '@/features/jobs/utils/filterOpportunities';
 import { useRouter } from 'next/navigation';
-import { Opportunity } from '@fresherflow/types';
+import type { FeedOpportunityRow } from '@fresherflow/types';
 import type { CategoryFeedType } from '@/features/jobs/utils/walkinMapUtils';
 import dynamic from 'next/dynamic';
 
@@ -48,10 +48,6 @@ import { JobsFilterBar } from '@/features/jobs/components/JobsFilterBar';
 import { PersonalizationBar } from '@/features/jobs/components/PersonalizationBar';
 import { dismissProfileFilterDims } from '@/features/jobs/hooks/useProfileFilters';
 import { WalkinMapPane } from '@/features/jobs/components/WalkinMapPane';
-import {
-    GovtCategoryFilter,
-    GovtPhaseTabs,
-} from '@/features/jobs/components/GovtPhaseTabs';
 import { type CategoryPageState } from '@/features/jobs/hooks/useCategoryPageState';
 import { formatJobFeedTitle } from '@/features/jobs/utils/formatJobFeedTitle';
 import { Drawer } from 'vaul';
@@ -198,12 +194,12 @@ export function CategoryPageView({
     selectedOpp, handleSelectOpportunity, handleCloseOpportunityPane,
     search, setSearch, submitLiveSearch, clearLiveSearch, filters, setFilters,
     govtPhase, setGovtPhase, govtCategory, setGovtCategory, phaseCounts, categoryCounts,
+    draftGovtPhase, setDraftGovtPhase, draftGovtCategory, setDraftGovtCategory,
     isMobileFilterOpen, setIsMobileFilterOpen, draftLoc, setDraftLoc, draftYear, setDraftYear,
     draftClosingSoon, setDraftClosingSoon, draftShowOnlySaved, setDraftShowOnlySaved,
     draftSector, setDraftSector, draftQualification, setDraftQualification, draftCourse, setDraftCourse,
     draftWorkMode, setDraftWorkMode, draftSkills, setDraftSkills, draftSource, setDraftSource, draftCompany, setDraftCompany,
     draftRole, setDraftRole,
-    draftExperience, setDraftExperience,
     mobileActiveCount, openMobileFilters, applyMobileFilters, clearAll,
     draftMatchCount,
     visibleCount, setVisibleCount, isJobSaved, isJobApplied, toggleSave, reload,
@@ -335,10 +331,10 @@ export function CategoryPageView({
         if (type !== 'GOVERNMENT') return [];
         const urgentStatuses = Object.keys(TICKER_TAG_MAP);
         return filteredOpps
-            .filter(o => { const s = (o.governmentJobDetails as any)?.applicationStatus; return s && urgentStatuses.includes(s); })
+            .filter(o => { const s = o.governmentJobDetails?.applicationStatus; return s && urgentStatuses.includes(s); })
             .slice(0, 14)
             .map(o => {
-                const s = (o.governmentJobDetails as any)?.applicationStatus as string;
+                const s = o.governmentJobDetails?.applicationStatus as string;
                 const meta = TICKER_TAG_MAP[s] ?? { tag: s, color: 'bg-muted text-muted-foreground' };
                 // Using /govt/ prefix because it is a government opportunity
                 return { label: o.title, href: `/govt/${o.slug}`, tag: meta.tag, tagColor: meta.color };
@@ -552,7 +548,7 @@ export function CategoryPageView({
                             </button>
 
                             <div className="hidden lg:flex items-center gap-2 flex-wrap">
-                                <JobsFilterBar filters={filters} setFilters={setFilters} isLoggedIn={!!user} profileOwnedDims={profileOwnedDims} pageType={type ?? undefined} aggregates={filterAggregates} driveDate={driveDate} onDriveDateChange={setDriveDate} driveRadiusKm={driveRadiusKm ?? null} onDriveRadiusChange={setDriveRadiusKm} hasUserLocation={!!userLocation} />
+                                <JobsFilterBar filters={filters} setFilters={setFilters} isLoggedIn={!!user} profileOwnedDims={profileOwnedDims} pageType={type ?? undefined} aggregates={filterAggregates} driveDate={driveDate} onDriveDateChange={setDriveDate} driveRadiusKm={driveRadiusKm ?? null} onDriveRadiusChange={setDriveRadiusKm} hasUserLocation={!!userLocation} govtPhase={govtPhase} onGovtPhaseChange={setGovtPhase} govtCategory={govtCategory} onGovtCategoryChange={setGovtCategory} govtPhaseCounts={phaseCounts} govtCategoryCounts={categoryCounts} />
                             </div>
                         </div>
                     </div>
@@ -614,7 +610,7 @@ export function CategoryPageView({
 
                             {/* Desktop filter dropdowns + toggle */}
                             <div className="hidden lg:flex items-center gap-2 flex-wrap">
-                                <JobsFilterBar filters={filters} setFilters={setFilters} isLoggedIn={!!user} profileOwnedDims={profileOwnedDims} pageType={type ?? undefined} aggregates={filterAggregates} driveDate={driveDate} onDriveDateChange={setDriveDate} driveRadiusKm={driveRadiusKm ?? null} onDriveRadiusChange={setDriveRadiusKm} hasUserLocation={!!userLocation} />
+                                <JobsFilterBar filters={filters} setFilters={setFilters} isLoggedIn={!!user} profileOwnedDims={profileOwnedDims} pageType={type ?? undefined} aggregates={filterAggregates} driveDate={driveDate} onDriveDateChange={setDriveDate} driveRadiusKm={driveRadiusKm ?? null} onDriveRadiusChange={setDriveRadiusKm} hasUserLocation={!!userLocation} govtPhase={govtPhase} onGovtPhaseChange={setGovtPhase} govtCategory={govtCategory} onGovtCategoryChange={setGovtCategory} govtPhaseCounts={phaseCounts} govtCategoryCounts={categoryCounts} />
 
                                 {/* View mode switcher (List vs Split) — desktop
                                     only. A coarse-pointer tablet has no split
@@ -660,40 +656,27 @@ export function CategoryPageView({
                 </>
             )}
 
-            {/* Govt tabs — phases only. Categories live in the sidebar
-                (same URL-driven state); the ticker sits under the title row
-                now that search owns the header. */}
-            {type === 'GOVERNMENT' && (
-                <div className="space-y-1.5 pb-1">
-                    {tickerItems.length > 0 ? (
-                        <div className="max-w-xl">
-                            <LiveTicker items={tickerItems} />
-                        </div>
-                    ) : null}
-                    <GovtPhaseTabs
-                        active={govtPhase}
-                        onChange={phase => { setGovtPhase(phase); setGovtCategory(null); }}
-                        counts={phaseCounts}
-                    />
-                    {/* Category row. `?category=` was readable, filterable and had
-                        a removable chip, but the only way to set it was to hand-edit
-                        the URL — `GovtCategoryFilter` was built, exported and never
-                        rendered, and `useCategoryPageState` computed `categoryCounts`
-                        for it and returned them unused. Both now have a consumer.
-                        The options and the matching predicate are the same
-                        `GOVT_CATEGORIES` / `jobMatchesCategory` pair the filter
-                        itself uses, so the counts cannot disagree with the filter. */}
-                    <GovtCategoryFilter
-                        active={govtCategory}
-                        onChange={setGovtCategory}
-                        counts={categoryCounts}
-                    />
+            {/* Govt phase + category used to dump two full chip rows here
+                (plus a third "clear all" chips row below). They now live in
+                the filters — Phase/Category sections in the mobile sheet and
+                dropdowns in the desktop filter bar — like every other govt
+                dimension (sector/qualification). The ticker stays. */}
+            {type === 'GOVERNMENT' && tickerItems.length > 0 && (
+                <div className="max-w-xl pb-1">
+                    <LiveTicker items={tickerItems} />
                 </div>
             )}
 
             {/* Active Chips */}
-            {mounted && (search || filters.location || filters.year || filters.closingSoon || filters.saved || filters.sector || filters.qualification || filters.course || (filters.workMode && filters.workMode.length > 0) || (filters.skills && filters.skills.length > 0) || (filters.source && filters.source.length > 0) || (filters.company && filters.company.length > 0) || (filters.role && filters.role.length > 0) || (filters.experience && filters.experience.length > 0) || (type === 'GOVERNMENT' && govtCategory) || profileChipTotal > 0 || profileChipCount > 0 || profileMismatchCount > 0 || !!user) ? (
+            {mounted && (search || filters.location || filters.year || filters.closingSoon || filters.saved || filters.sector || filters.qualification || filters.course || (filters.workMode && filters.workMode.length > 0) || (filters.skills && filters.skills.length > 0) || (filters.source && filters.source.length > 0) || (filters.company && filters.company.length > 0) || (filters.role && filters.role.length > 0) || (filters.experience && filters.experience.length > 0) || (type === 'GOVERNMENT' && govtCategory) || (type === 'GOVERNMENT' && govtPhase !== 'ALL') || profileChipTotal > 0 || profileChipCount > 0 || profileMismatchCount > 0 || !!user) ? (
                 <div className="flex flex-wrap items-center gap-1.5 pb-2">
+                    {type === 'GOVERNMENT' && govtPhase !== 'ALL' ? (
+                        <button onClick={() => setGovtPhase('ALL')} className="bg-background border border-border hover:bg-muted/50 text-foreground rounded-lg px-2 py-1 text-sm font-medium flex items-center gap-1.5 transition-colors shrink-0">
+                            <ClockIcon className="w-3.5 h-3.5 shrink-0" />
+                            <span>{govtPhase === 'APPLY_NOW' ? 'Apply Now' : govtPhase === 'ADMIT_CARD' ? 'Admit Card' : govtPhase === 'ANSWER_KEY' ? 'Answer Key' : govtPhase === 'RESULT' ? 'Result' : 'Upcoming'}</span>
+                            <XMarkIcon className="w-3.5 h-3.5 text-muted-foreground hover:text-foreground shrink-0 transition-colors" />
+                        </button>
+                    ) : null}
                     {type === 'GOVERNMENT' && govtCategory ? (
                         <button onClick={() => setGovtCategory(null)} className="bg-background border border-border hover:bg-muted/50 text-foreground rounded-lg px-2 py-1 text-sm font-medium flex items-center gap-1.5 transition-colors shrink-0">
                             <AcademicCapIcon className="w-3.5 h-3.5 shrink-0" />
@@ -846,12 +829,14 @@ export function CategoryPageView({
                     draftRole={draftRole} setDraftRole={setDraftRole}
                     draftSector={draftSector} setDraftSector={setDraftSector}
                     draftQualification={draftQualification} setDraftQualification={setDraftQualification}
+                    draftGovtPhase={draftGovtPhase} setDraftGovtPhase={setDraftGovtPhase}
+                    draftGovtCategory={draftGovtCategory} setDraftGovtCategory={setDraftGovtCategory}
+                    govtPhaseCounts={phaseCounts} govtCategoryCounts={categoryCounts}
                     draftCourse={draftCourse} setDraftCourse={setDraftCourse}
-                    draftWorkMode={draftWorkMode as any} setDraftWorkMode={setDraftWorkMode as any}
+                    draftWorkMode={draftWorkMode as unknown as 'REMOTE' | 'HYBRID' | 'ON_SITE' | null} setDraftWorkMode={setDraftWorkMode as unknown as (val: 'REMOTE' | 'HYBRID' | 'ON_SITE' | null) => void}
                     draftSkills={draftSkills} setDraftSkills={setDraftSkills}
                     draftSource={draftSource} setDraftSource={setDraftSource}
                     draftCompany={draftCompany} setDraftCompany={setDraftCompany}
-                    draftExperience={draftExperience} setDraftExperience={setDraftExperience}
   isLoggedIn={!!user}
   pageType={type ?? undefined}
   aggregates={filterAggregates}
@@ -865,14 +850,13 @@ export function CategoryPageView({
                     onApply={applyMobileFilters}
                     onClear={() => {
                         setDraftLoc(null); setDraftYear(null); setDraftClosingSoon(false);
-                        setDraftShowOnlySaved(false); setDraftSector(null);
+                        setDraftShowOnlySaved(false); setDraftSector(null); setDraftGovtPhase('ALL'); setDraftGovtCategory(null);
                         setDraftQualification(null); setDraftCourse(null);
                         setDraftRole([]);
                         if (setDraftWorkMode) setDraftWorkMode(null);
                         if (setDraftSkills) setDraftSkills([]);
                         if (setDraftSource) setDraftSource([]);
                         if (setDraftCompany) setDraftCompany([]);
-  if (setDraftExperience) setDraftExperience([]);
   if (setDriveDate) setDriveDate("all");
   if (setDriveRadiusKm) setDriveRadiusKm(null);
   }}
@@ -1088,7 +1072,7 @@ export function CategoryPageView({
                                 <JobCardResponsive
                                         key={opp.id}
                                         isDesktop={isDesktop}
-                                        job={{ ...opp, normalizedRole: opp.title, salary: (opp.salaryMin !== undefined && opp.salaryMax !== undefined) ? { min: opp.salaryMin, max: opp.salaryMax } : undefined } as any}
+                                        job={{ ...opp, normalizedRole: opp.title, salary: (opp.salaryMin !== undefined && opp.salaryMax !== undefined) ? { min: opp.salaryMin, max: opp.salaryMax } : undefined }}
                                         jobId={opp.id}
                                         isSaved={isJobSaved(opp)}
                                         isApplied={isJobApplied(opp)}
@@ -1351,9 +1335,9 @@ function RelatedSearches({
     filters, 
     onSearch 
 }: { 
-    opportunities: Opportunity[], 
+    opportunities: FeedOpportunityRow[], 
     search: string, 
-    filters: any, 
+    filters: { skills?: string[]; roles?: string[]; sector?: string | null }, 
     onSearch: (term: string) => void 
 }) {
     const relatedTerms = useMemo(() => {
@@ -1362,11 +1346,10 @@ function RelatedSearches({
         const termCounts: Record<string, { original: string, count: number }> = {};
         
         opportunities.forEach(opp => {
-            const oppAny = opp as any;
-            const skills = ((oppAny as any).skills || oppAny.requiredSkills || []);
-            const roles = [];
-            if (oppAny.normalizedRole) roles.push(oppAny.normalizedRole);
-            if (oppAny.jobFunction) roles.push(oppAny.jobFunction);
+            const skills = ((opp as FeedOpportunityRow & { skills?: string[] }).skills || opp.requiredSkills || []);
+            const roles: string[] = [];
+            if (opp.normalizedRole) roles.push(opp.normalizedRole);
+            if (opp.jobFunction) roles.push(opp.jobFunction);
             
             const terms = [...skills, ...roles];
             terms.forEach(t => {

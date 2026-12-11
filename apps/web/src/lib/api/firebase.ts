@@ -48,12 +48,12 @@ export function getFirebaseAuth(): Auth {
 // which is lazily initialized on first use — no throw during module evaluation.
 export const database: Database = new Proxy({} as Database, {
     get(_t, prop) {
-        return (getFirebaseDatabase() as any)[prop];
+        return (getFirebaseDatabase() as unknown as { [key: string | symbol]: unknown })[prop];
     },
 });
 
 export const auth: Auth = new Proxy({} as Auth, {
     get(_t, prop) {
-        return (getFirebaseAuth() as any)[prop];
+        return (getFirebaseAuth() as unknown as { [key: string | symbol]: unknown })[prop];
     },
 });

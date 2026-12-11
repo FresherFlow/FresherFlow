@@ -21,6 +21,9 @@ function formatEmploymentText(text: string | null | undefined): string {
     return formatted.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
 }
 
+/** `companySlug` is carried on some detail payloads but is not a field of the shared Opportunity DTO. */
+type OpportunityWithCompanySlug = Opportunity & { companySlug?: string };
+
 interface DetailHeroSectionProps {
     opp: Opportunity;
     isCampusDrive: boolean;
@@ -176,7 +179,7 @@ export function DetailHeroSection({
                         />
                         <div className="min-w-0">
                             <Link
-                                href={`/companies/${(opp as any).companySlug || getCompanySlug((opp as any).companyWebsite, opp.company)}`}
+                                href={`/companies/${(opp as OpportunityWithCompanySlug).companySlug || getCompanySlug(opp.companyWebsite, opp.company)}`}
                                 className="text-base font-semibold text-foreground transition-colors duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:hover:text-primary"
                             >
                                 {opp.company}

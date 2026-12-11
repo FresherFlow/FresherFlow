@@ -78,7 +78,7 @@ function SavedJobsPageContent() {
         if (searchQuery.trim()) {
             const query = searchQuery.trim().toLowerCase();
             list = list.filter(opp => {
-                const companyName = typeof opp.company === 'string' ? opp.company : (opp.company as any)?.name || '';
+                const companyName = typeof opp.company === 'string' ? opp.company : (opp.company as unknown as { name?: string } | null)?.name || '';
                 return opp.title.toLowerCase().includes(query) || companyName.toLowerCase().includes(query);
             });
             unavailable = unavailable.filter(() => 'unavailable listing'.includes(query));

@@ -23,6 +23,12 @@ import { cn } from '@/ui/cn';
 import { getErrorMessage } from '@/lib/utils/error';
 
 
+/** RTDB /stats node as read below (per-opportunity view/apply counters). */
+interface OpportunityStatsNode {
+    views?: number;
+    applied?: number;
+}
+
 interface DashboardState {
     totalUsers: number;
     totalViews: number;
@@ -134,7 +140,7 @@ export function OverviewTab() {
             } else {
                 setRegenStatus({ type: 'error', message: res?.message || 'Failed to regenerate feeds' });
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error(`[Regenerate Feeds Error] ${getErrorMessage(err)}`);
             setRegenStatus({ type: 'error', message: getErrorMessage(err, 'An unexpected error occurred') });
         } finally {
@@ -175,22 +181,23 @@ export function OverviewTab() {
         async function fetchCdnData() {
             try {
                 // Fetch bootstrap feed from our local next.js endpoint (proxied to API)
-                const bootstrapRes = await fetch('/api/admin/bootstrap-feed');
-                if (!bootstrapRes.ok) {
+                const data = await adminApi.getBootstrapFeed();
+                if (!data) {
                     throw new Error('Failed to fetch local bootstrap-feed proxy');
                 }
-                const data = await bootstrapRes.json();
-                const opps = Array.isArray(data?.opportunities) ? data.opportunities : [];
+                const opps = data.opportunities;
                 const jobCount = opps.length;
 
                 // Extract cities & skills from the opportunities list
                 const citiesSet = new Set<string>();
                 const skillsSet = new Set<string>();
-                opps.forEach((o: any) => {
+                opps.forEach((o) => {
                     if (Array.isArray(o.locations)) {
                         o.locations.forEach((loc: string) => citiesSet.add(loc));
-                    } else if (typeof o.city === 'string') {
-                        citiesSet.add(o.city);
+                    } else {
+                        // Legacy feed rows may carry a scalar `city` instead of `locations`.
+                        const legacyCity = (o as { city?: unknown }).city;
+                        if (typeof legacyCity === 'string') citiesSet.add(legacyCity);
                     }
                     if (Array.isArray(o.requiredSkills)) {
                         o.requiredSkills.forEach((skill: string) => skillsSet.add(skill));
@@ -258,11 +265,11 @@ export function OverviewTab() {
         const statsBounded = query(ref(database, '/stats'), limitToLast(OVERVIEW_STATS_CHILD_LIMIT));
         void get(statsBounded).then((snapshot) => {
             if (cancelled) return;
-            const data = snapshot.val();
+            const data = snapshot.val() as Record<string, OpportunityStatsNode> | null;
             let viewsCount = 0;
             let appliesCount = 0;
             if (data) {
-                Object.values(data).forEach((item: any) => {
+                Object.values(data).forEach((item) => {
                     viewsCount += item.views || 0;
                     appliesCount += item.applied || 0;
                 });
@@ -288,10 +295,10 @@ export function OverviewTab() {
         const commentsBounded = query(ref(database, '/comments'), limitToLast(OVERVIEW_COMMENTS_JOB_LIMIT));
         void get(commentsBounded).then((snapshot) => {
             if (cancelled) return;
-            const data = snapshot.val();
+            const data = snapshot.val() as Record<string, Record<string, unknown>> | null;
             let commentsCount = 0;
             if (data) {
-                Object.values(data).forEach((jobComments: any) => {
+                Object.values(data).forEach((jobComments) => {
                     if (jobComments && typeof jobComments === 'object') {
                         commentsCount += Object.keys(jobComments).length;
                     }

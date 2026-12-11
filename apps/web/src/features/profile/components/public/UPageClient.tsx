@@ -77,7 +77,7 @@ export function UPageClient() {
                     toast.error(getErrorMessage(res, 'Failed to claim'));
                     return;
                 }
-            } catch (err: any) {
+            } catch (err) {
                 toast.error(getErrorMessage(err, 'Failed to claim'));
                 return;
             } finally {

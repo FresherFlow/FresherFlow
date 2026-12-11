@@ -1,9 +1,5 @@
 "use client"
 
-import * as React from "react"
-
-import { Badge } from "@/ui/Badge"
-import { cn } from "@/ui/cn"
 import {
   Select,
   SelectContent,
@@ -12,10 +8,9 @@ import {
   SelectValue,
 } from "@/ui/Select"
 
-export interface StatusOption {
-  value: string
-  label: string
-}
+import { StatusTextBadge, type StatusOption } from "../statuses"
+
+export type { StatusOption } from "../statuses"
 
 /** Statuses valid for processed/normalized jobs. */
 export const PROCESSED_STATUS_OPTIONS: StatusOption[] = [
@@ -35,6 +30,9 @@ export const DISCOVERED_STATUS_OPTIONS: StatusOption[] = [
   { value: "EXPIRED", label: "Expired" },
 ]
 
+// Discovery colour policy, kept local: opportunities/statuses.tsx maps some of
+// these statuses differently (DRAFT/EXPIRED are muted here, warning there) and
+// falls back to muted instead of REJECTED. Only the badge shell is shared.
 const STATUS_VARIANT: Record<string, string> = {
   PUBLISHED: "bg-success/10 text-success dark:text-success border-success/30",
   APPROVED: "bg-success/10 text-success dark:text-success border-success/30",
@@ -49,19 +47,8 @@ const STATUS_VARIANT: Record<string, string> = {
 }
 
 export function StatusBadge({ status }: { status: string }) {
-  const label =
-    status.charAt(0).toUpperCase() + status.slice(1).toLowerCase().replace(/_/g, " ")
   const variant = STATUS_VARIANT[status] ?? STATUS_VARIANT.REJECTED
-  return (
-    <span
-      className={cn(
-        "px-2 py-0.5 rounded text-xs font-bold border inline-block whitespace-nowrap",
-        variant
-      )}
-    >
-      {label}
-    </span>
-  )
+  return <StatusTextBadge status={status} variant={variant} />
 }
 
 /**

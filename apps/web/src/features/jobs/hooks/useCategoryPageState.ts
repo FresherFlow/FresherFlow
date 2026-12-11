@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { usePathname, useSearchParams, useRouter } from "next/navigation";
-import { Opportunity } from "@fresherflow/types";
+import type { FeedOpportunityRow } from "@fresherflow/types";
 import type { CategoryFeedType } from "@/features/jobs/utils/walkinMapUtils";
 import { useOpportunitiesFeed } from "@/features/jobs/hooks/useOpportunitiesFeed";
 import { useAuth } from "@/lib/auth/AuthContext";
-import { type FilterBarFilters } from "@/features/jobs/components/JobFilterBar";
+import { type FilterBarFilters } from "@/features/jobs/components/filterTypes";
 import {
   GOVT_PHASE_STATUSES,
   GOVT_CATEGORIES,
@@ -70,7 +70,7 @@ const urlSignature = (
 export interface UseCategoryPageStateProps {
   type: CategoryFeedType | null;
   initialData?: {
-    opportunities: Opportunity[];
+    opportunities: FeedOpportunityRow[];
     total: number;
     cachedAt?: number;
   } | null;
@@ -108,7 +108,7 @@ export function useCategoryPageState({
   const source = readMultiParam(searchParams, "source") ?? [];
   const sort = searchParams?.get("sort");
 
-  const [selectedOpp, setSelectedOpp] = useState<Opportunity | null>(null);
+  const [selectedOpp, setSelectedOpp] = useState<FeedOpportunityRow | null>(null);
   // Value the `?job=` param should hold — the pane's URL is written from this,
   // never read back from a possibly-stale searchParams.
   const jobParamRef = useRef<string | null>(searchParams?.get("job") ?? null);
@@ -184,7 +184,7 @@ export function useCategoryPageState({
     }
   };
 
-  const handleSelectOpportunity = (opp: Opportunity) => {
+  const handleSelectOpportunity = (opp: FeedOpportunityRow) => {
     const jobKey = opp.slug || opp.id;
     jobParamRef.current = jobKey;
     setSelectedOpp(opp);
@@ -284,13 +284,17 @@ export function useCategoryPageState({
   const [draftQualification, setDraftQualification] = useState<string | null>(
     null,
   );
+  // Govt phase/category drafts for the mobile filter sheet — same seed/apply
+  // contract as the other drafts, so the sheet edits a copy and commits on Apply.
+  const [draftGovtPhase, setDraftGovtPhase] = useState<GovtPhaseFilter>("ALL");
+  const [draftGovtCategory, setDraftGovtCategory] =
+    useState<GovtCategoryFilter>(null);
   const [draftCourse, setDraftCourse] = useState<string | null>(null);
   const [draftWorkMode, setDraftWorkMode] = useState<string[] | null>(null);
   const [draftSkills, setDraftSkills] = useState<string[]>([]);
   const [draftSource, setDraftSource] = useState<string[]>([]);
   const [draftCompany, setDraftCompany] = useState<string[]>([]);
   const [draftRole, setDraftRole] = useState<string[]>([]);
-  const [draftExperience, setDraftExperience] = useState<string[]>([]);
 
   const [mounted, setMounted] = useState(false);
   const [visibleCount, setVisibleCount] = useState(FEED_PAGE_SIZE);
@@ -480,6 +484,8 @@ export function useCategoryPageState({
     (filters.closingSoon ? 1 : 0) +
     (filters.saved ? 1 : 0) +
     (filters.sector ? 1 : 0) +
+    (govtPhase !== "ALL" ? 1 : 0) +
+    (govtCategory ? 1 : 0) +
     (filters.qualification ? 1 : 0) +
     (filters.course ? 1 : 0) +
     (filters.year ? 1 : 0) +
@@ -738,7 +744,7 @@ export function useCategoryPageState({
           ? filteredOpps.length
           : filteredOpps.filter((o) => {
               const s =
-                (o.governmentJobDetails as any)?.applicationStatus || "OPEN";
+                o.governmentJobDetails?.applicationStatus || "OPEN";
               return s && statuses.includes(s);
             }).length;
     }
@@ -810,7 +816,7 @@ export function useCategoryPageState({
     if (resolvedJobRef.current?.key === jobKey && resolvedJobRef.current.found)
       return;
 
-    const matches = (opp: Opportunity) =>
+    const matches = (opp: FeedOpportunityRow) =>
       opp.slug === jobKey || opp.id === jobKey;
     const match = visibleOpps.find(matches) ?? opportunities.find(matches);
     if (!match) {
@@ -854,8 +860,8 @@ export function useCategoryPageState({
     }
   }, [type]);
 
-  const isJobSaved = (opp: Opportunity) => opp.isSaved || false;
-  const isJobApplied = (opp: Opportunity) =>
+  const isJobSaved = (opp: FeedOpportunityRow) => opp.isSaved || false;
+  const isJobApplied = (opp: FeedOpportunityRow) =>
     !!(opp.actions && opp.actions.length > 0);
 
   const openMobileFilters = () => {
@@ -865,13 +871,14 @@ export function useCategoryPageState({
     setDraftShowOnlySaved(filters.saved);
     setDraftSector(filters.sector);
     setDraftQualification(filters.qualification);
+    setDraftGovtPhase(govtPhase);
+    setDraftGovtCategory(govtCategory);
     setDraftCourse(filters.course);
     setDraftWorkMode(filters.workMode);
     setDraftSkills(filters.skills || []);
     setDraftSource(filters.source || []);
     setDraftCompany(filters.company || []);
     setDraftRole(filters.role || []);
-    setDraftExperience(filters.experience ?? []);
     // Seed the drive drafts so the drawer opens showing what is already applied.
     setDraftDriveDate(driveDate);
     setDraftDriveRadiusKm(driveRadiusKm);
@@ -892,8 +899,13 @@ export function useCategoryPageState({
       source: draftSource,
       company: draftCompany,
       role: draftRole,
-      experience: draftExperience ?? [],
+      // Experience is no longer edited in the mobile sheet; preserve any
+      // URL-seeded value instead of overwriting it on Apply.
+      experience: filters.experience ?? [],
     });
+    // Commit the govt drafts with the rest of the sheet.
+    setGovtPhase(draftGovtPhase);
+    setGovtCategory(draftGovtCategory);
     // Commit the walk-in drafts. Without this the drawer's When and Distance
     // sections changed the pills on screen but never filtered anything.
     setDriveDate(draftDriveDate);
@@ -904,6 +916,10 @@ export function useCategoryPageState({
   const clearAll = () => {
     setSearch("");
     clearLiveSearch();
+    setGovtPhase("ALL");
+    setGovtCategory(null);
+    setDraftGovtPhase("ALL");
+    setDraftGovtCategory(null);
     setDriveDate("all");
     setDraftDriveDate("all");
     setDraftDriveRadiusKm(null);
@@ -951,7 +967,7 @@ export function useCategoryPageState({
       selectedYear: draftYear,
       skills: draftSkills,
       roles: draftRole,
-      experience: draftExperience,
+      experience: filters.experience,
       company: draftCompany,
       debouncedSearch: draftBaseInputs.debouncedSearch,
       isLiveOverlay: draftBaseInputs.liveResults !== null,
@@ -967,8 +983,8 @@ export function useCategoryPageState({
       skills: draftSkills,
       role: draftRole,
       type,
-      govtPhase,
-      govtCategory,
+      govtPhase: draftGovtPhase,
+      govtCategory: draftGovtCategory,
       userLocation: userLocation ?? null,
       driveDate,
     }).length;
@@ -980,18 +996,17 @@ export function useCategoryPageState({
     draftShowOnlySaved,
     draftSector,
     draftQualification,
+    draftGovtPhase,
+    draftGovtCategory,
     draftCourse,
     draftWorkMode,
     draftSkills,
     draftSource,
     draftCompany,
     draftRole,
-    draftExperience,
     sort,
     type,
     mode,
-    govtPhase,
-    govtCategory,
     userLocation,
     driveDate,
     driveRadiusKm,
@@ -1047,6 +1062,10 @@ export function useCategoryPageState({
     setDraftSector,
     draftQualification,
     setDraftQualification,
+    draftGovtPhase,
+    setDraftGovtPhase,
+    draftGovtCategory,
+    setDraftGovtCategory,
     draftCourse,
     setDraftCourse,
     draftWorkMode,
@@ -1059,8 +1078,6 @@ export function useCategoryPageState({
     setDraftCompany,
     draftRole,
     setDraftRole,
-    draftExperience,
-    setDraftExperience,
     mobileActiveCount,
     openMobileFilters,
     applyMobileFilters,

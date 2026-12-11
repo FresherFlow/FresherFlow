@@ -85,6 +85,21 @@ interface TrackedItem extends Opportunity {
     updatedAt: number;
 }
 
+/**
+ * Company display name for a tracked item. The DTO types `company` as a
+ * string, but cached/feed rows have carried an object shape, so narrow
+ * `unknown` instead of casting: a string passes through, an object
+ * contributes its `name` when it has a string one, anything else falls back.
+ */
+function getCompanyName(company: unknown, fallback: string): string {
+    if (typeof company === 'string') return company;
+    if (typeof company === 'object' && company !== null && 'name' in company) {
+        const name = (company as { name?: unknown }).name;
+        if (typeof name === 'string' && name) return name;
+    }
+    return fallback;
+}
+
 function TrackerPageContent() {
     const router = useRouter();
     const { user } = useAuth();
@@ -218,7 +233,7 @@ function TrackerPageContent() {
 
             // Search filter
             if (query) {
-                const companyName = typeof item.company === 'string' ? item.company : (item.company as any)?.name || '';
+                const companyName = getCompanyName(item.company, '');
                 const locationStr = Array.isArray(item.locations) ? item.locations.join(' ') : '';
                 return (
                     item.title.toLowerCase().includes(query) ||
@@ -339,7 +354,7 @@ function TrackerPageContent() {
                         </TableHeader>
                         <TableBody >
                             {filteredItems.map((item) => {
-                                const companyName = typeof item.company === 'string' ? item.company : (item.company as any)?.name || 'Company';
+                                const companyName = getCompanyName(item.company, 'Company');
                                 const locationInfo = parseOpportunityLocation(item.locations);
                                 const currentConfig = STATUS_CONFIGS[item.trackerStatus] || STATUS_CONFIGS[ActionType.APPLIED];
                                 const jobHref = `/${item.slug || item.id}`;

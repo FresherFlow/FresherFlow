@@ -12,7 +12,7 @@ import {
 // which marks the feed tags stale, and the next request regenerates this
 // page once. A worker sweep re-sends those tags if that call was lost.
 // A number here would make every visitor and crawler pay for a full render.
-export const revalidate = 3600;
+export const revalidate = false;
 
 // Single home for the sharable strings: the openGraph and twitter titles used to
 // say "Browse All Job Boards | FresherFlow" while the document title said

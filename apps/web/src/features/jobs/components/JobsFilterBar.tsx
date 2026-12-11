@@ -11,6 +11,17 @@ import {
     isWalkinFeed,
     supportsDimension,
 } from '@/features/jobs/utils/feedKinds';
+import {
+    CORP_COURSES,
+    GOVT_QUALIFICATIONS,
+    GOVT_SECTORS,
+    type FilterBarFilters,
+} from '@/features/jobs/components/filterTypes';
+import {
+    GOVT_CATEGORIES,
+    type GovtCategoryFilter,
+    type GovtPhaseFilter,
+} from '@/features/jobs/components/GovtPhaseTabs';
 import ChevronDownIcon from '@heroicons/react/24/outline/ChevronDownIcon';
 import MagnifyingGlassIcon from '@heroicons/react/24/outline/MagnifyingGlassIcon';
 
@@ -30,21 +41,7 @@ import MagnifyingGlassIcon from '@heroicons/react/24/outline/MagnifyingGlassIcon
  * back to the typed text when there is no match.
  */
 
-export interface JobsFilterBarFilters {
-    location: string | null;
-    year: number | null;
-    closingSoon: boolean;
-    saved: boolean;
-    sector: string | null;
-    qualification: string | null;
-    course: string | null;
-    workMode: string[] | null;
-    skills: string[];
-    source: string[];
-    company: string[];
-    role?: string[];
-    driveDate?: WalkinDrivePeriod;
-}
+export type JobsFilterBarFilters = FilterBarFilters;
 
 interface JobsFilterBarProps {
     filters: JobsFilterBarFilters;
@@ -61,6 +58,13 @@ interface JobsFilterBarProps {
     driveRadiusKm?: number | null;
     onDriveRadiusChange?: (v: number | null) => void;
     hasUserLocation?: boolean;
+    /** Govt phase/category live outside `filters` (hook-owned state); the bar renders them only when the caller wires handlers. */
+    govtPhase?: GovtPhaseFilter;
+    onGovtPhaseChange?: (v: GovtPhaseFilter) => void;
+    govtCategory?: GovtCategoryFilter;
+    onGovtCategoryChange?: (v: GovtCategoryFilter) => void;
+    govtPhaseCounts?: Partial<Record<GovtPhaseFilter, number>>;
+    govtCategoryCounts?: Record<string, number>;
     /** Profile-owned dims (city/batch/workMode) — dotted so seeded pills read as profile-applied. */
     profileOwnedDims?: string[];
     aggregates?: {
@@ -72,12 +76,19 @@ interface JobsFilterBarProps {
     };
 }
 
-type PanelId = 'location' | 'workMode' | 'batch' | 'when' | 'distance' | 'skills' | 'sector' | 'qualification' | 'course' | 'source' | 'company';
+type PanelId = 'location' | 'workMode' | 'batch' | 'when' | 'distance' | 'skills' | 'sector' | 'qualification' | 'course' | 'source' | 'company' | 'govtPhase' | 'govtCategory';
+
+// Labels mirror GovtPhaseTabs (the header tabs these dropdowns replaced).
+const GOVT_PHASE_OPTIONS: Array<{ value: GovtPhaseFilter; label: string }> = [
+    { value: 'ALL', label: 'All' },
+    { value: 'APPLY_NOW', label: 'Apply Now' },
+    { value: 'UPCOMING', label: 'Upcoming' },
+    { value: 'ADMIT_CARD', label: 'Admit Card' },
+    { value: 'ANSWER_KEY', label: 'Answer Key' },
+    { value: 'RESULT', label: 'Result' },
+];
 type OpenPanel = PanelId | null;
 
-const GOVT_SECTORS = ['Defense', 'Railways', 'Banking', 'Teaching', 'Police', 'SSC / UPSC', 'PSU'];
-const GOVT_QUALIFICATIONS = ['10th Pass', '12th Pass', 'Diploma', 'Graduate', 'Postgraduate'];
-const CORP_COURSES = ['B.Tech/B.E.', 'M.C.A.', 'MBA', 'B.Sc/B.Com/B.A', 'Diploma'];
 const WORK_MODES = [
     { value: 'REMOTE', label: 'Remote' },
     { value: 'HYBRID', label: 'Hybrid' },
@@ -102,6 +113,12 @@ export function JobsFilterBar({
     driveRadiusKm = null,
     onDriveRadiusChange,
     hasUserLocation = false,
+    govtPhase = 'ALL',
+    onGovtPhaseChange,
+    govtCategory = null,
+    onGovtCategoryChange,
+    govtPhaseCounts,
+    govtCategoryCounts,
     profileOwnedDims = [],
 }: JobsFilterBarProps) {
     const [open, setOpen] = useState<OpenPanel>(null);
@@ -444,6 +461,36 @@ export function JobsFilterBar({
                         {filteredSkills.length === 0 && <p className="text-sm text-muted-foreground text-center py-2">No skills found</p>}
                     </>
                 );
+            case 'govtPhase':
+                return GOVT_PHASE_OPTIONS.map(opt => {
+                    const count = govtPhaseCounts?.[opt.value];
+                    return (
+                        <button key={opt.value} type="button" onClick={() => { onGovtPhaseChange?.(opt.value); onGovtCategoryChange?.(null); }} className={rowCls}>
+                            <Check on={govtPhase === opt.value} />
+                            <span className="flex-1">{opt.label}</span>
+                            {count !== undefined && count > 0 && <span className="text-muted-foreground text-xs shrink-0">({count})</span>}
+                        </button>
+                    );
+                });
+            case 'govtCategory':
+                return (
+                    <>
+                        <button type="button" onClick={() => onGovtCategoryChange?.(null)} className={rowCls}>
+                            <Check on={!govtCategory} />
+                            <span className="flex-1">All</span>
+                        </button>
+                        {GOVT_CATEGORIES.map(cat => {
+                            const count = govtCategoryCounts?.[cat.label];
+                            return (
+                                <button key={cat.label} type="button" onClick={() => onGovtCategoryChange?.(govtCategory === cat.label ? null : cat.label)} className={rowCls}>
+                                    <Check on={govtCategory === cat.label} />
+                                    <span className="flex-1">{cat.label}</span>
+                                    {count !== undefined && count > 0 && <span className="text-muted-foreground text-xs shrink-0">({count})</span>}
+                                </button>
+                            );
+                        })}
+                    </>
+                );
             case 'sector':
                 return GOVT_SECTORS.map(opt => (
                     <button key={opt} type="button" onClick={() => setFilters({ ...filters, sector: filters.sector === opt ? null : opt })} className={rowCls}>
@@ -511,6 +558,8 @@ export function JobsFilterBar({
                 {pill('skills', 'Skills', skillsCount > 0)}
                 {isGovt ? (
                     <>
+                        {onGovtPhaseChange && pill('govtPhase', govtPhase !== 'ALL' ? (GOVT_PHASE_OPTIONS.find(o => o.value === govtPhase)?.label ?? 'Phase') : 'Phase', govtPhase !== 'ALL')}
+                        {onGovtCategoryChange && pill('govtCategory', govtCategory ?? 'Category', !!govtCategory)}
                         {pill('sector', 'Sector', !!filters.sector)}
                         {pill('qualification', 'Qualification', !!filters.qualification)}
                     </>

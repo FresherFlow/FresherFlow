@@ -12,7 +12,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/ui/dropdown-menu"
+} from "@/ui/DropdownMenu"
 import {
   SidebarGroup,
   SidebarGroupLabel,

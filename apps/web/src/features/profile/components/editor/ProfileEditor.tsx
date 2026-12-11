@@ -12,7 +12,7 @@ import { apiClient } from '@/lib/api/core';
 import { profileApi } from '@/lib/api/client';
 import { DIPLOMA_DEGREES, UG_DEGREES, PG_DEGREES, getSpecializations, validateEducationData } from '@fresherflow/utils';
 import { INDIAN_STATES } from '@fresherflow/constants';
-import { buildCollegeSearchUrl, COLLEGE_SEARCH_DEBOUNCE_MS, type CollegeItem } from '@/features/profile/education';
+import { buildCollegeSearchUrl, COLLEGE_SEARCH_DEBOUNCE_MS, fetchCollegeSearchResults, type CollegeItem } from '@/features/profile/education';
 import { buildPreferencesPayload } from '@/features/profile/preferences';
 import {
     EDUCATION_LEVELS,
@@ -107,16 +107,14 @@ function CollegePicker({
         const url = buildCollegeSearchUrl(name, state);
         const controller = new AbortController();
         if (!url) {
-            fetch('/api/colleges/search?limit=15', { signal: controller.signal })
-                .then((response) => (response.ok ? response.json() : []))
-                .then((list: CollegeItem[]) => setResults(Array.isArray(list) ? list : []))
+            fetchCollegeSearchResults('/api/colleges/search?limit=15', controller.signal)
+                .then((list) => setResults(list))
                 .catch(() => setResults([]));
             return () => controller.abort();
         }
         const timer = window.setTimeout(() => {
-            fetch(url, { signal: controller.signal })
-                .then((response) => (response.ok ? response.json() : []))
-                .then((list: CollegeItem[]) => setResults(Array.isArray(list) ? list : []))
+            fetchCollegeSearchResults(url, controller.signal)
+                .then((list) => setResults(list))
                 .catch(() => setResults([]));
         }, COLLEGE_SEARCH_DEBOUNCE_MS);
         return () => { window.clearTimeout(timer); controller.abort(); };

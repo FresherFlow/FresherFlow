@@ -386,22 +386,13 @@
     color-scheme: dark;
   }
 
-  .dark
-    .bg-card
-    input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not(
-      [type="button"]
-    ),
-  .dark .bg-card select,
-  .dark .bg-card textarea,
-  .dark .bg-card .bg-secondary\/20,
-  .dark .bg-card .bg-muted\/20,
-  .dark
-    form
-    input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not(
-      [type="button"]
-    ),
-  .dark form select,
-  .dark form textarea {
+  /* Dark input fill: only the primitives' own bg-card fill is lifted one
+     step so fields read on card and sunken panels. Transparent-by-design
+     inputs (the hero search) keep their transparency — the previous blanket
+     rule painted every input inside a card or form flat grey. */
+  .dark input[class~="bg-card"],
+  .dark textarea[class~="bg-card"],
+  .dark button[role="combobox"] {
     background-color: oklch(26.2% 0.008 220) !important;
   }
 
@@ -723,6 +714,17 @@ body:has([data-nav-drawer]) > [data-radix-dialog-overlay] {
   --ff-accent: #ff571a;
 }
 
+/* Dark mode: retune the band palette onto the dark ladder (hue 220,
+   chroma ≤0.01 like every other dark token) so bands sit in the same
+   neutral family as the page instead of a saturated navy that fights it. */
+.dark {
+  --ff-band-bg: oklch(16% 0.006 220);
+  --ff-band-surface: oklch(21% 0.007 220);
+  --ff-band-line: oklch(34% 0.01 220);
+  --ff-band-ink: oklch(97.7% 0.003 229);
+  --ff-band-muted: oklch(72% 0.012 229);
+}
+
 .ff-marquee-track {
   display: inline-flex;
   gap: 3rem;
@@ -832,28 +834,30 @@ html.ff-smooth {
 }
 
 /* ── Always-dark instrument bands (plain CSS — theme-proof) ──────────────
-   Literal values so light/dark render identically. Headings inside bands
+   Values come from the --ff-band-* variables above: identical in light mode,
+   retuned onto the neutral dark ladder in .dark (see the override there) so
+   a band never fights the page hue in either theme. Headings inside bands
    get explicit light color because the global h1–h3 rules in @layer
    components set color: var(--color-foreground) — an explicit element color
    beats an inherited one, which made band headings invisible in light mode. */
 .ff-band {
-  background: #0e1420;
-  color: #eef1f6;
+  background: var(--ff-band-bg);
+  color: var(--ff-band-ink);
 }
 .ff-band h1,
 .ff-band h2,
 .ff-band h3 {
-  color: #eef1f6;
+  color: var(--ff-band-ink);
 }
 .ff-band-muted {
-  color: #8b93a5;
+  color: var(--ff-band-muted);
 }
 .ff-band-line {
-  border-color: #2a3448;
+  border-color: var(--ff-band-line);
 }
 .ff-band-box {
-  background: #151d2e;
-  border: 1px solid #2a3448;
+  background: var(--ff-band-surface);
+  border: 1px solid var(--ff-band-line);
 }
 
 /* ── Landing: named text styles ──────────────────────────────────────────
@@ -1023,11 +1027,18 @@ html.ff-smooth {
 .ff-btn-secondary { background: transparent; color: var(--color-foreground); border-color: var(--color-border); }
 .ff-btn-onink { background: var(--color-background); color: var(--color-foreground); }
 .ff-btn-onink-outline { background: transparent; color: var(--color-background); border-color: currentColor; }
+/* Always-dark band actions: fixed ink-on-band colours that do not flip with
+   the page theme (the onink pair above does, and goes near-invisible on a
+   dark band in dark mode). */
+.ff-band-btn { background: var(--ff-band-ink); color: var(--ff-band-bg); }
+.ff-band-btn-outline { background: transparent; color: var(--ff-band-ink); border-color: var(--ff-band-line); }
 @media (hover: hover) and (pointer: fine) {
   .ff-btn-primary:hover,
-  .ff-btn-onink:hover { opacity: 0.88; }
+  .ff-btn-onink:hover,
+  .ff-band-btn:hover { opacity: 0.88; }
   .ff-btn-secondary:hover { border-color: var(--color-foreground); }
-  .ff-btn-onink-outline:hover { opacity: 0.7; }
+  .ff-btn-onink-outline:hover,
+  .ff-band-btn-outline:hover { opacity: 0.7; }
 }
 
 /* One orchestrated load sequence: the offer rises. Nothing else on the page
@@ -1445,10 +1456,16 @@ html.ff-smooth {
   max-width: 45vw;
 }
 @utility ff-legal-cols {
-  grid-template-columns: 11rem minmax(0, 1fr);
+  grid-template-columns: 15rem minmax(0, 1fr);
 }
 @utility ff-legal-section-cols {
   grid-template-columns: 3rem minmax(0, 1fr) minmax(0, 2fr);
+}
+@utility ff-glance-cols {
+  grid-template-columns: 10rem minmax(0, 1fr);
+}
+@utility ff-story-cols {
+  grid-template-columns: 1fr 2fr;
 }
 @utility ff-feed-cols-40-60 {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -1509,8 +1526,10 @@ html.ff-smooth {
    the log-in control and the card actions all respond identically. The
    properties are listed explicitly instead of `transition: all`: only the
    press scale and the colour change tween, nothing else on the element gets
-   dragged into the transition. Call sites add `motion-reduce:transform-none`
-   to drop the scale while keeping the colour change. */
+   dragged into the transition. The press scale is dropped under reduced
+   motion here, inside the utility — a call-site `motion-reduce:transform-none`
+   cannot win, because `.ff-press:active` (class + pseudo-class) out-specifies
+   a single-class utility. */
 @utility ff-press {
   transition-property: transform, background-color, border-color, color, opacity;
   transition-duration: 150ms;
@@ -1518,6 +1537,12 @@ html.ff-smooth {
 
   &:active {
     transform: scale(0.97);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &:active {
+      transform: none;
+    }
   }
 }
 

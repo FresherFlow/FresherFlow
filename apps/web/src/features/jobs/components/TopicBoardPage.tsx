@@ -1,12 +1,12 @@
 import Link from 'next/link';
-import { Opportunity } from '@fresherflow/types';
+import { FeedOpportunityRow, Opportunity } from '@fresherflow/types';
 import { FEED_PAGE_SIZE } from '@/lib/utils/feedPageSize';
 import { Button } from '@/ui/Button';
 import { EmptyState } from '@/ui/EmptyState';
 import CategoryPage from './CategoryPage';
 import { ResolvedTaxonomy, boardFilters } from '../domain/taxonomy';
 
-export function TopicBoardPage({ resolved, jobs, title, cachedAt }: { resolved: ResolvedTaxonomy; jobs: Opportunity[]; title: string; cachedAt?: number }) {
+export function TopicBoardPage({ resolved, jobs, title, cachedAt }: { resolved: ResolvedTaxonomy; jobs: FeedOpportunityRow[]; title: string; cachedAt?: number }) {
     // Boards never 404 on zero matches (the board slug is provably not a
     // job): an empty board renders its title with an empty state and a path
     // back to live listings. Indexing is handled in generateMetadata

@@ -1,5 +1,5 @@
 import { calculateOpportunityMatch as sharedCalculateOpportunityMatch } from '@fresherflow/utils';
-import type { Opportunity, Profile } from '@fresherflow/types';
+import type { FeedOpportunityRow, Profile } from '@fresherflow/types';
 
 export type MatchResult = {
     score: number;
@@ -7,7 +7,7 @@ export type MatchResult = {
     isEligible: boolean;
 };
 
-export function calculateOpportunityMatch(profile: Profile | null | undefined, opportunity: Opportunity): MatchResult {
+export function calculateOpportunityMatch(profile: Profile | null | undefined, opportunity: FeedOpportunityRow): MatchResult {
     return sharedCalculateOpportunityMatch(profile || null, opportunity);
 }
 

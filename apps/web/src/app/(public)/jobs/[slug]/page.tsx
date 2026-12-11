@@ -1,4 +1,4 @@
-import { Opportunity } from '@fresherflow/types';
+import { FeedOpportunityRow, Opportunity } from '@fresherflow/types';
 import { Metadata } from 'next';
 import { permanentRedirect, notFound } from 'next/navigation';
 import { logRouteResult } from '@/lib/observability';
@@ -129,7 +129,7 @@ function boardDescription(resolved: NonNullable<ReturnType<typeof resolveTaxonom
  * once per request instead of twice.
  */
 const getBoardJobs = cache(
-    (_registry: TaxonomyRegistry, resolved: ResolvedTaxonomy, jobs: Opportunity[]): { boardJobs: Opportunity[]; liveCount: number } => {
+    (_registry: TaxonomyRegistry, resolved: ResolvedTaxonomy, jobs: Opportunity[]): { boardJobs: FeedOpportunityRow[]; liveCount: number } => {
         // A batch board lists listings that explicitly declare that batch.
         // The feed filter is broader on purpose: a listing with no batch
         // restriction is open to everyone. That rule must not inflate a board
@@ -154,7 +154,7 @@ type Props = {
 // which is what drove the Vercel Fluid CPU burn. Bogus slugs simply notFound();
 // opting a miss out of the cache with connection() throws DYNAMIC_SERVER_USAGE
 // inside this ISR path, so it was removed.
-export const revalidate = 3600;
+export const revalidate = false;
 
 // dynamicParams = true: allows newly published jobs to be dynamically generated on their first visit,
 // rather than 404ing.

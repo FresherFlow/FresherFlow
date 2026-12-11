@@ -1,5 +1,6 @@
 import type { Profile, Project, User } from '@fresherflow/types';
 import type { PublicProfile } from '@/features/profile/publicProfile';
+import { toPinnedRepos } from './socialLinks';
 import type { PublicProfileData } from '@/features/profile/components/public/PublicProfileClient';
 
 /**
@@ -85,6 +86,7 @@ export function toPublicProfile(
         githubUrl: profile?.githubUrl ?? null,
         linkedinUrl: profile?.linkedinUrl ?? null,
         portfolioUrl: profile?.portfolioUrl ?? null,
+        githubPinnedRepos: toPinnedRepos(profile?.githubPinnedRepos),
         willingToRelocate: profile?.willingToRelocate ?? null,
         // Only an explicit false opts a profile out of the recruiter directory.
         openToRecruiters: profile?.openToRecruiters ?? false,
@@ -134,6 +136,7 @@ export function toPublicProfileData(profile: PublicProfile): PublicProfileData {
             githubUrl: profile.githubUrl,
             linkedinUrl: profile.linkedinUrl,
             portfolioUrl: profile.portfolioUrl,
+            githubPinnedRepos: profile.githubPinnedRepos ?? [],
             avatarUrl: profile.avatarUrl,
             // Owner-preview only. The anonymous payload never carries a resume URL.
             resumeUrl: profile.resumeUrl,

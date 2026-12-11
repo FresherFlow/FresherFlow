@@ -18,7 +18,7 @@ import {
  * cannot leave a tile stuck in its hover ring.
  */
 const TILE_CLASS =
-    'inline-flex size-9 cursor-pointer items-center justify-center rounded-md border border-border bg-surface-sunken text-muted-foreground transition-[transform,background-color,box-shadow,color] duration-150 ease-out active:scale-[0.96] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-transparent [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:ring-2 [@media(hover:hover)_and_(pointer:fine)]:hover:ring-primary/30';
+    'inline-flex size-9 cursor-pointer items-center justify-center rounded-md border border-border bg-surface-sunken text-muted-foreground ff-press motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:border-transparent [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground';
 
 type Props = {
     companyName: string;

@@ -55,7 +55,7 @@ export default function CompanyRoleCard({ opp, applyHref }: Props) {
         'inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-primary bg-primary px-2.5 text-xs font-semibold text-primary-foreground ff-press motion-reduce:transform-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
 
     return (
-        <div className="group min-w-0 rounded-xl border border-border-strong bg-card p-3 transition-colors duration-150 ease-out dark:border-transparent dark:bg-surface-sunken [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/50">
+        <div className="group min-w-0 rounded-xl border border-border-strong bg-card p-3 transition-colors duration-150 ease-out-strong dark:border-transparent dark:bg-surface-sunken [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/50">
             <div className="flex min-w-0 items-start gap-3">
                 <CompanyLogo
                     companyName={opp.company}
@@ -68,7 +68,7 @@ export default function CompanyRoleCard({ opp, applyHref }: Props) {
                 <div className="min-w-0 flex-1">
                     <Link prefetch={false}
                         href={jobPath}
-                        className="line-clamp-2 text-sm font-semibold leading-snug text-foreground transition-colors duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-primary"
+                        className="line-clamp-2 text-sm font-semibold leading-snug text-foreground transition-colors duration-150 ease-out-strong [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-primary"
                         title={opp.title}
                     >
                         {opp.title}
@@ -94,7 +94,7 @@ export default function CompanyRoleCard({ opp, applyHref }: Props) {
                 <div className="flex shrink-0 items-center gap-3">
                     <Link prefetch={false}
                         href={jobPath}
-                        className="inline-flex h-8 items-center gap-1 text-xs font-semibold text-foreground transition-colors duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-flex h-8 items-center gap-1 text-xs font-semibold text-foreground ff-press motion-reduce:transform-none [@media(hover:hover)_and_(pointer:fine)]:hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                         View details
                         <ChevronRight className="size-3.5" aria-hidden="true" />

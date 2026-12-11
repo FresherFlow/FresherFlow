@@ -1,4 +1,4 @@
-import type { Opportunity } from '@fresherflow/types';
+import type { FeedOpportunityRow } from '@fresherflow/types';
 
 /**
  * The batches an opportunity *declares*.
@@ -21,7 +21,7 @@ import type { Opportunity } from '@fresherflow/types';
  * labelled display fallback for the card chip — display may infer, filtering
  * must not.
  */
-export function getDeclaredPassoutYears(opp: Opportunity): number[] {
+export function getDeclaredPassoutYears(opp: FeedOpportunityRow): number[] {
     const allowed = (opp.allowedPassoutYears ?? [])
         .map((year) => Number(year))
         .filter((year) => Number.isFinite(year));
@@ -40,7 +40,7 @@ export function getDeclaredPassoutYears(opp: Opportunity): number[] {
  * True when the listing accepts this batch. A listing that declares no batch
  * accepts all of them — the server's `allowedPassoutYears IS EMPTY` rule.
  */
-export function matchesDeclaredPassoutYear(opp: Opportunity, year: number | null | undefined): boolean {
+export function matchesDeclaredPassoutYear(opp: FeedOpportunityRow, year: number | null | undefined): boolean {
     if (year === null || year === undefined) return true;
     const declared = getDeclaredPassoutYears(opp);
     return declared.length === 0 || declared.includes(Number(year));

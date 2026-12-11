@@ -73,7 +73,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/ui/dropdown-menu"
+} from "@/ui/DropdownMenu"
 import { Input } from "@/ui/Input"
 import { Label } from "@/ui/label"
 import {

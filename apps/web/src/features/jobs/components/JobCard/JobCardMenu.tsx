@@ -1,6 +1,6 @@
 'use client';
 
-import { Opportunity } from '@fresherflow/types';
+import type { FeedOpportunityRow } from '@fresherflow/types';
 import LinkIcon from '@heroicons/react/24/outline/LinkIcon';
 import ChatBubbleOvalLeftEllipsisIcon from '@heroicons/react/24/outline/ChatBubbleOvalLeftEllipsisIcon';
 import ClipboardDocumentCheckIcon from '@heroicons/react/24/outline/ClipboardDocumentCheckIcon';
@@ -20,7 +20,7 @@ import {
 } from '@/ui/DropdownMenu';
 
 interface JobCardMenuProps {
-    job: Opportunity;
+    job: FeedOpportunityRow;
     shareUrl: string;
     isJobSaved: boolean;
     onSaveClick: (e: React.MouseEvent) => void;

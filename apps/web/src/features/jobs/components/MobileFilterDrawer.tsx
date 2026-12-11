@@ -1,12 +1,11 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { XMarkIcon, ChevronDownIcon } from '@heroicons/react/24/outline';
+import { XMarkIcon } from '@heroicons/react/24/outline';
 import { Button } from '@/ui/Button';
 import { SkillPill } from '@/features/jobs/components/SkillPill';
 import {
     CORP_COURSES,
-    FRESHER_EXPERIENCE_VALUE,
     GOVT_QUALIFICATIONS,
     GOVT_SECTORS,
     ROLE_OPTIONS,
@@ -19,7 +18,12 @@ import {
     isGovtFeed,
     supportsDimension,
 } from '@/features/jobs/utils/feedKinds';
-import { Drawer, DrawerContent } from '@/ui/drawer';
+import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/ui/drawer';
+import {
+    GOVT_CATEGORIES,
+    type GovtCategoryFilter,
+    type GovtPhaseFilter,
+} from '@/features/jobs/components/GovtPhaseTabs';
 
 // Removed hardcoded locations
 
@@ -40,7 +44,16 @@ const DRIVE_RADIUS_OPTIONS: Array<{ value: number | null; label: string }> = [
 
 // Removed hardcoded years and skills
 
-type OpenSection = 'type' | 'experience' | 'location' | 'year' | 'sector' | 'qualification' | 'course' | 'workMode' | 'skills' | 'source' | 'company' | 'driveDate' | 'driveRadius' | 'role' | 'closingSoon' | 'saved' | null;
+// Govt phase options — labels mirror GovtPhaseTabs (the header tabs this
+// section replaced); values are the shared GovtPhaseFilter keys.
+const GOVT_PHASE_OPTIONS: Array<{ value: GovtPhaseFilter; label: string }> = [
+    { value: 'ALL', label: 'All' },
+    { value: 'APPLY_NOW', label: 'Apply Now' },
+    { value: 'UPCOMING', label: 'Upcoming' },
+    { value: 'ADMIT_CARD', label: 'Admit Card' },
+    { value: 'ANSWER_KEY', label: 'Answer Key' },
+    { value: 'RESULT', label: 'Result' },
+];
 
 // ROLE_OPTIONS, GOVT_SECTORS, GOVT_QUALIFICATIONS and CORP_COURSES are shared
 // with the desktop filter bar via filterTypes; the taxonomy rationale for
@@ -65,6 +78,12 @@ interface MobileFilterDrawerProps {
     setDraftSector: (val: string | null) => void;
     draftQualification: string | null;
     setDraftQualification: (val: string | null) => void;
+    draftGovtPhase?: GovtPhaseFilter;
+    setDraftGovtPhase?: (val: GovtPhaseFilter) => void;
+    draftGovtCategory?: GovtCategoryFilter;
+    setDraftGovtCategory?: (val: GovtCategoryFilter) => void;
+    govtPhaseCounts?: Partial<Record<GovtPhaseFilter, number>>;
+    govtCategoryCounts?: Record<string, number>;
     draftCourse: string | null;
     setDraftCourse: (val: string | null) => void;
     draftWorkMode?: 'REMOTE' | 'HYBRID' | 'ON_SITE' | null;
@@ -75,8 +94,6 @@ interface MobileFilterDrawerProps {
     setDraftSource?: (val: string[]) => void;
     draftCompany?: string[];
     setDraftCompany?: (val: string[]) => void;
-    draftExperience?: string[];
-    setDraftExperience?: (val: string[]) => void;
     isLoggedIn: boolean;
     pageType?: string;
     draftDriveDate?: WalkinDrivePeriod;
@@ -99,29 +116,24 @@ interface MobileFilterDrawerProps {
     profileOwnedDims?: string[];
 }
 
+/**
+ * One filter dimension, always visible. Sections used to be one-at-a-time
+ * accordions — every option hidden behind a tap, only one open, and the
+ * sheet reflowed on each toggle. In a sheet the user opened deliberately
+ * to filter, everything is simply listed and the sheet scrolls once.
+ */
 function Section({
     title,
-    isOpen,
-    onToggle,
     children,
 }: {
     title: string;
-    isOpen: boolean;
-    onToggle: () => void;
     children: React.ReactNode;
 }) {
     return (
-        <div className="border-b border-border/70">
-            <button
-                type="button"
-                onClick={onToggle}
-                className="w-full flex items-center justify-between py-4 focus-visible:ring-2 focus-visible:ring-primary focus:outline-none cursor-pointer"
-            >
-                <span className="text-sm font-semibold text-foreground">{title}</span>
-                <ChevronDownIcon className={cn('w-4 h-4 text-muted-foreground transition-transform', isOpen && 'rotate-180')} />
-            </button>
-            {isOpen ? <div className="pb-4 space-y-2">{children}</div> : null}
-        </div>
+        <section className="border-b border-border/60 py-4 first:pt-1 last:border-b-0">
+            <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+            <div className="mt-3">{children}</div>
+        </section>
     );
 }
 
@@ -142,8 +154,8 @@ function Pill({
             onClick={onClick}
             disabled={disabled}
             className={cn(
-                'px-3.5 py-1.5 rounded-full text-xs transition cursor-pointer focus-visible:ring-2 focus-visible:ring-primary focus:outline-none select-none',
-                active ? 'bg-primary text-primary-foreground font-semibold shadow-sm' : 'bg-muted/70 text-foreground hover:bg-muted',
+                'inline-flex min-h-11 items-center justify-center px-4 py-2 rounded-full text-sm transition-colors duration-150 ease-out cursor-pointer focus-visible:ring-2 focus-visible:ring-primary focus:outline-none select-none touch-manipulation ff-press motion-reduce:transform-none',
+                active ? 'bg-primary text-primary-foreground font-semibold shadow-sm' : 'bg-muted/70 text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted',
                 disabled && 'opacity-50 cursor-not-allowed'
             )}
         >
@@ -169,6 +181,12 @@ export function MobileFilterDrawer({
     setDraftRole,
     draftSector,
     setDraftSector,
+    draftGovtPhase,
+    setDraftGovtPhase,
+    draftGovtCategory,
+    setDraftGovtCategory,
+    govtPhaseCounts,
+    govtCategoryCounts,
     draftQualification,
     setDraftQualification,
     draftCourse,
@@ -181,8 +199,6 @@ export function MobileFilterDrawer({
     setDraftSource,
     draftCompany,
     setDraftCompany,
-    draftExperience,
-    setDraftExperience,
     pageType,
     draftDriveDate,
     setDraftDriveDate,
@@ -196,7 +212,6 @@ export function MobileFilterDrawer({
     draftMatchCount = null,
     profileOwnedDims = [],
 }: MobileFilterDrawerProps) {
-    const [openSection, setOpenSection] = useState<OpenSection>(setDraftType ? 'type' : 'location');
   // Per-feed type options, shared with the desktop bars so the three feeds
   // cannot drift. The government feed does not offer "Walk-ins", which
   // filtered it to nothing.
@@ -219,18 +234,17 @@ export function MobileFilterDrawer({
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [isOpen, onClose]);
 
-    if (!isOpen) return null;
-
     const activeCount = [
         draftType,
         draftLoc,
         draftYear,
         draftSector,
         draftQualification,
+        draftGovtPhase && draftGovtPhase !== 'ALL' ? 'govtPhase' : null,
+        draftGovtCategory ? 'govtCategory' : null,
         draftCourse,
         draftSource && draftSource.length > 0 ? 'source' : null,
         draftCompany && draftCompany.length > 0 ? 'company' : null,
-        draftExperience && draftExperience.length > 0 ? 'experience' : null,
         draftClosingSoon ? 'closing' : null,
         draftShowOnlySaved ? 'saved' : null,
     ].filter(Boolean).length;
@@ -262,28 +276,28 @@ export function MobileFilterDrawer({
     return (
         <Drawer open={isOpen} onOpenChange={(open) => !open && onClose()} modal={false}>
             {/* DrawerContent owns the portal, the transparent overlay and the grab handle. */}
-            <DrawerContent variant="panel" className="lg:hidden overscroll-contain">
-                    <div className="px-5 pb-3 border-b border-border/70 flex items-start justify-between">
-                        <div>
-                            <h3 id="mobile-filter-title" className="text-xl font-bold text-foreground">Filters</h3>
-                            <p className="text-sm text-muted-foreground">{activeCount} filters active</p>
+            <DrawerContent variant="sheet" className="lg:hidden overscroll-contain">
+                    <DrawerTitle className="sr-only">Filters</DrawerTitle>
+                    <DrawerDescription className="sr-only">Narrow these listings, then show the matching jobs.</DrawerDescription>
+                    <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-5 pb-3 pt-1">
+                        <div className="min-w-0">
+                            <h3 id="mobile-filter-title" aria-hidden="true" className="text-base font-bold text-foreground">Filters</h3>
+                            <p className="text-xs text-muted-foreground">{activeCount === 0 ? 'No filters applied' : activeCount + ' active'}</p>
                         </div>
                         <button
                             type="button"
                             onClick={onClose}
-                            className="h-10 w-10 rounded-xl border border-border bg-card text-muted-foreground hover:bg-muted transition-colors flex items-center justify-center focus-visible:ring-2 focus-visible:ring-primary focus:outline-none"
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors duration-150 ease-out ff-press motion-reduce:transform-none focus-visible:ring-2 focus-visible:ring-primary focus:outline-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted"
                             aria-label="Close filters"
                         >
                             <XMarkIcon className="w-5 h-5" />
                         </button>
                     </div>
 
-                    <div className="px-5 overflow-y-auto overscroll-contain flex-1">
+                    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5">
                     {setDraftType ? (
                         <Section
                             title="Type"
-                            isOpen={openSection === 'type'}
-                            onToggle={() => setOpenSection(openSection === 'type' ? null : 'type')}
                         >
                             <div className="flex flex-wrap gap-2">
                                 {TYPE_OPTIONS.map((option) => (
@@ -299,38 +313,9 @@ export function MobileFilterDrawer({
                         </Section>
                     ) : null}
 
-                    {setDraftExperience ? (
-                        <Section
-                            title="Experience"
-                            isOpen={openSection === 'experience'}
-                            onToggle={() => setOpenSection(openSection === 'experience' ? null : 'experience')}
-                        >
-                            <div className="flex flex-wrap gap-2">
-                                <Pill active={(draftExperience ?? []).length === 0} onClick={() => setDraftExperience([])}>Any</Pill>
-                                {(() => {
-                                    const fresherActive = (draftExperience ?? []).includes(FRESHER_EXPERIENCE_VALUE);
-                                    return (
-                                        <Pill
-                                            active={fresherActive}
-                                            onClick={() => setDraftExperience(
-                                                fresherActive
-                                                    ? (draftExperience ?? []).filter(e => e !== FRESHER_EXPERIENCE_VALUE)
-                                                    : [...(draftExperience ?? []), FRESHER_EXPERIENCE_VALUE]
-                                            )}
-                                        >
-                                            Fresher
-                                        </Pill>
-                                    );
-                                })()}
-                            </div>
-                        </Section>
-                    ) : null}
-
                     {setDraftRole && supportsDimension(feedKind, 'role') ? (
                         <Section
                             title="Role"
-                            isOpen={openSection === 'role'}
-                            onToggle={() => setOpenSection(openSection === 'role' ? null : 'role')}
                         >
                             <div className="flex flex-wrap gap-2">
                                 <Pill
@@ -366,8 +351,6 @@ export function MobileFilterDrawer({
                     {setDraftClosingSoon ? (
                         <Section
                             title="Deadline"
-                            isOpen={openSection === 'closingSoon'}
-                            onToggle={() => setOpenSection(openSection === 'closingSoon' ? null : 'closingSoon')}
                         >
                             <div className="flex flex-wrap gap-2">
                                 <Pill active={!draftClosingSoon} onClick={() => setDraftClosingSoon(false)}>Any deadline</Pill>
@@ -378,8 +361,6 @@ export function MobileFilterDrawer({
                     {setDraftShowOnlySaved ? (
                         <Section
                             title="Saved"
-                            isOpen={openSection === 'saved'}
-                            onToggle={() => setOpenSection(openSection === 'saved' ? null : 'saved')}
                         >
                             <div className="flex flex-wrap gap-2">
                                 <Pill active={!draftShowOnlySaved} onClick={() => setDraftShowOnlySaved(false)}>All listings</Pill>
@@ -395,8 +376,6 @@ export function MobileFilterDrawer({
 
                     <Section
                         title="Location"
-                        isOpen={openSection === 'location'}
-                        onToggle={() => setOpenSection(openSection === 'location' ? null : 'location')}
                     >
                         <div className="space-y-3">
                             {profileOwnedDims.includes('city') && (
@@ -415,9 +394,9 @@ export function MobileFilterDrawer({
                                 value={locSearch}
                                 onChange={e => setLocSearch(e.target.value)}
                                 placeholder="Search city or state..."
-                                className="w-full h-9 px-3 rounded-xl border border-border bg-card text-base sm:text-xs text-foreground focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20"
+                                className="w-full h-11 px-3 rounded-xl border border-border bg-card text-base text-foreground focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20"
                             />
-                            <div className="space-y-3 max-h-52 overflow-y-auto overscroll-contain pr-1">
+                            <div className="space-y-3">
                                 <div className="flex flex-wrap gap-2">
                                     <Pill active={draftLoc === null} onClick={() => setDraftLoc(null)}>All Locations</Pill>
                                 </div>
@@ -444,10 +423,55 @@ export function MobileFilterDrawer({
 
                     {isGovtFeed(feedKind) && (
                         <>
+                            {setDraftGovtPhase && (
+                                <Section
+                                    title="Phase"
+                                >
+                                    <div className="flex flex-wrap gap-2">
+                                        {GOVT_PHASE_OPTIONS.map((option) => {
+                                            const count = govtPhaseCounts?.[option.value];
+                                            return (
+                                                <Pill
+                                                    key={option.value}
+                                                    active={draftGovtPhase === option.value}
+                                                    onClick={() => {
+                                                        setDraftGovtPhase(option.value);
+                                                        // Same rule as the old header tabs: changing phase resets category.
+                                                        setDraftGovtCategory?.(null);
+                                                    }}
+                                                >
+                                                    {option.label}{count !== undefined && count > 0 ? ` (${count})` : ''}
+                                                </Pill>
+                                            );
+                                        })}
+                                    </div>
+                                </Section>
+                            )}
+
+                            {setDraftGovtCategory && (
+                                <Section
+                                    title="Category"
+                                >
+                                    <div className="flex flex-wrap gap-2">
+                                        <Pill active={!draftGovtCategory} onClick={() => setDraftGovtCategory(null)}>Any</Pill>
+                                        {GOVT_CATEGORIES.map((cat) => {
+                                            const count = govtCategoryCounts?.[cat.label];
+                                            return (
+                                                <Pill
+                                                    key={cat.label}
+                                                    active={draftGovtCategory === cat.label}
+                                                    onClick={() => setDraftGovtCategory(cat.label)}
+                                                >
+                                                    {cat.label}{count !== undefined && count > 0 ? ` (${count})` : ''}
+                                                </Pill>
+                                            );
+                                        })}
+                                    </div>
+                                </Section>
+                            )}
+
                             <Section
                                 title="Sector"
-                                isOpen={openSection === 'sector'}
-                                onToggle={() => setOpenSection(openSection === 'sector' ? null : 'sector')}
                             >
                                 <div className="flex flex-wrap gap-2">
                                     <Pill active={draftSector === null} onClick={() => setDraftSector(null)}>Any</Pill>
@@ -465,8 +489,6 @@ export function MobileFilterDrawer({
 
                             <Section
                                 title="Qualification"
-                                isOpen={openSection === 'qualification'}
-                                onToggle={() => setOpenSection(openSection === 'qualification' ? null : 'qualification')}
                             >
                                 <div className="flex flex-wrap gap-2">
                                     <Pill active={draftQualification === null} onClick={() => setDraftQualification(null)}>Any</Pill>
@@ -494,8 +516,6 @@ export function MobileFilterDrawer({
                             {supportsDimension(feedKind, 'driveDate') && setDraftDriveDate && (
                                 <Section
                                     title="When"
-                                    isOpen={openSection === 'driveDate'}
-                                    onToggle={() => setOpenSection(openSection === 'driveDate' ? null : 'driveDate')}
                                 >
                                     <div className="flex flex-wrap gap-2">
                                         {DRIVE_DATE_OPTIONS.map(opt => (
@@ -513,8 +533,6 @@ export function MobileFilterDrawer({
                             {supportsDimension(feedKind, 'driveRadius') && hasUserLocation && setDraftDriveRadiusKm && (
                                 <Section
                                     title="Distance"
-                                    isOpen={openSection === 'driveRadius'}
-                                    onToggle={() => setOpenSection(openSection === 'driveRadius' ? null : 'driveRadius')}
                                 >
                                     <div className="flex flex-wrap gap-2">
                                         {DRIVE_RADIUS_OPTIONS.map(opt => (
@@ -531,8 +549,6 @@ export function MobileFilterDrawer({
                             )}
                             <Section
                                 title="Course"
-                                isOpen={openSection === 'course'}
-                                onToggle={() => setOpenSection(openSection === 'course' ? null : 'course')}
                             >
                                 <div className="flex flex-wrap gap-2">
                                     <Pill active={draftCourse === null} onClick={() => setDraftCourse(null)}>Any</Pill>
@@ -550,8 +566,6 @@ export function MobileFilterDrawer({
                             {setDraftSource && (
                             <Section
                                 title="Source"
-                                isOpen={openSection === 'source'}
-                                onToggle={() => setOpenSection(openSection === 'source' ? null : 'source')}
                             >
                                 <div className="flex flex-wrap gap-2">
                                     {sortedSources.map(({ source: src, count }) => {
@@ -575,8 +589,6 @@ export function MobileFilterDrawer({
                             )}
                             <Section
                                 title="Passout Year"
-                                isOpen={openSection === 'year'}
-                                onToggle={() => setOpenSection(openSection === 'year' ? null : 'year')}
                             >
                                 {profileOwnedDims.includes('batch') && (
                                     <p className="flex items-center gap-1.5 text-micro font-medium text-muted-foreground pb-2">
@@ -600,8 +612,6 @@ export function MobileFilterDrawer({
                             {setDraftCompany && (
                             <Section
                                 title="Company"
-                                isOpen={openSection === 'company'}
-                                onToggle={() => setOpenSection(openSection === 'company' ? null : 'company')}
                             >
                                 <div className="space-y-3">
                                     <input
@@ -614,9 +624,9 @@ export function MobileFilterDrawer({
                                         value={companySearch}
                                         onChange={e => setCompanySearch(e.target.value)}
                                         placeholder="Search companies..."
-                                        className="w-full h-9 px-3 rounded-xl border border-border bg-card text-base sm:text-xs text-foreground focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20"
+                                        className="w-full h-11 px-3 rounded-xl border border-border bg-card text-base text-foreground focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20"
                                     />
-                                    <div className="max-h-52 overflow-y-auto overscroll-contain pr-1 flex flex-wrap gap-2">
+                                    <div className="flex flex-wrap gap-2">
                                         {filteredCompanies.map(({ company, count }) => {
                                             const isSelected = draftCompany?.includes(company);
                                             return (
@@ -644,8 +654,6 @@ export function MobileFilterDrawer({
                             {setDraftWorkMode && (
                             <Section
                                 title="Work Mode"
-                                isOpen={openSection === 'workMode'}
-                                onToggle={() => setOpenSection(openSection === 'workMode' ? null : 'workMode')}
                             >
                                 {profileOwnedDims.includes('workMode') && (
                                     <p className="flex items-center gap-1.5 text-micro font-medium text-muted-foreground pb-2">
@@ -664,8 +672,6 @@ export function MobileFilterDrawer({
                             {setDraftSkills && (
                             <Section
                                 title="Skills"
-                                isOpen={openSection === 'skills'}
-                                onToggle={() => setOpenSection(openSection === 'skills' ? null : 'skills')}
                             >
                                 <div className="flex flex-wrap gap-2">
                                     {sortedSkills.map(({ skill, count }) => {
@@ -694,16 +700,15 @@ export function MobileFilterDrawer({
 
                 </div>
 
-                <div className="border-t border-border p-4">
+                <div
+                    className="shrink-0 border-t border-border bg-background px-4 pt-3"
+                    style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+                >
                     <div className="grid grid-cols-2 gap-3">
-                        <button
-                            type="button"
-                            onClick={onClear}
-                            className="h-12 rounded-xl border border-border bg-card text-sm font-medium text-foreground hover:bg-muted/60 transition-colors focus-visible:ring-2 focus-visible:ring-primary focus:outline-none"
-                        >
+                        <Button type="button" variant="outline" className="w-full" onClick={onClear}>
                             Clear
-                        </button>
-                        <Button onClick={onApply} size="sm">
+                        </Button>
+                        <Button onClick={onApply} className="w-full">
                             {draftMatchCount == null
                                 ? 'Apply filters'
                                 : `Show ${draftMatchCount.toLocaleString('en-IN')} job${draftMatchCount === 1 ? '' : 's'}`}

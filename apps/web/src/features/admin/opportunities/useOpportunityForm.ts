@@ -879,8 +879,8 @@ export function useOpportunityForm(
     if (data.title) setTitle(data.title);
     if (data.company) setCompany(data.company);
     if (data.companyWebsite) setCompanyWebsite(data.companyWebsite);
-    if ((data as any).companyLogoUrl)
-      setCompanyLogoUrl((data as any).companyLogoUrl);
+    if (data.companyLogoUrl)
+      setCompanyLogoUrl(data.companyLogoUrl);
     if (data.description) setDescription(String(data.description));
     const parsedEducation = normalizeEducationPayload(
       data.allowedDegrees,
@@ -939,9 +939,9 @@ export function useOpportunityForm(
         setExpiryTime(parsedResult.time);
       }
     }
-    if ((data as any).slug) setCustomSlug(String((data as any).slug));
-    if ((data as any).customSlug)
-      setCustomSlug(String((data as any).customSlug));
+    if (data.slug) setCustomSlug(String(data.slug));
+    if (data.customSlug)
+      setCustomSlug(String(data.customSlug));
     if (data.venueAddress) setVenueAddress(String(data.venueAddress));
     if (data.venueLink) setVenueLink(String(data.venueLink));
     if (data.dateRange) setWalkInDateRange(String(data.dateRange));
@@ -1078,18 +1078,18 @@ export function useOpportunityForm(
         setExamPatternJson(
           JSON.stringify(data.governmentJobDetails.examPattern, null, 2),
         );
-      if ((data.governmentJobDetails as any).skillTests)
+      if (data.governmentJobDetails.skillTests)
         setSkillTestsJson(
           JSON.stringify(
-            (data.governmentJobDetails as any).skillTests,
+            data.governmentJobDetails.skillTests,
             null,
             2,
           ),
         );
-      if ((data.governmentJobDetails as any).examStages)
+      if (data.governmentJobDetails.examStages)
         setExamStagesJson(
           JSON.stringify(
-            (data.governmentJobDetails as any).examStages,
+            data.governmentJobDetails.examStages,
             null,
             2,
           ),
@@ -1177,7 +1177,7 @@ export function useOpportunityForm(
       if (data.governmentJobDetails.payLevel)
         setPayLevel(String(data.governmentJobDetails.payLevel));
       const allowanceValues = toStringArray(
-        (data.governmentJobDetails as any).allowances,
+        data.governmentJobDetails.allowances,
       );
       if (allowanceValues.length > 0) setAllowances(allowanceValues.join(", "));
       if (data.governmentJobDetails.sourceLastCheckedAt)
@@ -1223,7 +1223,7 @@ export function useOpportunityForm(
       }
     }
 
-    const appDetails = (data as any).applicationDetails;
+    const appDetails = data.applicationDetails;
     if (appDetails) {
       if (appDetails.method) setAppMethod(appDetails.method);
       if (appDetails.platform) setAppPlatform(appDetails.platform);

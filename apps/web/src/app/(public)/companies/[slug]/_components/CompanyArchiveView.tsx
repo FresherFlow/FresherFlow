@@ -120,7 +120,7 @@ export default function CompanyArchiveView({ companyName, slug, archivedRoles }:
                                                 href={careersUrl}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="mt-3 inline-flex rounded-md text-meta font-medium text-primary underline decoration-primary/30 underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:decoration-primary/60"
+                                                className="mt-3 inline-flex rounded-md text-meta font-medium text-primary transition-colors duration-150 ease-out-strong underline decoration-primary/30 underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:decoration-primary/60"
                                             >
                                                 {companyName} careers page
                                             </a>

@@ -39,11 +39,6 @@ export default function GovernmentJobsLoading() {
                     <Skeleton className="h-8 w-20" />
                 </div>
             </div>
-            <div className="flex gap-2 overflow-hidden border-b border-border pb-3">
-                {['Upcoming', 'Open', 'Results', 'Admit Cards'].map((label) => (
-                    <Skeleton key={label} variant="panel" className="h-8 w-24" />
-                ))}
-            </div>
             <div className="space-y-3 pt-2">
                 {[1, 2, 3].map((index) => (
                     <GovernmentJobCardSkeleton key={index} />

@@ -42,9 +42,8 @@ const dataTableFeatures = {
   paginatedRowModel: createPaginatedRowModel(),
 }
 
-interface DataTableProps<TData extends RowData, TValue> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  columns: ColumnDef<StockFeatures, TData, any>[]
+interface DataTableProps<TData extends RowData> {
+  columns: ColumnDef<StockFeatures, TData, unknown>[]
   data: TData[]
   enableSorting?: boolean
   enableFiltering?: boolean
@@ -62,7 +61,7 @@ interface DataTableProps<TData extends RowData, TValue> {
   toolbar?: (table: ReactTable<StockFeatures, TData>) => React.ReactNode
 }
 
-export function DataTable<TData extends RowData, TValue>({
+export function DataTable<TData extends RowData>({
   columns,
   data,
   enableSorting,
@@ -76,7 +75,7 @@ export function DataTable<TData extends RowData, TValue>({
   onPaginationChange,
   onRowSelectionChange,
   toolbar,
-}: DataTableProps<TData, TValue>) {
+}: DataTableProps<TData>) {
   const [sorting, setSorting] = React.useState<SortingState>([])
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
   const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({})

@@ -7,7 +7,7 @@ import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { getErrorMessage } from '@/lib/utils/error';
 import { growthApi } from '@/lib/api/client';
-import { BrandButton } from '@/ui/BrandButton';
+import { Button } from '@/ui/Button';
 import { Input } from '@/ui/Input';
 import {
     Dialog,
@@ -308,14 +308,13 @@ export default function AuthModal({
                     </div>
 
                     <DialogHeader>
-                        <p className="text-xs font-bold uppercase tracking-widest text-ff-accent">
+                        <p className="text-xs font-semibold text-muted-foreground">
                             {copy.eyebrow}
                         </p>
-                        {/* The reference treatment is a large uppercase headline and
-                            DialogTitle owns its own type, so the override sits on a
-                            child rather than restyling the primitive at the call site. */}
+                        {/* DialogTitle owns its own type, so the larger size sits
+                            on a child rather than restyling the primitive. */}
                         <DialogTitle>
-                            <span className="text-2xl font-extrabold uppercase tracking-tight">
+                            <span className="text-2xl font-bold tracking-tight">
                                 {step === 'code' ? 'Enter your code' : copy.title}
                             </span>
                         </DialogTitle>
@@ -348,7 +347,7 @@ export default function AuthModal({
                                 </div>
                             </div>
 
-                            <BrandButton
+                            <Button
                                 type="button"
                                 variant="outline"
                                 className="w-full"
@@ -357,7 +356,7 @@ export default function AuthModal({
                             >
                                 {isBusy ? <Spinner /> : <GoogleMark />}
                                 Continue with Google
-                            </BrandButton>
+                            </Button>
 
                             <div className="flex flex-col gap-2">
                                 <label htmlFor="auth-modal-email" className="text-xs font-semibold text-foreground">
@@ -378,14 +377,13 @@ export default function AuthModal({
                                 />
                             </div>
 
-                            <BrandButton
+                            <Button
                                 type="submit"
-                                variant="solid"
                                 className="w-full"
                                 disabled={busy || !EMAIL_PATTERN.test(email.trim())}
                             >
                                 {copy.submit}
-                            </BrandButton>
+                            </Button>
                         </form>
                     ) : (
                         <form className="flex flex-col gap-4" onSubmit={submitCode} noValidate>
@@ -416,14 +414,13 @@ export default function AuthModal({
                                 </div>
                             </fieldset>
 
-                            <BrandButton
+                            <Button
                                 type="submit"
-                                variant="solid"
                                 className="w-full"
                                 disabled={busy || code.length !== OTP_LENGTH}
                             >
                                 {isBusy ? <Spinner /> : copy.verify}
-                            </BrandButton>
+                            </Button>
 
                             <div className="flex items-center justify-between gap-3">
                                 <button

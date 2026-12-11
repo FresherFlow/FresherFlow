@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import PublicProfileClient from '@/features/profile/components/public/PublicProfileClient';
 import { type PublicProfile } from '@/features/profile/publicProfile';
 import { toPublicProfile, toPublicProfileData } from '@/features/profile/mapToPublicProfile';
+import { fetchGithubContributions } from '@/features/profile/githubContributions';
 import { serverApiClient } from '@/lib/api/server-client';
 import { SITE_URL } from '@/lib/utils/runtimeConfig';
 
@@ -123,6 +124,11 @@ export default async function PublicProfilePage({ params }: PageProps) {
     }
 
     const name = profile.fullName || username;
+    // GitHub calendar is best-effort server data (token-gated GraphQL);
+    // null simply means the card does not render.
+    const githubContributions = profile.githubUrl
+        ? await fetchGithubContributions(profile.githubUrl)
+        : null;
     const canonical = `${SITE_URL || 'https://fresherflow.in'}/u/${username}`;
     const sameAs = [profile.linkedinUrl, profile.githubUrl, profile.portfolioUrl]
         .map(linkHref)
@@ -151,7 +157,7 @@ export default async function PublicProfilePage({ params }: PageProps) {
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: safeJsonLd(structuredData) }}
             />
-            <PublicProfileClient data={toPublicProfileData(profile)} />
+            <PublicProfileClient data={toPublicProfileData(profile)} githubContributions={githubContributions} />
         </>
     );
 }

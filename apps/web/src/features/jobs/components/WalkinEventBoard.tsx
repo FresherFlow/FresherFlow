@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Opportunity } from '@fresherflow/types';
+import type { FeedOpportunityRow } from '@fresherflow/types';
 import { Button } from '@/ui/Button';
 import {
     groupWalkinsByDate,
@@ -27,7 +27,7 @@ import { cn } from '@fresherflow/ui/utils/cn';
 
 const INITIAL_BUCKETS = 3;
 
-export function WalkinEventBoard({ opportunities }: { opportunities: Opportunity[] }) {
+export function WalkinEventBoard({ opportunities }: { opportunities: FeedOpportunityRow[] }) {
     const [expanded, setExpanded] = useState(false);
 
     const groups = useMemo(() => {

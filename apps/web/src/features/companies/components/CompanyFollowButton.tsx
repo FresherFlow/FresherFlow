@@ -67,7 +67,7 @@ export default function CompanyFollowButton({ companySlug }: Props) {
         >
             {isUpdating ? (
                 <>
-                    <span className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
+                    <span className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none" aria-hidden="true" />
                     <span>Updating</span>
                 </>
             ) : isFollowing ? (

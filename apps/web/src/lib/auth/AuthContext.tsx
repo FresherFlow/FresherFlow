@@ -37,11 +37,11 @@ function setLastAuthMethod(method: 'otp' | 'google') {
     try { localStorage.setItem(LAST_AUTH_KEY, method); } catch {}
 }
 export function getLastAuthMethod(): 'otp' | 'google' | null {
-    try { return localStorage.getItem(LAST_AUTH_KEY) as any; } catch { return null; }
+    try { return localStorage.getItem(LAST_AUTH_KEY) as 'otp' | 'google' | null; } catch { return null; }
 }
 function isWithinOnboardingWindow(user: User | null): boolean {
     if (!user || user.username) return false;
-    const created = (user as any).createdAt ? new Date((user as any).createdAt).getTime() : 0;
+    const created = user.createdAt ? new Date(user.createdAt).getTime() : 0;
     if (!created) return !user.username; // fallback: if no createdAt, treat missing username as window
     return Date.now() - created < ONBOARDING_WINDOW_MS;
 }
@@ -495,7 +495,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // the listener survives unmount and StrictMode's double-mount leaves two.
         let cancelled = false;
         import('@/lib/api/firebase').then(({ auth }) => {
-            unsubscribe = auth.onAuthStateChanged((firebaseUser: any) => {
+            unsubscribe = auth.onAuthStateChanged((firebaseUser) => {
                 if (isLoggingOutRef.current) return;
                 const hasSessionCookie = typeof document !== 'undefined' && (document.cookie.includes('ff_logged_in=true') || document.cookie.includes('accessToken'));
                 if (!firebaseUser && !hasSessionCookie) {

@@ -6,7 +6,6 @@ import { DesktopNav } from './DesktopNav';
 import { FeedNav } from './FeedNav';
 import { MobileTopNav } from './MobileTopNav';
 import { MobileBottomTabs } from './MobileBottomTabs';
-import { SocialSidebar } from './SocialSidebar';
 import { SIDEBAR_ROUTES, isSidebarPage } from './routeConfig';
 
 // Re-exported so existing consumers (NavigationWrapper) keep working; the route
@@ -51,9 +50,10 @@ export function MobileNav() {
     if (isSidebarPage(normalizedPathname)) {
         return (
             <>
-                <Suspense fallback={null}>
-                    <MobileTopNav />
-                </Suspense>
+                {/* No Suspense around the header: it must be in the initial
+                    HTML. Its only search-param-dependent text (?tab= label)
+                    carries its own boundary inside MobileTopNav. */}
+                <MobileTopNav />
                 {normalizedPathname !== '/profile' && (
                     <Suspense fallback={null}>
                         <MobileBottomTabs />
@@ -65,10 +65,7 @@ export function MobileNav() {
 
     return (
         <>
-            <SocialSidebar />
-            <Suspense fallback={null}>
-                <MobileTopNav />
-            </Suspense>
+            <MobileTopNav />
             <Suspense fallback={null}>
                 <MobileBottomTabs />
             </Suspense>

@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import type { Opportunity } from '@fresherflow/types';
+import type { Opportunity, ResourceItemStatus, ResourceSector } from '@fresherflow/types';
 
 /**
  * Body accepted by `POST /api/admin/opportunities` and
@@ -24,8 +24,89 @@ export type OpportunityWriteResponse = {
     message?: string;
 };
 
+/**
+ * One item in an admin resource-collection write. Mirrors the item fields
+ * `POST /api/admin/resources` and `PATCH /api/admin/resources/:id` validate
+ * (`title`, `type`, `url`, with `id` only on update).
+ */
+export interface AdminResourceItemInput {
+    id?: string;
+    title: string;
+    type: string;
+    url: string;
+}
+
+/**
+ * Body for `createResource`/`updateResource`. Every field is optional
+ * because the same shape serves the full create form and status-only
+ * moderation patches (approve); the routes validate what each verb needs.
+ */
+export interface AdminResourceWritePayload {
+    title?: string;
+    description?: string | null;
+    company?: string | null;
+    skills?: string[];
+    tags?: string[];
+    status?: ResourceItemStatus;
+    sector?: ResourceSector;
+    items?: AdminResourceItemInput[];
+}
+
+/**
+ * Response of the same-origin admin bootstrap-feed proxy
+ * (`GET /api/admin/bootstrap-feed`, a Route Handler in this app).
+ * `timestamp` is read by the dashboard overview tab but not present on the
+ * current feed payload, so it stays optional.
+ */
+export interface AdminBootstrapFeedResponse {
+    opportunities: Opportunity[];
+    count?: number;
+    generatedAt?: string;
+    timestamp?: number | string;
+}
+
+/**
+ * Fetch the bootstrap feed through the same-origin web proxy.
+ *
+ * Raw `fetch`, deliberately not `apiClient`: `/api/admin/bootstrap-feed`
+ * exists only as a Route Handler in `apps/web` (it wraps the server-side
+ * `fetchBootstrapFeed`), so the external admin API base `apiClient` would
+ * prefix this endpoint with has no such route. This also preserves the
+ * callers' existing transport exactly — ambient same-origin credentials, no
+ * retries, no timeout signal, no token clearing — in the same way the
+ * session wrappers in `client.ts` and `fetchFullFeedOnClient` in
+ * `feedClient.ts` use raw same-origin fetch.
+ *
+ * Contract (so each caller keeps its own handling): resolves `null` on a
+ * non-OK response, coerces a missing/non-array `opportunities` to `[]`,
+ * and lets network/JSON-parse failures reject to the caller.
+ */
+export async function fetchAdminBootstrapFeed(
+    init?: RequestInit,
+): Promise<AdminBootstrapFeedResponse | null> {
+    const res = await fetch('/api/admin/bootstrap-feed', init);
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+        opportunities?: unknown;
+        count?: number;
+        generatedAt?: string;
+        timestamp?: number | string;
+    } | null;
+    return {
+        opportunities: Array.isArray(data?.opportunities)
+            ? (data.opportunities as Opportunity[])
+            : [],
+        count: data?.count,
+        generatedAt: data?.generatedAt,
+        timestamp: data?.timestamp,
+    };
+}
+
 // Admin API methods using the centralized client (cookie-based auth)
 export const adminApi = {
+    // Bootstrap feed via the same-origin web proxy — raw fetch, see
+    // fetchAdminBootstrapFeed above for why this is not apiClient.
+    getBootstrapFeed: (init?: RequestInit) => fetchAdminBootstrapFeed(init),
     // Users. `q` is a server-side search across email, username, full name and
     // exact id, so the directory can find an account that is not on the loaded
     // page instead of filtering only the newest rows in the browser.
@@ -384,7 +465,7 @@ export const adminApi = {
         }),
 
     bulkAction: (ids: string[], action: 'DELETE' | 'ARCHIVE' | 'PUBLISH' | 'EXPIRE', reason?: string) =>
-        apiClient('/api/admin/opportunities/bulk', {
+        apiClient<{ message?: string; action?: string; requestedCount?: number; updatedCount?: number; skippedCount?: number }>('/api/admin/opportunities/bulk', {
             method: 'POST',
             body: JSON.stringify({ ids, action, reason })
         }),
@@ -399,12 +480,12 @@ export const adminApi = {
             const queryString = query.toString();
             return apiClient<import('@fresherflow/types').AdminGetResourcesResponse>(`/api/admin/resources${queryString ? `?${queryString}` : ''}`);
         },
-        createResource: (data: any) =>
+        createResource: (data: AdminResourceWritePayload) =>
             apiClient<{ resource: import('@fresherflow/types').SharedResource }>(`/api/admin/resources`, {
                 method: 'POST',
                 body: JSON.stringify(data)
             }),
-        updateResource: (id: string, data: any) =>
+        updateResource: (id: string, data: AdminResourceWritePayload) =>
             apiClient<{ resource: import('@fresherflow/types').SharedResource }>(`/api/admin/resources/${id}`, {
                 method: 'PATCH',
                 body: JSON.stringify(data)

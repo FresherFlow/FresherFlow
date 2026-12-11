@@ -14,9 +14,26 @@ import {
 } from '@heroicons/react/24/outline';
 import { toSafeOutboundUrl } from '@/lib/utils/safeOutboundUrl';
 
+interface PayloadModalData {
+ id: string;
+ title?: string;
+ company?: string;
+ applyLink?: string;
+ apply_link?: string;
+ sourceLink?: string;
+ requiredSkills?: string[];
+ required_skills?: string[];
+ locations?: string[];
+ location?: string;
+ type?: string;
+ atsType?: string;
+ status?: string;
+ description?: string;
+}
+
 interface PayloadModalProps {
  open: boolean;
- data: any;
+ data: PayloadModalData | null;
  onClose: () => void;
  title?: string;
  onApprove?: (id: string) => void;

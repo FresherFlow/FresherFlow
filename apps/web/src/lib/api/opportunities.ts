@@ -1,4 +1,5 @@
 import { apiClient } from './core';
+import type { GovernmentJobDetails, Opportunity } from '@fresherflow/types';
 
 const OPPORTUNITY_CLICK_SESSION_KEY = 'ff_click_session_id';
 
@@ -82,9 +83,25 @@ export const companiesApi = {
     getByName: (name: string) => apiClient(`/api/public/companies/${encodeURIComponent(name)}`)
 };
 
+/**
+ * Row returned by `GET /api/public/government-jobs`: the details row plus the
+ * opportunity select the route fetches (`title`, `company`, `locations`, `slug`).
+ */
+export type PublicGovernmentJobListItem = GovernmentJobDetails & {
+    opportunity: Pick<Opportunity, 'title' | 'company' | 'locations' | 'slug'>;
+};
+
+/**
+ * Row returned by `GET /api/public/government-jobs/:jobId`: the details row
+ * with the full base opportunity included.
+ */
+export type PublicGovernmentJobDetail = GovernmentJobDetails & {
+    opportunity: Opportunity;
+};
+
 export const governmentJobsApi = {
-    list: () => apiClient<any[]>('/api/public/government-jobs'),
-    get: (jobId: string) => apiClient<any>(`/api/public/government-jobs/${jobId}`),
+    list: () => apiClient<PublicGovernmentJobListItem[]>('/api/public/government-jobs'),
+    get: (jobId: string) => apiClient<PublicGovernmentJobDetail>(`/api/public/government-jobs/${jobId}`),
 };
 
 export const joblinksApi = {
