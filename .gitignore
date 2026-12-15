@@ -138,6 +138,7 @@ apps/web/public
 
 
 .issues
+.superpowers/
 docs/*
 !docs/founder-30-day-plan.md
 !docs/founder-90-day-plan.md
@@ -145,3 +146,5 @@ docs/*
 !docs/mcp-pre-submission-checklist.md
 !docs/openai-plugins-audit-2026-12-07.md
 .env*
+# Abandoned rebuild scratch (user: ignore completely)
+apps/mobile-new/

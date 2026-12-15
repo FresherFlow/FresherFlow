@@ -35,7 +35,7 @@ services:
     # `free` spins the service down when idle: the first request pays a cold
     # start and every cron/health check wakes it. It must be a paid instance —
     # see D-6 in DECISIONS.md. This line is a cost decision, not a code change.
-    plan: free
+    plan: starter
     # Same commands the dashboard already runs: pnpm, because the repo has no
     # package-lock.json and pins `packageManager: pnpm@10.34.7`.
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm deploy:api
@@ -98,7 +98,7 @@ services:
     # A BullMQ consumer cannot sleep: while a free instance is down, jobs queue
     # instead of failing, so OG cards, feed rebuilds, alerts and expiry silently
     # stop. Paid instance required — D-6 in DECISIONS.md.
-    plan: free
+    plan: starter
     buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm turbo run build --filter=fresherflow-worker
     startCommand: pnpm --filter fresherflow-worker start
     healthCheckPath: /
@@ -170,6 +170,6 @@ services:
     name: fresherflow-redis
     # Free instances carry no persistence guarantee: queued work can be lost on
     # restart. Paid instance required — D-6 in DECISIONS.md.
-    plan: free
+    plan: starter
     region: singapore
     ipAllowList: []
