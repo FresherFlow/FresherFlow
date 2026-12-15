@@ -45,6 +45,8 @@ export interface NavItem {
     requiresAuth?: boolean;
     exact?: boolean;
     badge?: number;
+    /** Never show a count on this item, even when its href has one live. Home and All Jobs share `/jobs`; the count belongs to the Jobs section. */
+    noBadge?: boolean;
     /** This route has a deeper context of its own (rendered as a chevron). */
     hasSubmenu?: boolean;
 }
@@ -66,7 +68,7 @@ type NavItemDef = Omit<NavItem, 'id'>;
  * still declarative and greppable.
  */
 export const REGISTRY = {
-    dashboard: { name: 'Home', href: '/jobs', icon:    Home },
+    dashboard: { name: 'Home', href: '/jobs', icon:    Home, noBadge: true },
     jobs: { name: 'All Jobs', href: '/jobs', icon:    Briefcase, hasSubmenu: true },
     jobsPrivate: { name: 'Private Jobs', href: '/jobs', icon:    Briefcase, hasSubmenu: true },
     internships: { name: 'Internships', href: '/jobs?type=internship', icon:    GraduationCap },

@@ -98,7 +98,7 @@ export function getNavRoutes(mode: "private" | "govt" = "private"): NavRoute[] {
         {
             href: '/jobs',
             label: 'Dashboard',
-            mobileTitle: 'FresherFlow',
+            mobileTitle: 'Jobs',
             mobileLabel: 'Home',
             showInDesktop: false,
             showInMobileTabs: true,

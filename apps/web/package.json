@@ -17,7 +17,9 @@
     "check:structure": "node ../../scripts/check-web-structure.mjs",
     "check:structure:gate": "node ../../scripts/check-web-structure.mjs --gate",
     "test:smoke": "playwright test",
-    "test:smoke:ci": "playwright test --config playwright.ci.config.ts"
+    "test:smoke:ci": "playwright test --config playwright.ci.config.ts",
+    "test:audit": "node audit/run-audit.mjs",
+    "test:audit:prod": "node audit/run-audit.mjs --base-url https://fresherflow.in"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1135.0",
@@ -103,6 +105,7 @@
     "eslint": "^10.10.0",
     "eslint-config-next": "16.3.0",
     "jsdom": "^31.0.1",
+    "lighthouse": "^13.8.0",
     "shadcn": "^4.21.0",
     "typescript": "^5.7.3",
     "vitest": "^4.1.10",

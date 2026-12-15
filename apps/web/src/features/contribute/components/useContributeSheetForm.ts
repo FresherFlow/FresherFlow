@@ -6,9 +6,9 @@ import type { ContributeType } from './ContributeSheet';
 // picker state, field values, field errors, the SuggestInput "new term"
 // flags, the draft banner, and the dirty guard the draft-offer effect
 // reads. `useDraft` stays in the component (least change): the sheet
-// still owns hasDraft/clearDraft/restoreDraft, the per-open reset effect
-// (it also resets outcome/error/rounds and wasOpenRef), and the draft-offer
-// effect (it also reads outcome); submit orchestration lives in
+// still owns hasDraft/clearDraft/restoreDraft; the per-open reset and
+// draft-offer effects live in useContributeSheetLifecycle (they also touch
+// outcome/error/rounds/wasOpenRef); submit orchestration lives in
 // useContributeSheetSubmit. Refs/state returned
 // keep their original names so those call sites are unchanged.
 

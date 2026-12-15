@@ -21,13 +21,14 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarProvider,
   SidebarRail,
   useSidebar,
 } from "@/ui/sidebar"
 import { useAuth } from "@/lib/auth/AuthContext"
 import { cn } from "@/ui/cn"
-import { persistSpaceId, readSpaceId } from "@/features/navigation/sidebarState"
-import { useAppLayout } from "@/features/navigation/AppLayoutProvider"
+import { persistSpaceId, readSpaceId, SIDEBAR_W_VAR, useSidebarOpenState } from "@/features/navigation/sidebarState"
+import { AppLayoutProvider, useAppLayout } from "@/features/navigation/AppLayoutProvider"
 import {
   SPACES,
   getSpace,
@@ -101,8 +102,10 @@ function useSpaceSelection() {
  * Docs footer shared by the desktop rail and the mobile drawer. Keeping one
  * definition matters because the rail is hidden below `lg`: a footer added to
  * only one tree leaves mobile docs visitors with no way back to the site.
+ * The mobile drawer passes `showTheme={false}`: it keeps no theme control,
+ * while the desktop rail keeps its theme switcher here.
  */
-function DocsFooter() {
+function DocsFooter({ showTheme = true }: { showTheme?: boolean }) {
   const { setOpenMobile } = useSidebar()
 
   return (
@@ -115,14 +118,16 @@ function DocsFooter() {
           </Link>
         </SidebarMenuButton>
       </SidebarMenuItem>
-      <SidebarMenuItem>
-        <ThemeSwitcher className="w-full">
-          <SidebarMenuButton>
-            <Moon className="size-4 opacity-70" aria-hidden="true" />
-            <span>Theme</span>
-          </SidebarMenuButton>
-        </ThemeSwitcher>
-      </SidebarMenuItem>
+      {showTheme && (
+        <SidebarMenuItem>
+          <ThemeSwitcher className="w-full">
+            <SidebarMenuButton>
+              <Moon className="size-4 opacity-70" aria-hidden="true" />
+              <span>Theme</span>
+            </SidebarMenuButton>
+          </ThemeSwitcher>
+        </SidebarMenuItem>
+      )}
     </SidebarMenu>
   )
 }
@@ -206,13 +211,15 @@ function AppSidebarRail() {
  * Nav tree for the mobile drawer rendered by MobileTopNav.
  *
  * Same spaces, groups and footer as the rail, inside a Sheet instead of the
- * rail. It relies on the shell's single `SidebarProvider` (NavigationWrapper)
- * and must not create one.
+ * rail. It mounts its OWN drawer-local `SidebarProvider`, controlled from
+ * `sidebarState` (the single store): `NavigationWrapper` no longer mounts
+ * a static provider, and this tree is the dynamic (`ssr: false`) chunk.
  */
 export function MobileNavTree({ onNavigate }: { onNavigate: () => void }) {
   const router = useRouter()
   const { spaceId, setSpaceId, mounted, isAuthed } = useSpaceSelection()
   const navBadges = useNavCounts() ?? undefined
+  const [sidebarOpen, handleSidebarOpenChange] = useSidebarOpenState()
 
   const pathname = usePathname() || ""
   const groups = getNavGroups(pathname, { spaceId, isAuthed, mounted, badges: navBadges })
@@ -224,6 +231,12 @@ export function MobileNavTree({ onNavigate }: { onNavigate: () => void }) {
   }
 
   return (
+    <SidebarProvider
+      open={sidebarOpen}
+      onOpenChange={handleSidebarOpenChange}
+      style={{ "--sidebar-width": SIDEBAR_W_VAR } as React.CSSProperties}
+      className="h-full min-h-0"
+    >
     <div className="flex h-full w-full flex-col overflow-hidden bg-sidebar text-sidebar-foreground">
       <div className="flex-1 overflow-y-auto px-2 py-3">
         {/* Same single-row header as the rail: the switcher carries the logo. */}
@@ -261,34 +274,24 @@ export function MobileNavTree({ onNavigate }: { onNavigate: () => void }) {
       </div>
       <div className="shrink-0 border-t border-sidebar-border p-2">
         {isDocsPath(pathname) ? (
-          <DocsFooter />
+          <DocsFooter showTheme={false} />
         ) : (
-          <>
-            <NavUser />
-            <ThemeSwitcher className="w-full">
-              <button
-                type="button"
-                className="mt-1 flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-sm font-medium text-sidebar-foreground transition-colors duration-150 ease-out hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <Moon className="size-4 shrink-0 opacity-70" aria-hidden="true" />
-                <span className="flex-1 text-left">Theme</span>
-              </button>
-            </ThemeSwitcher>
-          </>
+          <NavUser />
         )}
       </div>
     </div>
+    </SidebarProvider>
   )
 }
 
 /**
  * Desktop rail for user-facing routes.
  *
- * The `SidebarProvider` lives in NavigationWrapper, not here: the mobile drawer
- * trigger lives in MobileTopNav, so both need the same provider. Collapse
- * open state is the existing `ff:sidebarCollapsed` / `sidebar_state` store;
- * variant + collapse mode come from `AppLayoutProvider` (same level as the
- * `SidebarProvider`), and layout width is `SIDEBAR_WIDTH.default ↔ 3rem` via
+ * `AppLayoutProvider` + `SidebarProvider` live here (not in
+ * `NavigationWrapper`, which no longer statically imports `@/ui/sidebar`).
+ * Collapse open state is the existing `ff:sidebarCollapsed` / `sidebar_state`
+ * store; variant + collapse mode come from `AppLayoutProvider` (outside the
+ * `SidebarProvider`, as before), and layout width is `SIDEBAR_WIDTH.default ↔ 3rem` via
  * `--sidebar-w` — draggable between `SIDEBAR_WIDTH.min` and `max` on the rail.
  *
  * The rail is wrapped in `hidden lg:block` to match the `lg:pl-[var(--sidebar-w)]`
@@ -296,11 +299,21 @@ export function MobileNavTree({ onNavigate }: { onNavigate: () => void }) {
  * up and overlaps the content between 768px and 1024px.
  */
 export function AppSidebar() {
+  const [sidebarOpen, handleSidebarOpenChange] = useSidebarOpenState()
   return (
     <div className="hidden lg:block">
-      <React.Suspense fallback={null}>
-        <AppSidebarRail />
-      </React.Suspense>
+      <AppLayoutProvider>
+        <SidebarProvider
+          open={sidebarOpen}
+          onOpenChange={handleSidebarOpenChange}
+          style={{ "--sidebar-width": SIDEBAR_W_VAR } as React.CSSProperties}
+          className="min-h-0"
+        >
+          <React.Suspense fallback={null}>
+            <AppSidebarRail />
+          </React.Suspense>
+        </SidebarProvider>
+      </AppLayoutProvider>
     </div>
   )
 }

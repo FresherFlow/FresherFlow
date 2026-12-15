@@ -44,7 +44,7 @@ export function SkeletonJobCard({ variant = "wide" }: { variant?: JobCardVariant
             <div className="flex items-start gap-3">
                 <Skeleton
                     variant="panel"
-                    className={cn("shrink-0", compact ? "h-9 w-9" : "h-10 w-10")}
+                    className="shrink-0 h-10 w-10"
                 />
                 <div className="min-w-0 flex-1 space-y-2">
                     <Skeleton className="h-4 w-3/4" />

@@ -1,13 +1,13 @@
 'use client';
 
 import * as React from 'react';
-import { SIDEBAR_WIDTH, readSidebarWidth } from '@/ui/sidebar';
+import { SIDEBAR_WIDTH, readSidebarWidth } from '@/ui/sidebarWidth';
 
 /**
  * Single home for sidebar collapse persistence.
  *
- * Three `SidebarProvider`s exist — the app shell (`NavigationWrapper`), the
- * admin shell (`AdminLayoutClient`), and the standalone shadcn demo under
+ * Three `SidebarProvider`s exist — the app shell (`AppSidebar` rail / mobile
+ * drawer tree), the admin shell (`AdminLayoutClient`), and the standalone shadcn demo under
  * `dev/sidebar` — and every tree reads/writes the SAME store, otherwise
  * toggling one poisons the others on reload, since the stock
  * `SidebarProvider` always writes the same `sidebar_state` cookie.
@@ -34,7 +34,8 @@ export function readSidebarOpen(): boolean {
 /**
  * The single width token the shell and the fixed header both consume.
  *
- * Expanded derives from `SIDEBAR_WIDTH.default` in `@/ui/sidebar`, which the
+ * Expanded derives from `SIDEBAR_WIDTH.default` in `@/ui/sidebarWidth`
+ * (re-exported by `@/ui/sidebar`), which the
  * rail's drag handle also clamps against — the px numbers live there so the
  * default, the rail's start width and the resize limits cannot disagree.
  */

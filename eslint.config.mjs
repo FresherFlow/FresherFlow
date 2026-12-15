@@ -42,6 +42,7 @@ export default [
       "**/.vercel/**",
       "**/.wrangler/**",
       "**/.artifacts/**",
+      "apps/web/audit/reports/**",
       "**/*.d.ts",
       "**/*.d.ts.map",
       "**/src/generated/**",

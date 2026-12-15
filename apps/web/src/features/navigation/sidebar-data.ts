@@ -64,6 +64,9 @@ type BuilderOptions = {
 };
 
 function resolveBadge(item: SpaceNavItem, badges?: BuilderOptions['badges']): number | undefined {
+    // Items sharing an href (Home and All Jobs both route to /jobs) would
+    // otherwise duplicate the same live count; noBadge opts out explicitly.
+    if (item.noBadge) return undefined;
     const live = badges?.[item.href];
     return typeof live === 'number' ? live : item.badge;
 }

@@ -1,13 +1,14 @@
 ﻿'use client';
 
-import { Suspense, useContext, Fragment, useState, useEffect } from 'react';
+import { Suspense, useContext, Fragment, useState, useEffect, type CSSProperties } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { AuthContext } from '@/lib/auth/AuthContext';
 import { ThemeSwitcher } from '@/ui/ThemeSwitcher';
 import { NotificationsDropdown } from '@/features/notifications/components/NotificationsDropdown';
 import { useOfflineActionQueue } from '@/hooks/useOfflineActionQueue';
-import { SidebarTrigger } from '@/ui/sidebar';
+import { SidebarProvider, SidebarTrigger } from '@/ui/sidebar';
+import { SIDEBAR_W_VAR, useSidebarOpenState } from '@/features/navigation/sidebarState';
 import { Separator } from '@/ui/separator';
 import { formatSegment, getAdminTitle, isFeedHeaderRoute } from './headerContent';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/ui/Breadcrumb';
@@ -105,6 +106,7 @@ function SiteHeaderContent() {
                         <div className="flex items-center gap-2">
                             {resolvedUser ? (
                                 <Link
+                                    prefetch={false}
                                     href="/jobs"
                                     className="inline-flex items-center h-8 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-semibold [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-90 transition duration-150 ease-out ff-press motion-reduce:transform-none shadow-sm shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                 >
@@ -112,6 +114,7 @@ function SiteHeaderContent() {
                                 </Link>
                             ) : (
                                 <Link
+                                    prefetch={false}
                                     href="/register"
                                     className="inline-flex items-center h-8 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-semibold [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-90 transition duration-150 ease-out ff-press motion-reduce:transform-none shadow-sm shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                 >
@@ -142,9 +145,19 @@ function SiteHeaderContent() {
 }
 
 export function SiteHeader() {
+    // Own provider: `NavigationWrapper` no longer mounts a static one, and
+    // the `SidebarTrigger` in `SiteHeaderContent` requires `useSidebar()`.
+    const [sidebarOpen, handleSidebarOpenChange] = useSidebarOpenState();
     return (
-        <Suspense fallback={<div className="hidden h-14 w-full shrink-0 lg:block" aria-hidden />}>
-            <SiteHeaderContent />
-        </Suspense>
+        <SidebarProvider
+            open={sidebarOpen}
+            onOpenChange={handleSidebarOpenChange}
+            style={{ '--sidebar-width': SIDEBAR_W_VAR } as CSSProperties}
+            className="min-h-0"
+        >
+            <Suspense fallback={<div className="hidden h-14 w-full shrink-0 lg:block" aria-hidden />}>
+                <SiteHeaderContent />
+            </Suspense>
+        </SidebarProvider>
     );
 }

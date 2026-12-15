@@ -55,7 +55,7 @@ export default function DownloadMockup() {
                                 fill
                                 sizes="(max-width: 768px) 170px, 250px"
                                 className="object-cover object-top"
-                                priority
+                                priority={screen.id === activeTab}
                             />
                         </div>
                     ))}

@@ -49,7 +49,7 @@ export function ClaimsSection() {
 
                 <p className="mt-8 text-meta text-muted-foreground">
                     Still deciding?{' '}
-                    <Link href="/faq" className="font-semibold text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <Link prefetch={false} href="/faq" className="font-semibold text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                         Read the questions
                     </Link>
                     .
@@ -64,7 +64,7 @@ export function ClaimsSection() {
                         track applications and set alerts.
                     </p>
                     <div className="mt-7">
-                        <Link href="/jobs" className="ff-btn ff-band-btn">
+                        <Link prefetch={false} href="/jobs" className="ff-btn ff-band-btn">
                             Browse jobs
                         </Link>
                     </div>

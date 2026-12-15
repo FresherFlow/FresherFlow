@@ -9,6 +9,7 @@ import CheckIcon from '@heroicons/react/24/solid/CheckIcon';
 import CompanyLogo from '@/features/companies/components/CompanyLogo';
 import { JobCardBadges } from './JobCardBadges';
 import { ApplyActionContent } from '@/features/jobs/components/ApplyAction';
+import { getApplyDestination } from '@/features/jobs/utils/atsProvider';
 import { useJobCardActions, type JobCardOpportunity } from './useJobCardActions';
 
 function MetaDot() {
@@ -79,6 +80,7 @@ export function JobCardMobile({
     // source and salary live on the detail page), no wrapping skill gallery.
     // The desktop list fits one measured row; mobile wraps, so uncapped
     // lists become full-screen cards — the whole card is 5 short rows.
+    const hasProviderMark = Boolean(getApplyDestination(job.applyLink, isGovernment).provider);
     const mobileSkills = orderedSkills.slice(0, 2);
     const mobileOverflow = Math.max(0, orderedSkills.length - mobileSkills.length);
 
@@ -161,7 +163,7 @@ export function JobCardMobile({
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     onClick={(e) => e.stopPropagation()}
-                                    className="inline-flex items-center justify-center gap-1 px-2.5 h-10 text-xs font-semibold rounded-md bg-warning/15 text-warning dark:text-warning border border-warning/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-warning/25 ff-press motion-reduce:transform-none"
+                                    className="inline-flex items-center justify-center gap-1 px-3 h-10 text-xs font-semibold rounded-md bg-warning/15 text-warning dark:text-warning border border-warning/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-warning/25 ff-press motion-reduce:transform-none"
                                 >
                                     <MapPinIcon className="w-3 h-3" aria-hidden />
                                     Directions
@@ -170,7 +172,7 @@ export function JobCardMobile({
                             <button
                                 type="button"
                                 onClick={handleLinkClick(jobPath)}
-                                className="inline-flex items-center justify-center px-2.5 h-10 text-xs font-semibold rounded-md bg-primary text-primary-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-primary/90 ff-press motion-reduce:transform-none"
+                                className="inline-flex items-center justify-center px-3 h-10 text-xs font-semibold rounded-md bg-primary text-primary-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-primary/90 ff-press motion-reduce:transform-none"
                             >
                                 View drive
                             </button>
@@ -183,7 +185,15 @@ export function JobCardMobile({
                             title={canApply ? undefined : 'This listing has no application link'}
                             className="inline-flex items-center justify-center gap-1.5 px-3 h-10 text-xs font-semibold rounded-md bg-primary text-primary-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-primary/90 ff-press motion-reduce:transform-none disabled:opacity-50 disabled:pointer-events-none"
                         >
-                            <ApplyActionContent applyLink={job.applyLink} showArrow />
+                            {/* Mobile rule: ATS logo when one exists, arrow only
+                                when it doesn't — never both, so every mobile
+                                Apply button stays the same size. Desktop keeps
+                                its own treatment via JobCard. */}
+                            <ApplyActionContent
+                                applyLink={job.applyLink}
+                                showProviderMark={hasProviderMark}
+                                showArrow={!hasProviderMark}
+                            />
                         </button>
                     )}
                 </div>

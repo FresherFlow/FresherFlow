@@ -19,6 +19,8 @@ export interface SpaceNavItem {
     icon: NavIcon;
     exact?: boolean;
     badge?: number;
+    /** Never render a count on this item (see NavItem.noBadge in the registry). */
+    noBadge?: boolean;
     hasSubmenu?: boolean;
     requiresAuth?: boolean;
     /**
@@ -61,6 +63,7 @@ function toSpaceItem(item: NavItem): SpaceNavItem {
         icon: item.icon,
         exact: item.exact,
         badge: item.badge,
+        noBadge: item.noBadge,
         hasSubmenu: item.hasSubmenu,
         requiresAuth: item.requiresAuth,
     };

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
 import { Opportunity } from '@fresherflow/types';
 import toast from 'react-hot-toast';
@@ -9,6 +9,74 @@ export type SendPlatform = 'telegram' | 'x' | 'linkedin';
 export type SendStatus = 'idle' | 'sending' | 'sent' | 'error';
 export type PlatformAvailability = Record<SendPlatform, boolean>;
 export const PLATFORM_LABEL: Record<SendPlatform, string> = { telegram: 'Telegram', x: 'X / Twitter', linkedin: 'LinkedIn' };
+
+// ─── Master send (publish/schedule to all platforms) ─────────────────────────
+// Extracted verbatim from the CaptionsTool desktop preview pane IIFE (and the
+// mobile publish-all IIFE, which is the same logic with the mob_ keys). The
+// caller supplies the opportunity, caption formatter, active targets, the
+// master/per-platform status keys, both status setters, and the hook's
+// sendCaption/scheduleCaption; this module owns only the orchestration:
+// early-return on no targets, master sending, Promise.allSettled per platform
+// (partial failures never abort and there is no master error state), then
+// master sent -> idle after 4000ms. Per-platform statuses/timings stay with
+// sendCaption/scheduleCaption below.
+
+/** Matches formatSingleCaption's signature in captionsToolUtils. */
+export type MasterCaptionFormatter = (
+    opportunity: Opportunity,
+    platform: 'whatsapp' | 'telegram' | 'twitter' | 'linkedin',
+) => string;
+
+export interface ExecuteMasterSendArgs {
+    opportunity: Opportunity;
+    formatCaption: MasterCaptionFormatter;
+    activeTargets: SendPlatform[];
+    isScheduleActive: boolean;
+    masterKey: string;
+    buildPlatformKey: (platform: SendPlatform) => string;
+    setSendStatuses: Dispatch<SetStateAction<Record<string, SendStatus>>>;
+    setScheduleStatuses: Dispatch<SetStateAction<Record<string, SendStatus>>>;
+    sendCaption: (platform: SendPlatform, text: string, key: string) => Promise<void>;
+    scheduleCaption: (platform: SendPlatform, text: string, key: string) => Promise<void>;
+}
+
+export const getActiveSendTargets = (platforms: PlatformAvailability): SendPlatform[] =>
+    (['telegram', 'x', 'linkedin'] as SendPlatform[]).filter((p) => platforms[p]);
+
+export const getMasterSendKey = (isScheduleActive: boolean, opportunityId: string) =>
+    isScheduleActive ? `master_schedule_${opportunityId}` : `master_publish_${opportunityId}`;
+
+export const getMobileMasterSendKey = (opportunityId: string) => `mob_master_publish_${opportunityId}`;
+
+export const getMasterSendPlatformKey = (isScheduleActive: boolean, opportunityId: string, platform: SendPlatform) =>
+    isScheduleActive ? `sched_${platform}_${opportunityId}` : `panel_send_${platform}_${opportunityId}`;
+
+export const getMobileMasterSendPlatformKey = (opportunityId: string, platform: SendPlatform) =>
+    `mob_send_${platform}_${opportunityId}`;
+
+export async function executeMasterSend({
+    opportunity,
+    formatCaption,
+    activeTargets,
+    isScheduleActive,
+    masterKey,
+    buildPlatformKey,
+    setSendStatuses,
+    setScheduleStatuses,
+    sendCaption,
+    scheduleCaption,
+}: ExecuteMasterSendArgs): Promise<void> {
+    if (activeTargets.length === 0) return;
+    const setMasterStatus = isScheduleActive ? setScheduleStatuses : setSendStatuses;
+    const sendToPlatform = isScheduleActive ? scheduleCaption : sendCaption;
+    setMasterStatus((prev) => ({ ...prev, [masterKey]: 'sending' }));
+    await Promise.allSettled(activeTargets.map((p) => {
+        const text = formatCaption(opportunity, p === 'x' ? 'twitter' : p);
+        return sendToPlatform(p, text, buildPlatformKey(p));
+    }));
+    setMasterStatus((prev) => ({ ...prev, [masterKey]: 'sent' }));
+    setTimeout(() => setMasterStatus((prev) => ({ ...prev, [masterKey]: 'idle' })), 4000);
+}
 
 export interface UseCaptionsToolStateArgs {
     activeOpportunity: Pick<Opportunity, 'id'> | null;

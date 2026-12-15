@@ -2,7 +2,23 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useCaptionsToolState, type UseCaptionsToolStateArgs } from './useCaptionsToolState';
+import type { Dispatch, SetStateAction } from 'react';
+import type { Opportunity } from '@fresherflow/types';
+
+import {
+    executeMasterSend,
+    getActiveSendTargets,
+    getMasterSendKey,
+    getMasterSendPlatformKey,
+    getMobileMasterSendKey,
+    getMobileMasterSendPlatformKey,
+    useCaptionsToolState,
+    type ExecuteMasterSendArgs,
+    type MasterCaptionFormatter,
+    type SendPlatform,
+    type SendStatus,
+    type UseCaptionsToolStateArgs,
+} from './useCaptionsToolState';
 
 /**
  * Characterization tests for the send/schedule state extracted from
@@ -352,5 +368,207 @@ describe('cancelSchedule', () => {
 
         expect(toastMocks.error).toHaveBeenCalledWith('Could not cancel: gone');
         expect(result.current.scheduledPosts).toEqual(seed);
+    });
+});
+
+const MASTER_OPPORTUNITY = { id: 'opp-1' } as unknown as Opportunity;
+
+function createStatusRecorder() {
+    let state: Record<string, SendStatus> = {};
+    const setStatus = vi.fn<Dispatch<SetStateAction<Record<string, SendStatus>>>>((action) => {
+        state = typeof action === 'function'
+            ? (action as (prev: Record<string, SendStatus>) => Record<string, SendStatus>)(state)
+            : action;
+    });
+    return { setStatus, state: () => state };
+}
+
+describe('master send helpers', () => {
+    it('derives active targets in telegram/x/linkedin order, filtered by platform availability', () => {
+        expect(getActiveSendTargets({ telegram: true, x: true, linkedin: true })).toEqual(['telegram', 'x', 'linkedin']);
+        expect(getActiveSendTargets({ telegram: true, x: false, linkedin: true })).toEqual(['telegram', 'linkedin']);
+        expect(getActiveSendTargets({ telegram: false, x: false, linkedin: false })).toEqual([]);
+    });
+
+    it('locks the desktop and mobile master/per-platform status keys as implemented', () => {
+        expect(getMasterSendKey(true, 'opp-1')).toBe('master_schedule_opp-1');
+        expect(getMasterSendKey(false, 'opp-1')).toBe('master_publish_opp-1');
+        expect(getMobileMasterSendKey('opp-1')).toBe('mob_master_publish_opp-1');
+        expect(getMasterSendPlatformKey(true, 'opp-1', 'x')).toBe('sched_x_opp-1');
+        expect(getMasterSendPlatformKey(false, 'opp-1', 'telegram')).toBe('panel_send_telegram_opp-1');
+        expect(getMobileMasterSendPlatformKey('opp-1', 'linkedin')).toBe('mob_send_linkedin_opp-1');
+    });
+});
+
+describe('executeMasterSend', () => {
+    function createHarness(overrides: Partial<ExecuteMasterSendArgs> = {}) {
+        const sendRecorder = createStatusRecorder();
+        const scheduleRecorder = createStatusRecorder();
+        const sendCaption = vi.fn<(platform: SendPlatform, text: string, key: string) => Promise<void>>(async () => {});
+        const scheduleCaption = vi.fn<(platform: SendPlatform, text: string, key: string) => Promise<void>>(async () => {});
+        const formatCaption = vi.fn<MasterCaptionFormatter>((opp, platform) => `caption:${opp.id}:${platform}`);
+        const args: ExecuteMasterSendArgs = {
+            opportunity: MASTER_OPPORTUNITY,
+            formatCaption,
+            activeTargets: ['telegram', 'x', 'linkedin'],
+            isScheduleActive: false,
+            masterKey: getMasterSendKey(false, 'opp-1'),
+            buildPlatformKey: (p) => getMasterSendPlatformKey(false, 'opp-1', p),
+            setSendStatuses: sendRecorder.setStatus,
+            setScheduleStatuses: scheduleRecorder.setStatus,
+            sendCaption,
+            scheduleCaption,
+            ...overrides,
+        };
+        return { args, sendRecorder, scheduleRecorder, sendCaption, scheduleCaption, formatCaption };
+    }
+
+    it('publish: master sending -> sent -> idle (4s), iterates targets in order with x formatted as twitter and panel_send keys', async () => {
+        vi.useFakeTimers();
+        const { args, sendRecorder, scheduleRecorder, sendCaption, scheduleCaption, formatCaption } = createHarness();
+
+        const promise = executeMasterSend(args);
+        expect(sendRecorder.state()['master_publish_opp-1']).toBe('sending');
+        await promise;
+
+        expect(formatCaption.mock.calls.map(([, platform]) => platform)).toEqual(['telegram', 'twitter', 'linkedin']);
+        expect(sendCaption.mock.calls).toEqual([
+            ['telegram', 'caption:opp-1:telegram', 'panel_send_telegram_opp-1'],
+            ['x', 'caption:opp-1:twitter', 'panel_send_x_opp-1'],
+            ['linkedin', 'caption:opp-1:linkedin', 'panel_send_linkedin_opp-1'],
+        ]);
+        expect(scheduleCaption).not.toHaveBeenCalled();
+        expect(scheduleRecorder.setStatus).not.toHaveBeenCalled();
+        expect(sendRecorder.state()['master_publish_opp-1']).toBe('sent');
+
+        vi.advanceTimersByTime(3999);
+        expect(sendRecorder.state()['master_publish_opp-1']).toBe('sent');
+        vi.advanceTimersByTime(1);
+        expect(sendRecorder.state()['master_publish_opp-1']).toBe('idle');
+    });
+
+    it('schedule: uses scheduleCaption and the schedule setter with sched keys and the master_schedule key', async () => {
+        vi.useFakeTimers();
+        const { args, sendRecorder, scheduleRecorder, sendCaption, scheduleCaption } = createHarness({
+            isScheduleActive: true,
+            masterKey: getMasterSendKey(true, 'opp-1'),
+            buildPlatformKey: (p) => getMasterSendPlatformKey(true, 'opp-1', p),
+        });
+
+        await executeMasterSend(args);
+
+        expect(scheduleCaption.mock.calls).toEqual([
+            ['telegram', 'caption:opp-1:telegram', 'sched_telegram_opp-1'],
+            ['x', 'caption:opp-1:twitter', 'sched_x_opp-1'],
+            ['linkedin', 'caption:opp-1:linkedin', 'sched_linkedin_opp-1'],
+        ]);
+        expect(sendCaption).not.toHaveBeenCalled();
+        expect(sendRecorder.setStatus).not.toHaveBeenCalled();
+        expect(scheduleRecorder.state()['master_schedule_opp-1']).toBe('sent');
+
+        vi.advanceTimersByTime(4000);
+        expect(scheduleRecorder.state()['master_schedule_opp-1']).toBe('idle');
+    });
+
+    it('mobile publish keys: mob_send per-platform keys under the mob_master_publish master key', async () => {
+        vi.useFakeTimers();
+        const { args, sendRecorder, sendCaption } = createHarness({
+            masterKey: getMobileMasterSendKey('opp-1'),
+            buildPlatformKey: (p) => getMobileMasterSendPlatformKey('opp-1', p),
+        });
+
+        await executeMasterSend(args);
+
+        expect(sendCaption.mock.calls.map(([, , key]) => key)).toEqual([
+            'mob_send_telegram_opp-1',
+            'mob_send_x_opp-1',
+            'mob_send_linkedin_opp-1',
+        ]);
+        expect(sendRecorder.state()['mob_master_publish_opp-1']).toBe('sent');
+    });
+
+    it('does nothing at all when there are no active targets', async () => {
+        const { args, sendRecorder, scheduleRecorder, sendCaption, scheduleCaption } = createHarness({ activeTargets: [] });
+
+        await executeMasterSend(args);
+
+        expect(sendCaption).not.toHaveBeenCalled();
+        expect(scheduleCaption).not.toHaveBeenCalled();
+        expect(sendRecorder.setStatus).not.toHaveBeenCalled();
+        expect(scheduleRecorder.setStatus).not.toHaveBeenCalled();
+    });
+
+    it('partial failure: a rejected platform does not abort the others and the master still ends sent -> idle', async () => {
+        vi.useFakeTimers();
+        const { args, sendRecorder, sendCaption } = createHarness();
+        sendCaption.mockImplementation(async (platform) => {
+            if (platform === 'x') throw new Error('x down');
+        });
+
+        await executeMasterSend(args);
+
+        expect(sendCaption).toHaveBeenCalledTimes(3);
+        expect(sendRecorder.state()['master_publish_opp-1']).toBe('sent');
+        vi.advanceTimersByTime(4000);
+        expect(sendRecorder.state()['master_publish_opp-1']).toBe('idle');
+    });
+
+    it('all platforms failing: the master still ends sent (there is no master error state as implemented)', async () => {
+        vi.useFakeTimers();
+        const { args, sendRecorder, sendCaption } = createHarness();
+        sendCaption.mockRejectedValue(new Error('all down'));
+
+        await executeMasterSend(args);
+
+        expect(sendCaption).toHaveBeenCalledTimes(3);
+        expect(sendRecorder.state()['master_publish_opp-1']).toBe('sent');
+        vi.advanceTimersByTime(4000);
+        expect(sendRecorder.state()['master_publish_opp-1']).toBe('idle');
+    });
+
+    it('through the hook sendCaption: a failed platform lands in error (5s) while the master and others end sent -> idle (4s)', async () => {
+        vi.useFakeTimers();
+        installFetchMock({
+            '/api/admin/social/send': (init) => {
+                const { platform } = JSON.parse(String(init?.body)) as { platform: string };
+                return platform === 'linkedin'
+                    ? jsonResponse({ ok: false, error: 'linkedin down' }, { ok: false })
+                    : jsonResponse({ ok: true });
+            },
+        });
+        const { result } = await renderAndSettle();
+
+        await act(async () => {
+            await executeMasterSend({
+                opportunity: MASTER_OPPORTUNITY,
+                formatCaption: (_opp, platform) => `caption:${platform}`,
+                activeTargets: ['telegram', 'x', 'linkedin'],
+                isScheduleActive: false,
+                masterKey: getMasterSendKey(false, 'opp-1'),
+                buildPlatformKey: (p) => getMasterSendPlatformKey(false, 'opp-1', p),
+                setSendStatuses: result.current.setSendStatuses,
+                setScheduleStatuses: result.current.setScheduleStatuses,
+                sendCaption: result.current.sendCaption,
+                scheduleCaption: result.current.scheduleCaption,
+            });
+        });
+
+        expect(result.current.sendStatuses['master_publish_opp-1']).toBe('sent');
+        expect(result.current.sendStatuses['panel_send_telegram_opp-1']).toBe('sent');
+        expect(result.current.sendStatuses['panel_send_x_opp-1']).toBe('sent');
+        expect(result.current.sendStatuses['panel_send_linkedin_opp-1']).toBe('error');
+        expect(toastMocks.error).toHaveBeenCalledWith('LinkedIn failed: linkedin down');
+
+        act(() => {
+            vi.advanceTimersByTime(4000);
+        });
+        expect(result.current.sendStatuses['master_publish_opp-1']).toBe('idle');
+        expect(result.current.sendStatuses['panel_send_telegram_opp-1']).toBe('idle');
+        expect(result.current.sendStatuses['panel_send_linkedin_opp-1']).toBe('error');
+
+        act(() => {
+            vi.advanceTimersByTime(1000);
+        });
+        expect(result.current.sendStatuses['panel_send_linkedin_opp-1']).toBe('idle');
     });
 });

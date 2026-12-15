@@ -8,7 +8,14 @@ import { cn } from '@/ui/cn';
 import { ThemeSwitcher } from '@/ui/ThemeSwitcher';
 import { LogoImage } from '@/features/shell/LogoImage';
 import { LoginButton } from './LoginButton';
-import { NotificationsDropdown } from '@/features/notifications/components/NotificationsDropdown';
+import dynamic from 'next/dynamic';
+
+// The bell only renders for a mount-gated logged-in user; keep its chunk
+// (dropdown + unread-counts hook) off anonymous feed pages.
+const NotificationsDropdown = dynamic(
+    () => import('@/features/notifications/components/NotificationsDropdown').then((m) => m.NotificationsDropdown),
+    { ssr: false },
+);
 import { Hint } from '@/ui/Tooltip';
 
 /**
@@ -93,7 +100,7 @@ export function FeedNav() {
         <header ref={headerRef} className="hidden lg:flex fixed top-0 left-0 right-0 z-50 h-15 items-center bg-background">
             <nav className="mx-auto flex h-15 w-full max-w-7xl items-center justify-between gap-4 px-6">
                 <div className="flex items-center gap-4 min-w-0 shrink-0">
-                    <Link href="/" className="flex items-center gap-2.5 shrink-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                    <Link prefetch={false} href="/" className="flex items-center gap-2.5 shrink-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                         <LogoImage width={28} height={28} className="w-7 h-7 object-contain" priority />
                         <span className="text-lg font-semibold tracking-wide text-foreground leading-none">FresherFlow</span>
                     </Link>
@@ -114,7 +121,7 @@ export function FeedNav() {
                                 onMouseEnter={() => setOpenNav(index)}
                                 onMouseLeave={() => setOpenNav(null)}
                             >
-                                <Link
+                                <Link prefetch={false}
                                     href={item.href}
                                     aria-current={active ? 'page' : undefined}
                                     onFocus={() => setOpenNav(index)}
@@ -132,7 +139,7 @@ export function FeedNav() {
                                 {open && (
                                     <div className="absolute left-0 top-full z-50 w-max min-w-44 max-w-80 rounded-lg border border-border bg-card p-2 shadow-lg">
                                         {item.items.map((sub) => (
-                                            <Link
+                                            <Link prefetch={false}
                                                 key={sub.href}
                                                 href={sub.href}
                                                 onClick={() => setOpenNav(null)}
@@ -150,7 +157,7 @@ export function FeedNav() {
 
                 <div className="flex items-center gap-2 shrink-0">
                     <Hint label="Contribute an opportunity" side="bottom">
-                        <Link
+                        <Link prefetch={false}
                             href="/contribute"
                             aria-label="Contribute an opportunity"
                             className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -185,10 +192,10 @@ export function FeedNav() {
                                             {(resolvedUser as { email?: string })?.email || ''}
                                         </p>
                                     </div>
-                                    <Link href="/account" onClick={() => setAccountOpen(false)} className="block rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-muted">Account</Link>
-                                    <Link href="/profile" onClick={() => setAccountOpen(false)} className="block rounded-md px-3 py-2 text-sm text-foreground hover:bg-muted">Profile</Link>
-                                    <Link href="/account?tab=settings" onClick={() => setAccountOpen(false)} className="block rounded-md px-3 py-2 text-sm text-foreground hover:bg-muted">Settings</Link>
-                                                                        <Link href="/faq" onClick={() => setAccountOpen(false)} className="block rounded-md px-3 py-2 text-sm text-foreground hover:bg-muted">Help &amp; support</Link>
+                                    <Link prefetch={false} href="/account" onClick={() => setAccountOpen(false)} className="block rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-muted">Account</Link>
+                                    <Link prefetch={false} href="/profile" onClick={() => setAccountOpen(false)} className="block rounded-md px-3 py-2 text-sm text-foreground hover:bg-muted">Profile</Link>
+                                    <Link prefetch={false} href="/account?tab=settings" onClick={() => setAccountOpen(false)} className="block rounded-md px-3 py-2 text-sm text-foreground hover:bg-muted">Settings</Link>
+                                                                        <Link prefetch={false} href="/faq" onClick={() => setAccountOpen(false)} className="block rounded-md px-3 py-2 text-sm text-foreground hover:bg-muted">Help &amp; support</Link>
                                     <button
                                         type="button"
                                         onClick={() => { setAccountOpen(false); void context?.logout(); }}

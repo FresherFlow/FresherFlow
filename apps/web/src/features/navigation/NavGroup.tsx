@@ -16,7 +16,6 @@ import {
     SidebarMenuSubItem,
     useSidebar,
 } from '@/ui/sidebar';
-import { Badge } from '@/ui/Badge';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -119,7 +118,11 @@ function hasBadge(badge: number | undefined): badge is number {
 }
 
 function NavBadge({ children }: { children: ReactNode }) {
-    return <Badge size="xs">{children}</Badge>;
+    return (
+        <span className="ms-auto shrink-0 text-xs tabular-nums text-muted-foreground">
+            {children}
+        </span>
+    );
 }
 
 function SidebarMenuLink({
@@ -137,7 +140,7 @@ function SidebarMenuLink({
                 isActive={isSpaceItemActive(item, pathname, searchParams)}
                 tooltip={item.title}
             >
-                <Link href={item.href} onClick={() => setOpenMobile(false)}>
+                <Link prefetch={false} href={item.href} onClick={() => setOpenMobile(false)}>
                     <ItemIcon className={iconClass} />
                     <span>{item.title}</span>
                     {hasBadge(item.badge) && <NavBadge>{formatBadge(item.badge)}</NavBadge>}
@@ -214,7 +217,7 @@ function SidebarMenuSubRow({
                 asChild
                 isActive={isSpaceItemActive(item, pathname, searchParams)}
             >
-                <Link href={item.href} onClick={onNavigate}>
+                <Link prefetch={false} href={item.href} onClick={onNavigate}>
                     {SubIcon && <SubIcon />}
                     <span>{item.title}</span>
                     {hasBadge(item.badge) && <NavBadge>{formatBadge(item.badge)}</NavBadge>}
@@ -249,15 +252,13 @@ function SidebarCollapsedDropdown({
                         const SubIcon = sub.icon;
                         return (
                             <DropdownMenuItem key={`${sub.title}-${sub.href}`} asChild>
-                                <Link
+                                <Link prefetch={false}
                                     href={sub.href}
                                     className={isSpaceItemActive(sub, pathname, searchParams) ? 'bg-secondary' : ''}
                                 >
                                     {SubIcon && <SubIcon className="size-4 shrink-0" />}
                                     <span className="max-w-52 text-wrap">{sub.title}</span>
-                                    {hasBadge(sub.badge) && (
-                                        <span className="ms-auto text-xs">{formatBadge(sub.badge)}</span>
-                                    )}
+                                    {hasBadge(sub.badge) && <NavBadge>{formatBadge(sub.badge)}</NavBadge>}
                                 </Link>
                             </DropdownMenuItem>
                         );

@@ -42,12 +42,15 @@ import { Hint } from '@/ui/Tooltip';
 import { Input } from '@/ui/Input';
 import { BrandButton } from '@/ui/BrandButton';
 import { OpportunityDetailPaneSkeleton, SkeletonJobCard } from '@/features/jobs/components/OpportunitySkeletons';
+import { LiveTicker } from './LiveTicker';
 import { useIntersectionObserver } from '@/hooks/useIntersectionObserver';
 import { EmptyState } from '@/ui/EmptyState';
 import { JobsFilterBar } from '@/features/jobs/components/JobsFilterBar';
 import { PersonalizationBar } from '@/features/jobs/components/PersonalizationBar';
 import { dismissProfileFilterDims } from '@/features/jobs/hooks/useProfileFilters';
-import { WalkinMapPane } from '@/features/jobs/components/WalkinMapPane';
+// The map pane only renders for WALKIN feeds; keep its JS (and the
+// markercluster loader) out of every other category page's bundle.
+const WalkinMapPane = dynamic(() => import('@/features/jobs/components/WalkinMapPane').then((m) => m.WalkinMapPane));
 import { type CategoryPageState } from '@/features/jobs/hooks/useCategoryPageState';
 import { formatJobFeedTitle } from '@/features/jobs/utils/formatJobFeedTitle';
 import { Drawer } from 'vaul';
@@ -142,49 +145,6 @@ function formatFeedAge(tsMs?: number): string {
     const days = Math.floor(hours / 24);
     if (days === 1) return 'yesterday';
     return `${days}d ago`;
-}
-// ─── Sub-components ───────────────────────────────────────────────────────────
-
-function LiveTicker({ items }: { items: { label: string; href: string; tag: string; tagColor: string }[] }) {
-    if (items.length === 0) return null;
-
-    // Ensure there are at least 4 items so continuous marquee scrolls smoothly without gaps
-    const baseItems = items.length === 1
-        ? [items[0], items[0], items[0], items[0]]
-        : items.length === 2
-        ? [items[0], items[1], items[0], items[1]]
-        : items;
-    const doubled = [...baseItems, ...baseItems];
-
-    return (
-        <div className="flex items-center gap-2 px-2.5 py-1 bg-muted/40 border border-border/60 rounded-xl text-xs max-w-md w-full overflow-hidden h-8 select-none">
-            <div className="shrink-0 flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-foreground/10 text-foreground font-bold text-xs uppercase tracking-wider border border-foreground/10 whitespace-nowrap">
-                <span className="w-1.5 h-1.5 rounded-full bg-destructive animate-pulse" />
-                LIVE
-            </div>
-            <div className="overflow-hidden flex-1 min-w-0 flex items-center">
-                <div
-                    className="flex items-center whitespace-nowrap will-change-transform"
-                    style={{ animation: `ticker ${Math.max(baseItems.length * 7, 24)}s linear infinite` }}
-                >
-                    {doubled.map((item, i) => (
-                        <Link
-                            key={i}
-                            href={item.href}
-                            className="inline-flex items-center gap-2 px-4 py-1 hover:text-primary transition-colors shrink-0 text-xs font-medium text-foreground/80"
-                        >
-                            {item.tag && item.tag !== 'Apply Now' && (
-                                <span className={cn('text-xs font-bold px-1.5 py-0.5 rounded uppercase tracking-wider', item.tagColor)}>
-                                    {item.tag}
-                                </span>
-                            )}
-                            <span>{item.label}</span>
-                        </Link>
-                    ))}
-                </div>
-            </div>
-        </div>
-    );
 }
 
 // ─── Presenter ────────────────────────────────────────────────────────────────
@@ -366,7 +326,13 @@ export function CategoryPageView({
     );
 
     // ── Detail pane toggle (persisted) ──────────────────────────────────────
-    const [showDetail, setShowDetail] = useState(false);
+    const [showDetail, setShowDetail] = useState(() => {
+        try {
+            return typeof window !== 'undefined' && localStorage.getItem('ff:showDetail') === 'true';
+        } catch {
+            return false;
+        }
+    });
     const headerRef = useRef<HTMLDivElement>(null);
     const feedRef = useRef<HTMLDivElement>(null);
     // Keep the feed box exactly viewport-tall (no outer scroll), whatever height
@@ -669,7 +635,7 @@ export function CategoryPageView({
 
             {/* Active Chips */}
             {mounted && (search || filters.location || filters.year || filters.closingSoon || filters.saved || filters.sector || filters.qualification || filters.course || (filters.workMode && filters.workMode.length > 0) || (filters.skills && filters.skills.length > 0) || (filters.source && filters.source.length > 0) || (filters.company && filters.company.length > 0) || (filters.role && filters.role.length > 0) || (filters.experience && filters.experience.length > 0) || (type === 'GOVERNMENT' && govtCategory) || (type === 'GOVERNMENT' && govtPhase !== 'ALL') || profileChipTotal > 0 || profileChipCount > 0 || profileMismatchCount > 0 || !!user) ? (
-                <div className="flex flex-wrap items-center gap-1.5 pb-2">
+                <div className="flex min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto pb-2 no-scrollbar lg:flex-wrap lg:overflow-x-visible">
                     {type === 'GOVERNMENT' && govtPhase !== 'ALL' ? (
                         <button onClick={() => setGovtPhase('ALL')} className="bg-background border border-border hover:bg-muted/50 text-foreground rounded-lg px-2 py-1 text-sm font-medium flex items-center gap-1.5 transition-colors shrink-0">
                             <ClockIcon className="w-3.5 h-3.5 shrink-0" />
@@ -909,9 +875,9 @@ export function CategoryPageView({
                         {[1,2,3,4,5,6].map(i => <SkeletonJobCard key={i} variant={isDesktop === false ? 'compact' : 'wide'} />)}
                     </div>
                 ) : (
-                    <div className="w-full grid gap-6 items-start grid-cols-1 lg:ff-feed-cols-split pt-3.5 lg:pt-0 lg:gap-0 lg:h-full lg:min-h-0">
+                    <div className="w-full grid gap-6 items-start grid-cols-1 lg:ff-feed-cols-split pt-3 lg:pt-0 lg:gap-0 lg:h-full lg:min-h-0">
                         <div className="min-w-0 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:px-6">
-                            <div className="grid grid-cols-1 gap-4 md:gap-6">
+                            <div className="grid grid-cols-1 gap-3 md:gap-6">
                                 {[1,2,3,4,5].map(i => <SkeletonJobCard key={i} variant="compact" />)}
                             </div>
                         </div>

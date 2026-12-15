@@ -4,13 +4,9 @@ import { useState } from 'react';
 import {
     ClipboardIcon,
     CheckIcon,
-    MagnifyingGlassIcon,
-    SparklesIcon,
     ChevronDownIcon,
     PaperAirplaneIcon,
     ArrowPathIcon,
-    SignalIcon,
-    SignalSlashIcon,
     ExclamationTriangleIcon,
     ClockIcon,
     TrashIcon,
@@ -23,15 +19,27 @@ import { useTheme } from '@/lib/providers/ThemeContext';
 import { ThemeSwitcher } from '@/ui/ThemeSwitcher';
 import {
     PROD_SITE_URL,
-    formatBulkCaption,
     formatSingleCaption,
-    formatUptime,
     getBatchYearsText,
 } from './captionsToolUtils';
 import { LinkedInBrandIcon, TelegramBrandIcon, WhatsAppBrandIcon, XBrandIcon } from './CaptionsToolParts';
 import { CaptionOpportunityList } from './CaptionOpportunityList';
+import { CaptionSearchSelectBar } from './CaptionSearchSelectBar';
+import { CaptionHeader } from './CaptionHeader';
+import { CaptionMobileBulkFab } from './CaptionMobileBulkFab';
 import { CaptionScheduleTimePickerModal } from './CaptionScheduleTimePickerModal';
-import { useCaptionsToolState, type SendPlatform } from './useCaptionsToolState';
+import { CaptionBulkPanel } from './CaptionBulkPanel';
+import { CaptionMobileBulkModal } from './CaptionMobileBulkModal';
+import {
+    useCaptionsToolState,
+    executeMasterSend,
+    getActiveSendTargets,
+    getMasterSendKey,
+    getMasterSendPlatformKey,
+    getMobileMasterSendKey,
+    getMobileMasterSendPlatformKey,
+    type SendPlatform,
+} from './useCaptionsToolState';
 import { useCaptionSchedulePicker } from './useCaptionSchedulePicker';
 import { useCaptionCopy } from './useCaptionCopy';
 import { useCaptionSelection } from './useCaptionSelection';
@@ -112,58 +120,21 @@ export default function CaptionsTool({ isAdmin = false }: { isAdmin?: boolean })
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
                     {/* Left: Feed opportunities selector */}
                     <div className="lg:col-span-2 h-screen sm:h-auto rounded-none sm:rounded-2xl border-y sm:border border-x-0 sm:border-border bg-surface-warm dark:bg-card p-3 sm:p-4 shadow-none sm:shadow-sm flex flex-col space-y-4 overflow-hidden">
-                        {/* Title + worker status pill */}
-                        <div className="border-b border-border pb-3 shrink-0 flex items-start justify-between gap-4">
-                            <div className="min-w-0">
-                                <h1 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
-                                    <SparklesIcon className="h-5 w-5 text-primary" />
-                                    Social Captions Generator
-                                </h1>
-                                <div className="flex items-center gap-2 mt-1 flex-wrap">
-                                    <p className="text-xs text-muted-foreground">
-                                        Generate &amp; send captions to Telegram, X, LinkedIn.
-                                    </p>
-                                    {/* Inline worker status */}
-                                    <span className="flex items-center gap-1 text-xs font-medium">
-                                        {statusLoading
-                                            ? <ArrowPathIcon className="w-3 h-3 animate-spin text-muted-foreground" />
-                                            : workerOnline
-                                            ? <SignalIcon className="w-3 h-3 text-success" />
-                                            : <SignalSlashIcon className="w-3 h-3 text-error" />}
-                                        <span className={workerOnline ? 'text-success dark:text-success' : 'text-muted-foreground'}>
-                                            {statusLoading ? 'checking…' : workerOnline ? `worker online${workerUptime ? ` · ${formatUptime(workerUptime)}` : ''}` : 'worker offline'}
-                                        </span>
-                                        <button onClick={() => { void checkWorkerHealth(); }} className="text-muted-foreground hover:text-foreground" title="Refresh">
-                                            <ArrowPathIcon className="w-2.5 h-2.5" />
-                                        </button>
-                                    </span>
-                                </div>
-                            </div>
-                            {!isAdmin && (
-                                <div className="shrink-0 pt-0.5">
-                                    <ThemeSwitcher/>
-                                </div>
-                            )}
-                        </div>
+                        <CaptionHeader
+                            statusLoading={statusLoading}
+                            workerOnline={workerOnline}
+                            workerUptime={workerUptime}
+                            onRefresh={() => { void checkWorkerHealth(); }}
+                            isAdmin={isAdmin}
+                            themeSwitcher={<ThemeSwitcher/>}
+                        />
 
-                        <div className="flex items-center gap-3 shrink-0">
-                            <div className="relative flex-1">
-                                <MagnifyingGlassIcon className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                                <input
-                                    type="text"
-                                    placeholder="Search by company or role..."
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                    className="w-full bg-muted/20 border border-border rounded-xl pl-9 pr-4 py-2 text-xs focus:ring-1 focus:ring-primary outline-none"
-                                />
-                            </div>
-                            <button
-                                onClick={handleSelectAll}
-                                className="px-3 py-2 rounded-xl border border-border bg-muted hover:bg-muted/80 text-xs font-semibold shrink-0"
-                            >
-                                {selectedOppIds.length === filteredOpportunities.length ? 'Clear All' : 'Select All'}
-                            </button>
-                        </div>
+                        <CaptionSearchSelectBar
+                            searchQuery={searchQuery}
+                            onSearchQueryChange={setSearchQuery}
+                            isAllFilteredSelected={selectedOppIds.length === filteredOpportunities.length}
+                            onSelectAll={handleSelectAll}
+                        />
 
                         <CaptionOpportunityList
                             groupedOpportunities={groupedOpportunities}
@@ -339,37 +310,27 @@ export default function CaptionsTool({ isAdmin = false }: { isAdmin?: boolean })
                                                 );
                                             })}
                                             {(() => {
-                                                const activeTargets = (['telegram', 'x', 'linkedin'] as SendPlatform[]).filter(p => platforms[p]);
-                                                const masterKey = isScheduleActive ? `master_schedule_${activeOpportunity!.id}` : `master_publish_${activeOpportunity!.id}`;
+                                                const activeTargets = getActiveSendTargets(platforms);
+                                                const masterKey = getMasterSendKey(isScheduleActive, activeOpportunity!.id);
                                                 const masterStatus = isScheduleActive ? scheduleStatuses[masterKey] : sendStatuses[masterKey];
                                                 const masterSending = masterStatus === 'sending';
                                                 const masterSent = masterStatus === 'sent';
-                                                
-                                                const executeAll = async () => {
-                                                    if (activeTargets.length === 0) return;
-                                                    if (isScheduleActive) {
-                                                        setScheduleStatuses(prev => ({ ...prev, [masterKey]: 'sending' }));
-                                                        await Promise.allSettled(activeTargets.map(p => {
-                                                            const text = formatSingleCaption(activeOpportunity!, p === 'x' ? 'twitter' : p);
-                                                            return scheduleCaption(p, text, `sched_${p}_${activeOpportunity!.id}`);
-                                                        }));
-                                                        setScheduleStatuses(prev => ({ ...prev, [masterKey]: 'sent' }));
-                                                        setTimeout(() => setScheduleStatuses(prev => ({ ...prev, [masterKey]: 'idle' })), 4000);
-                                                    } else {
-                                                        setSendStatuses(prev => ({ ...prev, [masterKey]: 'sending' }));
-                                                        await Promise.allSettled(activeTargets.map(p => {
-                                                            const text = formatSingleCaption(activeOpportunity!, p === 'x' ? 'twitter' : p);
-                                                            return sendCaption(p, text, `panel_send_${p}_${activeOpportunity!.id}`);
-                                                        }));
-                                                        setSendStatuses(prev => ({ ...prev, [masterKey]: 'sent' }));
-                                                        setTimeout(() => setSendStatuses(prev => ({ ...prev, [masterKey]: 'idle' })), 4000);
-                                                    }
-                                                };
 
                                                 return (
                                                     <button
                                                         disabled={activeTargets.length === 0 || masterSending}
-                                                        onClick={executeAll}
+                                                        onClick={() => executeMasterSend({
+                                                            opportunity: activeOpportunity!,
+                                                            formatCaption: formatSingleCaption,
+                                                            activeTargets,
+                                                            isScheduleActive,
+                                                            masterKey,
+                                                            buildPlatformKey: (p) => getMasterSendPlatformKey(isScheduleActive, activeOpportunity!.id, p),
+                                                            setSendStatuses,
+                                                            setScheduleStatuses,
+                                                            sendCaption,
+                                                            scheduleCaption,
+                                                        })}
                                                         className={`w-full flex items-center justify-center gap-2 py-2 mt-1 rounded-xl text-xs font-bold transition-all shadow-sm ${
                                                             masterSent ? 'bg-success/10 border border-success/30 text-success'
                                                             : 'bg-primary text-primary-foreground hover:bg-primary/90 hover:shadow-md'
@@ -393,96 +354,27 @@ export default function CaptionsTool({ isAdmin = false }: { isAdmin?: boolean })
                             </div>
                         )}
 
-                        {/* Bulk Job Updates — with blast send */}
-                        <div className="rounded-2xl border border-border bg-surface-warm dark:bg-card p-4 shadow-sm space-y-3 flex flex-col">
-                            <div className="flex items-center justify-between border-b border-border pb-2">
-                                <div>
-                                    <h3 className="text-sm font-bold text-foreground">{"Today's Bulk Job Updates"}</h3>
-                                    <p className="text-xs text-muted-foreground mt-0.5">
-                                        Selected: <span className="font-semibold text-foreground">{selectedOppIds.length} job(s)</span>
-                                    </p>
-                                </div>
-                                <button
-                                    disabled={selectedOppIds.length === 0}
-                                    onClick={() => copyToClipboard(formatBulkCaption(opportunities, selectedOppIds, bulkPreviewPlatform), 'bulk')}
-                                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-semibold transition-all duration-200 shadow-sm"
-                                >
-                                    {copiedStates['bulk'] ? <><CheckIcon className="h-3.5 w-3.5" /> Copied</> : <><ClipboardIcon className="h-3.5 w-3.5" /> Copy Bulk</>}
-                                </button>
-                            </div>
-                            <div className="flex gap-2 h-48">
-                                <div className="flex-1 bg-muted/20 border border-border rounded-xl p-3 text-xs font-mono whitespace-pre-wrap break-words overflow-y-auto select-text">
-                                    {selectedOppIds.length > 0 ? formatBulkCaption(opportunities, selectedOppIds, bulkPreviewPlatform) : <span className="text-muted-foreground/50">Check boxes next to jobs on the left to generate bulk captions.</span>}
-                                </div>
-                                <div className="flex flex-col gap-1.5 bg-muted/30 border border-border rounded-xl p-1.5 justify-center">
-                                    {([
-                                        { p: 'whatsapp' as Platform, icon: <WhatsAppBrandIcon className="w-4 h-4" /> },
-                                        { p: 'telegram' as Platform, icon: <TelegramBrandIcon className="w-4 h-4" /> },
-                                        { p: 'twitter' as Platform, icon: <XBrandIcon className="w-4 h-4" /> },
-                                        { p: 'linkedin' as Platform, icon: <LinkedInBrandIcon className="w-4 h-4" /> },
-                                    ]).map(({ p, icon }) => (
-                                        <button
-                                            key={p}
-                                            onClick={() => setBulkPreviewPlatform(p)}
-                                            className={`p-2 rounded-lg transition-all ${bulkPreviewPlatform === p ? 'bg-surface-warm dark:bg-card shadow-sm text-foreground border border-border' : 'text-muted-foreground hover:text-foreground hover:bg-muted/50 border border-transparent'}`}
-                                            title={`Preview for ${p}`}
-                                        >
-                                            {icon}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* Publish Bulk to Telegram */}
-                            {workerOnline && (
-                                <div className="pt-2 border-t border-border">
-                                    {(() => {
-                                        const sKey = `bulk_send_telegram`;
-                                        const status = sendStatuses[sKey];
-                                        const isSent = status === 'sent';
-                                        const sending = status === 'sending';
-                                        
-                                        const publishBulkToTg = async () => {
-                                            const text = formatBulkCaption(opportunities, selectedOppIds, bulkPreviewPlatform, 'telegram');
-                                            await sendCaption('telegram', text, sKey);
-                                        };
-
-                                        return (
-                                            <button
-                                                disabled={!platforms.telegram || sending || selectedOppIds.length === 0}
-                                                onClick={publishBulkToTg}
-                                                className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm ${
-                                                    isSent ? 'bg-success/10 border border-success/30 text-success'
-                                                    : 'bg-primary text-primary-foreground hover:bg-primary/90 hover:shadow-md'
-                                                } disabled:opacity-50 disabled:cursor-not-allowed`}
-                                            >
-                                                {sending
-                                                    ? <><ArrowPathIcon className="w-4 h-4 animate-spin" /> Publishing to TG…</>
-                                                    : isSent
-                                                    ? <><CheckCircleIcon className="w-4 h-4" /> Published to TG</>
-                                                    : <><TelegramBrandIcon className="w-4 h-4" /> Publish Bulk to TG</>}
-                                            </button>
-                                        );
-                                    })()}
-                                </div>
-                            )}
-                        </div>
+                        <CaptionBulkPanel
+                            opportunities={opportunities}
+                            selectedOppIds={selectedOppIds}
+                            bulkPreviewPlatform={bulkPreviewPlatform}
+                            copiedStates={copiedStates}
+                            workerOnline={workerOnline}
+                            platforms={platforms}
+                            sendStatuses={sendStatuses}
+                            onBulkPreviewPlatformChange={setBulkPreviewPlatform}
+                            onCopy={copyToClipboard}
+                            onSendCaption={sendCaption}
+                        />
                     </div>
                 </div>
             )}
 
             {/* Mobile FAB — bulk only */}
-            <div className="fixed bottom-6 right-6 z-40 lg:hidden">
-                <button
-                    onClick={() => setIsBulkModalOpen(true)}
-                    disabled={selectedOppIds.length === 0}
-                    className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-primary text-primary-foreground shadow-2xl hover:scale-105 active:scale-95 transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold"
-                    title="Bulk caption"
-                >
-                    <SparklesIcon className="h-4 w-4" />
-                    {selectedOppIds.length > 0 ? `Bulk (${selectedOppIds.length})` : 'Bulk'}
-                </button>
-            </div>
+            <CaptionMobileBulkFab
+                selectedCount={selectedOppIds.length}
+                onOpen={() => setIsBulkModalOpen(true)}
+            />
 
             {/* Mobile Single Caption Bottom Sheet */}
             {isSingleModalOpen && activeOpportunity! && (
@@ -630,27 +522,27 @@ export default function CaptionsTool({ isAdmin = false }: { isAdmin?: boolean })
                         
                         {/* Master Publish All Button for Mobile */}
                         {!isScheduleActive && (() => {
-                            const activeTargets = (['telegram', 'x', 'linkedin'] as SendPlatform[]).filter(p => platforms[p]);
-                            const masterKey = `mob_master_publish_${activeOpportunity!.id}`;
+                            const activeTargets = getActiveSendTargets(platforms);
+                            const masterKey = getMobileMasterSendKey(activeOpportunity!.id);
                             const masterStatus = sendStatuses[masterKey];
                             const masterSending = masterStatus === 'sending';
                             const masterSent = masterStatus === 'sent';
-                            
-                            const publishToAll = async () => {
-                                if (activeTargets.length === 0) return;
-                                setSendStatuses(prev => ({ ...prev, [masterKey]: 'sending' }));
-                                await Promise.allSettled(activeTargets.map(p => {
-                                    const text = formatSingleCaption(activeOpportunity!, p === 'x' ? 'twitter' : p);
-                                    return sendCaption(p, text, `mob_send_${p}_${activeOpportunity!.id}`);
-                                }));
-                                setSendStatuses(prev => ({ ...prev, [masterKey]: 'sent' }));
-                                setTimeout(() => setSendStatuses(prev => ({ ...prev, [masterKey]: 'idle' })), 4000);
-                            };
 
                             return workerOnline && (
                                 <button
                                     disabled={activeTargets.length === 0 || masterSending}
-                                    onClick={publishToAll}
+                                    onClick={() => executeMasterSend({
+                                        opportunity: activeOpportunity!,
+                                        formatCaption: formatSingleCaption,
+                                        activeTargets,
+                                        isScheduleActive,
+                                        masterKey,
+                                        buildPlatformKey: (p) => getMobileMasterSendPlatformKey(activeOpportunity!.id, p),
+                                        setSendStatuses,
+                                        setScheduleStatuses,
+                                        sendCaption,
+                                        scheduleCaption,
+                                    })}
                                     className={`w-full flex items-center justify-center gap-2 py-3 mt-2 rounded-xl text-xs font-bold transition-all shadow-sm ${
                                         masterSent ? 'bg-success/10 border border-success/30 text-success'
                                         : 'bg-primary text-primary-foreground hover:bg-primary/90 hover:shadow-md'
@@ -671,69 +563,18 @@ export default function CaptionsTool({ isAdmin = false }: { isAdmin?: boolean })
 
             {/* Mobile Bulk Caption Modal */}
             {isBulkModalOpen && (
-                <div
-                    className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-end justify-center lg:hidden"
-                    onClick={() => setIsBulkModalOpen(false)}
-                >
-                    <div
-                        className="bg-surface-warm dark:bg-card w-full max-w-md rounded-t-3xl p-5 space-y-3 animate-in slide-in-from-bottom duration-300 shadow-2xl border-t border-border"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="flex items-center justify-between pb-3 border-b border-border">
-                            <div>
-                                <h3 className="text-sm font-bold text-foreground">Bulk Job Updates</h3>
-                                <p className="text-xs text-muted-foreground mt-0.5">Selected: <span className="font-semibold text-foreground">{selectedOppIds.length} job(s)</span></p>
-                            </div>
-                            <button
-                                onClick={() => copyToClipboard(formatBulkCaption(opportunities, selectedOppIds, bulkPreviewPlatform), 'bulk_m')}
-                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-muted hover:bg-muted/80 border border-border text-xs font-semibold"
-                            >
-                                {copiedStates['bulk_m'] ? <><CheckIcon className="h-3.5 w-3.5 text-success" /> Copied</> : <><ClipboardIcon className="h-3.5 w-3.5" /> Copy</>}
-                            </button>
-                        </div>
-
-                        {/* Publish Bulk to Telegram */}
-                        {workerOnline && (
-                            <div className="pt-2 border-t border-border">
-                                {(() => {
-                                    const sKey = `bulk_send_telegram`;
-                                    const status = sendStatuses[sKey];
-                                    const isSent = status === 'sent';
-                                    const sending = status === 'sending';
-                                    
-                                    const publishBulkToTg = async () => {
-                                        const text = formatBulkCaption(opportunities, selectedOppIds, bulkPreviewPlatform, 'telegram');
-                                        await sendCaption('telegram', text, sKey);
-                                    };
-
-                                    return (
-                                        <button
-                                            disabled={!platforms.telegram || sending || selectedOppIds.length === 0}
-                                            onClick={publishBulkToTg}
-                                            className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold transition-all shadow-sm ${
-                                                isSent ? 'bg-success/10 border border-success/30 text-success'
-                                                : 'bg-primary text-primary-foreground hover:bg-primary/90 hover:shadow-md'
-                                            } disabled:opacity-50 disabled:cursor-not-allowed`}
-                                        >
-                                            {sending
-                                                ? <><ArrowPathIcon className="w-4 h-4 animate-spin" /> Publishing to TG…</>
-                                                : isSent
-                                                ? <><CheckCircleIcon className="w-4 h-4" /> Published to TG</>
-                                                : <><TelegramBrandIcon className="w-4 h-4" /> Publish Bulk to TG</>}
-                                        </button>
-                                    );
-                                })()}
-                            </div>
-                        )}
-
-                        <button
-                            onClick={() => setIsBulkModalOpen(false)}
-                            className="w-full py-2.5 rounded-xl border border-border bg-muted hover:bg-muted/80 text-xs font-semibold"
-                        >
-                            Close
-                        </button>
-                    </div>
-                </div>
+                <CaptionMobileBulkModal
+                    opportunities={opportunities}
+                    selectedOppIds={selectedOppIds}
+                    bulkPreviewPlatform={bulkPreviewPlatform}
+                    copiedStates={copiedStates}
+                    workerOnline={workerOnline}
+                    platforms={platforms}
+                    sendStatuses={sendStatuses}
+                    onCopy={copyToClipboard}
+                    onSendCaption={sendCaption}
+                    onClose={() => setIsBulkModalOpen(false)}
+                />
             )}
 
 

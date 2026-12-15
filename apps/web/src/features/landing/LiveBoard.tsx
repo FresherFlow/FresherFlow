@@ -54,7 +54,7 @@ export function LiveBoard({ counts, latest }: LiveBoardProps) {
 
                 <div className="mt-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
                     {tiles.map((tile) => (
-                        <Link
+                        <Link prefetch={false}
                             key={tile.href}
                             href={tile.href}
                             className="group rounded-2xl border border-border bg-card p-5 shadow-sm transition-colors duration-150 ease-out hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

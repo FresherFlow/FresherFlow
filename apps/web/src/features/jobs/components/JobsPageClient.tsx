@@ -2,6 +2,7 @@
 
 import { ComponentProps } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import CategoryPage from '@/features/jobs/components/CategoryPage';
 import { UsernameGate } from '@/features/auth/components/ProfileGate';
@@ -14,12 +15,14 @@ import {
     BreadcrumbPage,
     BreadcrumbSeparator,
 } from '@/ui/Breadcrumb';
-import SavedTab from '@/features/jobs/components/tabs/SavedTab';
-import AppliedTab from '@/features/jobs/components/tabs/AppliedTab';
-import AlertsTab from '@/features/jobs/components/tabs/AlertsTab';
-import SearchesTab from '@/features/jobs/components/tabs/SearchesTab';
-import FollowingTab from '@/features/companies/components/FollowingTab';
-import NotificationsTab from '@/features/jobs/components/tabs/NotificationsTab';
+// User tabs are signed-in workspaces — the default feed must not pay
+// their parse cost in the initial chunk.
+const SavedTab = dynamic(() => import('@/features/jobs/components/tabs/SavedTab'));
+const AppliedTab = dynamic(() => import('@/features/jobs/components/tabs/AppliedTab'));
+const AlertsTab = dynamic(() => import('@/features/jobs/components/tabs/AlertsTab'));
+const SearchesTab = dynamic(() => import('@/features/jobs/components/tabs/SearchesTab'));
+const FollowingTab = dynamic(() => import('@/features/companies/components/FollowingTab'));
+const NotificationsTab = dynamic(() => import('@/features/jobs/components/tabs/NotificationsTab'));
 import type { CompanyFollowSummary } from '@/features/companies/types';
 
 type FeedInitialData = ComponentProps<typeof CategoryPage>['initialData'];

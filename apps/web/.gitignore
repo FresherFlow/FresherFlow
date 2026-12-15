@@ -50,6 +50,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# lighthouse audit output
+audit/reports/
+
 # dynamic feeds
 public/bootstrap-feed.min.json
 public/taken-usernames.min.json

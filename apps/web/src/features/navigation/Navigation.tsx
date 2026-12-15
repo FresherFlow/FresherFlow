@@ -2,8 +2,13 @@
 
 import { Suspense } from 'react';
 import { usePathname } from 'next/navigation';
-import { DesktopNav } from './DesktopNav';
-import { FeedNav } from './FeedNav';
+import dynamic from 'next/dynamic';
+
+// Only one desktop nav renders per route (FeedNav on sidebar pages,
+// DesktopNav elsewhere). Dynamic imports keep the unused variant's chunk
+// off the page instead of parsing both navs on every route.
+const DesktopNav = dynamic(() => import('./DesktopNav').then((m) => m.DesktopNav));
+const FeedNav = dynamic(() => import('./FeedNav').then((m) => m.FeedNav));
 import { MobileTopNav } from './MobileTopNav';
 import { MobileBottomTabs } from './MobileBottomTabs';
 import { SIDEBAR_ROUTES, isSidebarPage } from './routeConfig';
@@ -54,11 +59,9 @@ export function MobileNav() {
                     HTML. Its only search-param-dependent text (?tab= label)
                     carries its own boundary inside MobileTopNav. */}
                 <MobileTopNav />
-                {normalizedPathname !== '/profile' && (
-                    <Suspense fallback={null}>
-                        <MobileBottomTabs />
-                    </Suspense>
-                )}
+                <Suspense fallback={null}>
+                    <MobileBottomTabs />
+                </Suspense>
             </>
         );
     }

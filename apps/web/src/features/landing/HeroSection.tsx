@@ -101,7 +101,7 @@ export function HeroSection({ newToday, total, locations }: HeroSectionProps) {
                 <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-meta text-muted-foreground">
                     <span>Popular:</span>
                     {QUICK_PATHS.map((path) => (
-                        <Link
+                        <Link prefetch={false}
                             key={path.href}
                             href={path.href}
                             className="rounded-full border border-border bg-card px-3 py-1.5 transition-colors duration-150 ease-out hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

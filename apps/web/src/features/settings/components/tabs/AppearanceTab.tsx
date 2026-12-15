@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { useTheme } from 'next-themes';
+import { useTheme } from '@/lib/providers/ThemeContext';
 import {
     ArrowLeftIcon,
     ArrowPathIcon,
@@ -11,7 +11,7 @@ import {
     PaintBrushIcon,
     SunIcon,
 } from '@heroicons/react/24/outline';
-import { useAppLayout, type AppSidebarVariant } from '@/features/navigation/AppLayoutProvider';
+import { AppLayoutProvider, useAppLayout, type AppSidebarVariant } from '@/features/navigation/AppLayoutProvider';
 
 const THEME_OPTIONS = [
     { value: 'light', label: 'Light', Icon: SunIcon },
@@ -81,7 +81,7 @@ function SidebarStylePreview({ value }: { value: AppSidebarVariant }) {
  * `AppLayoutProvider`, whose `variant` already drives `<Sidebar>` in
  * `AppSidebar`. Reset restores both to their defaults.
  */
-export default function AppearanceTab() {
+function AppearanceTabContent() {
     const router = useRouter();
     const { variant, setVariant, collapsible, resetLayout } = useAppLayout();
     const { theme, setTheme } = useTheme();
@@ -226,5 +226,17 @@ export default function AppearanceTab() {
                 </button>
             </div>
         </div>
+    );
+}
+
+// `NavigationWrapper` no longer mounts a static `AppLayoutProvider`; this
+// tab is the live `useAppLayout` consumer outside the rail trees. The
+// provider persists variant/collapsible to cookies on every write, so a
+// separately mounted rail instance reads the same choices on mount.
+export default function AppearanceTab() {
+    return (
+        <AppLayoutProvider>
+            <AppearanceTabContent />
+        </AppLayoutProvider>
     );
 }

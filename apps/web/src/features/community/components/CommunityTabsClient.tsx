@@ -3,10 +3,14 @@
 import { ComponentType, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { TabBar } from '@/ui/TabBar';
-import { CommunityFeedClient } from '@/features/community/components/CommunityFeedClient';
-import { ReferralBoardClient } from '@/features/community/components/ReferralBoardClient';
-import { SalaryReportsClient } from '@/features/community/components/SalaryReportsClient';
-import { RoomsDirectory } from '@/features/rooms/RoomsDirectory';
+import dynamic from 'next/dynamic';
+
+// One tab renders at a time; split each body into its own chunk so first
+// paint pays only for the active tab.
+const CommunityFeedClient = dynamic(() => import('@/features/community/components/CommunityFeedClient').then((m) => m.CommunityFeedClient));
+const ReferralBoardClient = dynamic(() => import('@/features/community/components/ReferralBoardClient').then((m) => m.ReferralBoardClient));
+const SalaryReportsClient = dynamic(() => import('@/features/community/components/SalaryReportsClient').then((m) => m.SalaryReportsClient));
+const RoomsDirectory = dynamic(() => import('@/features/rooms/RoomsDirectory').then((m) => m.RoomsDirectory));
 
 const COMMUNITY_TABS = [
     { key: 'discussions', label: 'Discussions', href: '/community?tab=discussions' },

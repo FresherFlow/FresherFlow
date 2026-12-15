@@ -58,7 +58,7 @@ export function NavMegaMenu({
                     className="absolute left-0 top-full z-50 w-max min-w-52 max-w-72 rounded-lg border border-border bg-card p-2 shadow-lg"
                 >
                     {EXPLORE.map((item) => (
-                        <Link
+                        <Link prefetch={false}
                             key={item.href}
                             href={item.href}
                             onClick={() => setOpen(false)}

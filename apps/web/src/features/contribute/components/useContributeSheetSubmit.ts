@@ -14,9 +14,10 @@ import {
 // Submit orchestration extracted verbatim from ContributeSheet: the
 // validation gates, payload builders, communityApi calls, and the
 // submitting/error/outcome state transitions (plus the submittingRef guard).
-// The sheet keeps errorRef/wasOpenRef (they belong to the rendered tree and
-// the per-open reset), the error-scroll effect, and JSX wiring; it calls the
-// returned setError/setOutcome from its reset effect exactly as before.
+// The sheet keeps errorRef (it belongs to the rendered tree), the
+// error-scroll effect, and JSX wiring; the lifecycle hook calls the returned
+// setError/setOutcome from the per-open reset effect exactly as before
+// (wasOpenRef moved into that hook).
 // The payload the sheet memoized for rendering is computed here at submit
 // time from the same values/type, which yields the identical object.
 

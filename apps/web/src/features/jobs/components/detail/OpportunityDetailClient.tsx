@@ -9,7 +9,9 @@ import ClockIcon from '@heroicons/react/24/outline/ClockIcon';
 import ExclamationTriangleIcon from '@heroicons/react/24/outline/ExclamationTriangleIcon';
 import ShareIcon from '@heroicons/react/24/outline/ShareIcon';
 import { BrandButton } from '@/ui/BrandButton';
-import AuthModal from '@/features/auth/components/AuthModal';
+// Auth modal only opens on demand; keep it (and its graph) out of the
+// detail page's initial JS.
+const AuthModal = dynamic(() => import('@/features/auth/components/AuthModal'), { ssr: false });
 import {
     setPendingAction,
     takePendingAction,
@@ -41,7 +43,13 @@ import {
 } from '@/features/jobs/components/detail/OpportunityDetailSections';
 import { GovernmentJobDetailView } from '@/features/jobs/components/detail/GovernmentJobDetailView';
 import CompanyLogo from '@/features/companies/components/CompanyLogo';
-import { JobDiscussionDock } from '@/features/jobs/components/discussion/JobDiscussionDock';
+// The discussion dock pulls the Firebase Realtime Database SDK; it only
+// attaches its listener when opened, so load it on demand instead of in
+// every detail page's initial bundle.
+const JobDiscussionDock = dynamic(
+    () => import('@/features/jobs/components/discussion/JobDiscussionDock').then((m) => m.JobDiscussionDock),
+    { ssr: false },
+);
 // import { AppPromoBanner } from '@/features/landing/AppPromoBanner';
 
 // Hooks & Utils

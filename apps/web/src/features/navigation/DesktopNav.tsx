@@ -119,7 +119,7 @@ export function DesktopNav() {
                 {/* The brand always goes home. It used to send a signed-in user
                     to the For You tab, so the wordmark stopped meaning "the
                     site" and started meaning "my saved feed". */}
-                <Link
+                <Link prefetch={false}
                     href="/"
                     onClick={(event) => {
                         if (pathname === '/') event.preventDefault();
@@ -127,7 +127,7 @@ export function DesktopNav() {
                     aria-label="FresherFlow home"
                     className="flex items-center gap-2.5 shrink-0 group z-10 ff-press transition-transform duration-150 ease-out motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded"
                 >
-                    <LogoImage width={28} height={28} className="w-7 h-7 object-contain" priority />
+                    <LogoImage width={28} height={28} className="w-7 h-7 object-contain" />
                     <span className="text-lg font-semibold tracking-wide text-foreground leading-none">
                         FresherFlow
                     </span>
@@ -157,7 +157,7 @@ export function DesktopNav() {
                                         onMouseEnter={() => setOpenNav(route.href)}
                                         onMouseLeave={() => setOpenNav(null)}
                                     >
-                                        <Link
+                                        <Link prefetch={false}
                                             href={route.href}
                                             aria-current={isActive ? 'page' : undefined}
                                             aria-expanded={isOpen}
@@ -179,7 +179,7 @@ export function DesktopNav() {
                                         {isOpen && (
                                             <div className="absolute left-0 top-full z-50 w-max min-w-44 max-w-80 rounded-lg border border-border bg-card p-2 shadow-lg">
                                                 {cards.map((card) => (
-                                                    <Link
+                                                    <Link prefetch={false}
                                                         key={card.href}
                                                         href={card.href}
                                                         onClick={() => setOpenNav(null)}
@@ -207,14 +207,14 @@ export function DesktopNav() {
                     {isCandidatePortfolioRoute ? (
                         <div className="flex items-center gap-2">
                             {resolvedUser ? (
-                                <Link
+                                <Link prefetch={false}
                                     href="/jobs"
                                     className="inline-flex items-center h-8 px-3.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:opacity-85 transition duration-150 ease-out ff-press shadow-sm shrink-0 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                 >
                                     Dashboard
                                 </Link>
                             ) : (
-                                <Link
+                                <Link prefetch={false}
                                     href="/register"
                                     className="inline-flex items-center h-8 px-3.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:opacity-85 transition duration-150 ease-out ff-press shadow-sm shrink-0 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                 >
@@ -236,7 +236,7 @@ export function DesktopNav() {
                             {!isAuthRoute && (
                                 <div className="flex items-center gap-2.5">
                                     <LoginButton />
-                                    <Link href="/contribute" className="ff-nav-btn ff-nav-btn-primary">
+                                    <Link prefetch={false} href="/contribute" className="ff-nav-btn ff-nav-btn-primary">
                                         Contribute
                                     </Link>
                                 </div>

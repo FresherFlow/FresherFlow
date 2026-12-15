@@ -9,12 +9,10 @@ import { cn } from "@/ui/cn";
 import Bars3Icon from '@heroicons/react/24/outline/Bars3Icon';
 import MagnifyingGlassIcon from '@heroicons/react/24/outline/MagnifyingGlassIcon';
 import { useAdminPalette } from '@/features/admin/layout/AdminPaletteProvider';
-import { NotificationsDropdown } from '@/features/notifications/components/NotificationsDropdown';
 import { Sheet, SheetContent, SheetTitle } from '@/ui/Sheet';
 import { useTheme } from '@/lib/providers/ThemeContext';
 import { Moon, Sun } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import { MobileNavTree } from '@/features/navigation/AppSidebar';
 
 // Static import here pulled AdminSidebar -> AdminContext -> adminApi into the
 // anonymous homepage chunk. ssr:false keeps it out of the first-load payload.
@@ -23,8 +21,21 @@ const AdminMobileNavTree = dynamic(
     { ssr: false },
 );
 
+// Same reasoning: the notifications bell only renders for logged-in users
+// on sidebar routes, and the nav tree only mounts inside the (closed)
+// drawer Sheet. Dynamic imports keep both chunks off anonymous pages.
+const NotificationsDropdown = dynamic(
+    () => import('@/features/notifications/components/NotificationsDropdown').then((m) => m.NotificationsDropdown),
+    { ssr: false },
+);
+const MobileNavTree = dynamic(
+    () => import('@/features/navigation/AppSidebar').then((m) => m.MobileNavTree),
+    { ssr: false },
+);
+
 import { getNavRoutes, isSidebarPage } from './routeConfig';
 import { getAdminTitle } from './headerContent';
+import { useNavCounts } from './useNavCounts';
 
 function getMobileTitle(pathname: string): string {
     const navRoutes = getNavRoutes();
@@ -73,15 +84,37 @@ function AdminMobileSearchButton() {
  * this leaf so useSearchParams() suspends only this text span during
  * prerender — the header shell around it server-renders with the page.
  */
+/** Feed boards whose header carries the live count: pathname → nav-counts href. */
+const HEADER_COUNT_HREFS: Record<string, string> = {
+    '/jobs': '/jobs',
+    '/jobs/internships': '/jobs/internships',
+    '/drives/walk-in': '/drives/walk-in',
+    '/govt': '/govt',
+    '/jobs/remote': '/jobs/remote',
+};
+
 function MobileHeaderTitle({ pathname }: { pathname: string }) {
     const searchParams = useSearchParams();
+    const counts = useNavCounts();
     const jobsTab = pathname === '/jobs' ? searchParams?.get('tab') : null;
     const headerTitle = (jobsTab && JOBS_TAB_TITLES[jobsTab]) || getMobileTitle(pathname);
     const isAdminRoute = pathname.startsWith('/admin');
     const adminPage = isAdminRoute ? getAdminTitle(pathname.split('/').filter(Boolean)) : '';
+    // On feed boards the count replaces the brand wordmark area: "Jobs · 365"
+    // instead of just "Jobs". Counts come from the same nav-counts feed the
+    // sidebar badges use, and stay absent until they land (no placeholder).
+    const countHref = !jobsTab ? HEADER_COUNT_HREFS[pathname] : undefined;
+    const count = countHref ? counts?.[countHref] : undefined;
     return (
-        <span className="text-base font-semibold tracking-wide text-foreground/95 truncate leading-none">
-            {isAdminRoute && adminPage ? adminPage : headerTitle}
+        <span className="truncate leading-none">
+            <span className="text-base font-semibold tracking-wide text-foreground/95">
+                {isAdminRoute && adminPage ? adminPage : headerTitle}
+            </span>
+            {count !== undefined && count > 0 && (
+                <span className="ml-1.5 text-sm font-medium tabular-nums text-muted-foreground">
+                    · {count.toLocaleString('en-IN')}
+                </span>
+            )}
         </span>
     );
 }
@@ -137,6 +170,7 @@ export function MobileTopNav() {
                     {/* Brand */}
                     {/* Same rule as desktop: the brand is the site, not a tab. */}
                     <Link
+                        prefetch={false}
                         href="/"
                         onClick={(event) => {
                             if (pathname === '/') event.preventDefault();
@@ -163,6 +197,7 @@ export function MobileTopNav() {
                             <div className="flex items-center gap-2">
                                 {resolvedUser ? (
                                     <Link
+                                        prefetch={false}
                                         href="/jobs"
                                         className="inline-flex items-center h-8 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:opacity-85 transition duration-150 ease-out ff-press motion-reduce:transform-none shadow-sm shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                     >
@@ -170,6 +205,7 @@ export function MobileTopNav() {
                                     </Link>
                                 ) : (
                                     <Link
+                                        prefetch={false}
                                         href="/register"
                                         className="inline-flex items-center h-8 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:opacity-85 transition duration-150 ease-out ff-press motion-reduce:transform-none shadow-sm shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                                     >

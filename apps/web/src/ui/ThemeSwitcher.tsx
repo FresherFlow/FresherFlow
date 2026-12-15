@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { Moon, Sun, Monitor, Check } from "lucide-react"
-import { useTheme } from "next-themes"
+import { useTheme } from "@/lib/providers/ThemeContext"
 
 import { ResponsivePopover } from "./ResponsivePopover"
 

@@ -2,7 +2,8 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { authApi, UnauthorizedError, clearUserTokens, setUserTokens } from '@/lib/api/client';
+import { authApi } from '@/lib/api/auth';
+import { UnauthorizedError, clearUserTokens, setUserTokens } from '@/lib/api/core';
 import { clearUnreadCache } from '@/lib/cache/unreadCount';
 import { isSafeInternalRedirect } from '@/lib/config/paths';
 import { User, Profile } from '@fresherflow/types';

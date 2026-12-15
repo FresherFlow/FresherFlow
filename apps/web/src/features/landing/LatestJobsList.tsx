@@ -77,6 +77,7 @@ function LatestJobRow({ item }: { item: LatestJobItem }) {
                         <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                             <DiscussingCount id={job.slug || job.id} />
                             <Link
+                                prefetch={false}
                                 href={discussHref}
                                 className="font-semibold text-foreground underline decoration-border underline-offset-2 transition-colors hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             >
@@ -114,6 +115,7 @@ export function LatestJobsList({ items }: { items: LatestJobItem[] }) {
                     New openings are being gathered right now — check the feed.
                 </p>
                 <Link
+                    prefetch={false}
                     href="/contribute"
                     className="mt-4 inline-flex items-center gap-2 rounded-md border border-border px-4 py-2.5 text-sm font-semibold text-foreground transition-colors duration-150 ease-out ff-press motion-reduce:transform-none hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
@@ -123,8 +125,10 @@ export function LatestJobsList({ items }: { items: LatestJobItem[] }) {
         );
     }
 
-    return (
-        <CommentCountsProvider>
+    // The counts provider + hook ship ~dead code while the community UI is
+    // gated off; only mount it when the UI it feeds is actually rendered.
+    const rows = (
+        <>
             <div>
                 {items.map((item) => (
                     <LatestJobRow key={item.job.id} item={item} />
@@ -135,6 +139,7 @@ export function LatestJobsList({ items }: { items: LatestJobItem[] }) {
                     Every posting links to the employer&apos;s own page.
                 </p>
                 <Link
+                    prefetch={false}
                     href="/jobs"
                     className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
@@ -142,6 +147,8 @@ export function LatestJobsList({ items }: { items: LatestJobItem[] }) {
                     <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
                 </Link>
             </div>
-        </CommentCountsProvider>
+        </>
     );
+
+    return COMMUNITY_UI_ENABLED ? <CommentCountsProvider>{rows}</CommentCountsProvider> : rows;
 }

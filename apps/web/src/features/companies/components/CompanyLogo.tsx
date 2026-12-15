@@ -311,6 +311,8 @@ export default function CompanyLogo({ companyName, companyWebsite, companyLogoUr
                             alt=""
                             width={16}
                             height={16}
+                            loading="lazy"
+                            fetchPriority="low"
                             referrerPolicy="no-referrer"
                             className="h-full w-full scale-110 object-contain blur-sm"
                         />

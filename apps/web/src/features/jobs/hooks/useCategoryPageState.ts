@@ -126,7 +126,16 @@ export function useCategoryPageState({
       query ? `?${query}` : window.location.pathname,
     );
   };
-  const [isDesktop, setIsDesktop] = useState<boolean | null>(null);
+  // Synchronous first value on the client: this subtree only renders
+  // after hydration (the server ships the Suspense fallback), so reading
+  // the viewport here removes the skeleton-only first commit. The effect
+  // below still owns resize/orientation updates.
+  const [isDesktop, setIsDesktop] = useState<boolean | null>(() =>
+    typeof window === 'undefined'
+      ? null
+      : window.innerWidth >= DESKTOP_MIN_WIDTH &&
+        !(window.matchMedia && window.matchMedia("(pointer: coarse)").matches),
+  );
 
   useEffect(() => {
     // Touch devices only ever get the single mobile view. Width alone handed

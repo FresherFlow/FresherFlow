@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import "./globals.css";
 import { ConditionalAuthProvider } from "@/lib/providers/ConditionalAuthProvider";
-import { SmartToaster } from '@/features/shell/SmartToaster';
-import { ScrollToTop } from '@/ui/ScrollToTop';
+import { DeferredToaster } from '@/features/shell/DeferredToaster';
+import { DeferredScrollToTop } from '@/features/shell/DeferredScrollToTop';
 import { ThemeProvider } from "@/lib/providers/ThemeContext";
 import { InstallPromptProvider } from "@/lib/providers/InstallPromptContext";
 
@@ -12,26 +12,19 @@ import { InstallPromptProvider } from "@/lib/providers/InstallPromptContext";
 // import PushNotificationProvider from "@/lib/providers/PushNotificationProvider";
 import { themeScriptContent } from '@/features/shell/ThemeScript';
 // import OfflineNotification from "@/ui/OfflineNotification";
-import dynamic from "next/dynamic";
-import { Inter, Geist, Bricolage_Grotesque, IBM_Plex_Mono } from "next/font/google";
 
-const InstallAppBanner = dynamic(() => import("@/features/shell/InstallAppBanner"));
+import { Geist, Bricolage_Grotesque, IBM_Plex_Mono } from "next/font/google";
 
-const inter = Inter({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-inter',
-});
+import { DeferredInstallBanner } from '@/features/shell/DeferredInstallBanner';
 
 import { PageTransitionWrapper } from '@/features/shell/PageTransitionWrapper';
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { GoogleAnalytics } from "@next/third-parties/google";
 import { getHeadInjectionScripts } from '@/features/shell/HeadInjections';
 import { InlineScript } from '@/features/shell/InlineScript';
 import { SITE_URL, API_URL } from "@/lib/utils/runtimeConfig";
 import { cn } from "@/ui/cn";
-import { AuthFormDataProvider } from '@/lib/auth/AuthFormDataContext';
+
 import { ErrorBoundary } from '@/features/shell/ErrorBoundary';
 import { APP_LINKS } from '@/lib/config/links';
 
@@ -158,39 +151,44 @@ export default async function RootLayout({
         <meta charSet="utf-8" />
         <meta name="color-scheme" content="light dark" />
         <InlineScript id="head-init-script" html={themeScriptContent.trim() + '\n' + getHeadInjectionScripts().trim()} />
-        <link rel="preconnect" href="https://static.cloudflareinsights.com" />
+        {process.env.NODE_ENV === 'production' && process.env.NEXT_PUBLIC_CF_BEACON_TOKEN ? (
+          <link rel="preconnect" href="https://static.cloudflareinsights.com" />
+        ) : null}
         <link rel="manifest" href="/manifest.webmanifest" id="ff-manifest-link" />
         {/* DNS prefetch and preconnect for faster initial connections */}
         <link rel="preconnect" href="https://cdn.fresherflow.in" />
-        <link rel="dns-prefetch" href="https://cdn.fresherflow.in" />
         <link rel="preconnect" href={API_URL || 'https://api.fresherflow.in'} crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href={API_URL || 'https://api.fresherflow.in'} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZATION_JSON_LD) }}
         />
       </head>
-      <body className={`${inter.variable} min-h-screen flex flex-col antialiased bg-background text-foreground selection:bg-primary/20`} suppressHydrationWarning>
+      <body className="min-h-screen flex flex-col antialiased bg-background text-foreground selection:bg-primary/20" suppressHydrationWarning>
         <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:border focus:border-border-strong focus:bg-card focus:px-4 focus:py-2 focus:text-foreground">
             Skip to content
         </a>
         <ThemeProvider>
             <PageTransitionWrapper>
-              <AuthFormDataProvider>
                 <ConditionalAuthProvider>
                   <InstallPromptProvider>
                     <ErrorBoundary>
                       {children}
                     </ErrorBoundary>
-                    <InstallAppBanner />
+                    <DeferredInstallBanner />
                   </InstallPromptProvider>
                 </ConditionalAuthProvider>
-              </AuthFormDataProvider>
             </PageTransitionWrapper>
         </ThemeProvider>
-        <SmartToaster />
-        <ScrollToTop />
-        {gaId ? <GoogleAnalytics gaId={gaId} /> : null}
+        <DeferredToaster />
+        <DeferredScrollToTop />
+        {gaId ? (
+          <>
+            <Script src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} strategy="lazyOnload" />
+            <Script id="ga-init" strategy="lazyOnload">
+              {`window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${gaId}');`}
+            </Script>
+          </>
+        ) : null}
         {enableVercelAnalytics ? <Analytics /> : null}
         {enableSpeedInsights ? <SpeedInsights /> : null}
         <InlineScript

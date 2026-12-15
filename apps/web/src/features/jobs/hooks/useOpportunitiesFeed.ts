@@ -323,7 +323,14 @@ export function useOpportunitiesFeed({
         if (fullFeedRef.current || hydratedScopeRef.current === scope) return;
 
         let cancelled = false;
-        void fetchFullFeedOnClient(scope).then((feed) => {
+        // Defer the multi-request full-feed walk out of the LCP window: the
+        // first page is already painted from initialData; the walk only
+        // hydrates the tail for filtering/scrolling.
+        let idleHandle: number | undefined;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const startHydration = () => {
+            if (cancelled) return;
+            void fetchFullFeedOnClient(scope).then((feed) => {
             if (cancelled || !feed?.opportunities?.length) return;
             hydratedScopeRef.current = scope;
             fullFeedRef.current = feed.opportunities;
@@ -339,10 +346,18 @@ export function useOpportunitiesFeed({
             setTotalCount(count);
             if (Number.isFinite(generatedAt)) setCachedAt(generatedAt);
             saveFeedCache(feed.opportunities, count, cacheScope);
-        });
+          });
+        };
+        if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+            idleHandle = window.requestIdleCallback(startHydration, { timeout: 4000 });
+        } else {
+            timer = setTimeout(startHydration, 1500);
+        }
 
         return () => {
             cancelled = true;
+            if (idleHandle !== undefined) window.cancelIdleCallback?.(idleHandle);
+            if (timer !== undefined) clearTimeout(timer);
         };
     }, [cacheScope, initialData, needsHydration, type]);
 
@@ -394,6 +409,14 @@ export function useOpportunitiesFeed({
         const base = enriched;
 
         if (!isMounted) {
+            return { list: base, profileMismatchCount: mismatchCount, hiddenProfileCount: 0 };
+        }
+
+        // The server pre-sorts the first page into default order; re-sorting
+        // the partial list here only shuffles painted rows (CLS + LCP swap).
+        // Apply the default sort once the full feed is in; explicit sorts
+        // (?sort=...) still apply immediately.
+        if (!sort && !fullFeedRef.current) {
             return { list: base, profileMismatchCount: mismatchCount, hiddenProfileCount: 0 };
         }
 
