@@ -1080,6 +1080,7 @@ model DriveDetails {
   longitude         Float?     // Exact Longitude for map rendering
   clusterName       String?    // e.g. "HITEC City / Mindspace"
   city              String?    // e.g. "Hyderabad"
+  pincode           String?    // 6-digit Indian PIN stated in the venue address
   reportingTime     String
   requiredDocuments String[]
   contactPerson     String?
@@ -1093,6 +1094,7 @@ model DriveDetails {
 
   @@index([city])
   @@index([clusterName])
+  @@index([pincode])
   @@index([latitude, longitude])
 }
 
