@@ -23,7 +23,7 @@ export type FeedOpportunityRow = Pick<
     | 'salaryMin' | 'salaryMax' | 'salaryRange' | 'salaryPeriod' | 'stipend' | 'incentives'
     | 'applyLink' | 'sourceLink' | 'applicationDetails'
     | 'postedAt' | 'publishedAt' | 'expiresAt' | 'expiredAt'
-    | 'registrationDeadline' | 'applicationDeadline' | 'updatedAt' | 'nextDriveAt' | 'endsAt'
+    | 'registrationDeadline' | 'applicationDeadline' | 'updatedAt' | 'nextDriveAt' | 'driveCity' | 'endsAt'
 >;
 
 /**
@@ -70,6 +70,36 @@ export type FeedOpportunityInput = Omit<
     passoutYearMin?: number | null;
     passoutYearMax?: number | null;
 };
+
+/**
+ * Public allowlist for DriveDetails on the bulk CDN feeds: venue logistics
+ * only. contactPerson/contactPhone are personal data and requiredDocuments
+ * is not needed by card/map consumers, so all three are stripped here even
+ * though the relation is selected whole. The pincode field is read off the
+ * row at runtime rather than from the Prisma type, so this stays correct
+ * whether or not the column exists yet.
+ */
+const FEED_DRIVE_DETAIL_FIELDS = [
+    'dates', 'dateRange', 'timeRange', 'reportingTime',
+    'venueAddress', 'venueLink', 'city', 'clusterName', 'pincode',
+    'latitude', 'longitude', 'landmark',
+] as const;
+
+function trimFeedDriveDetails(driveDetails: unknown): Record<string, unknown> | undefined {
+    if (driveDetails === undefined || driveDetails === null || typeof driveDetails !== 'object') {
+        return undefined;
+    }
+    const source = driveDetails as Record<string, unknown>;
+    const trimmed: Record<string, unknown> = {};
+    for (const field of FEED_DRIVE_DETAIL_FIELDS) {
+        const value = source[field];
+        if (value !== undefined && value !== null) trimmed[field] = value;
+    }
+    // Returned even when empty: presence is load-bearing. isWalkinRow /
+    // hasLiveDrive read the mapped row, so dropping the key would change
+    // walk-in membership for a drive whose logistics fields are all unset.
+    return trimmed;
+}
 
 export class FeedGeneratorService {
     private static readonly companySlugMap = new Map<string, string>();
@@ -221,13 +251,17 @@ export class FeedGeneratorService {
             // Without them the CDN snapshot path cannot apply the same rule
             // as the DB generators (see baseLiveWhere / liveDriveWhere).
             nextDriveAt: true,
+            driveCity: true,
             endsAt: true,
 
             // Engagement stats (public)
             // trendingScore/sharesCount/savesCount/clicksCount/commentsCount - often 0/placeholder
 
             // Relations
-            // driveDetails/governmentJobDetails/events - often null for private listings
+            // Selected so walk-in venue logistics reach the public feeds;
+            // mapFeedOpportunities trims it to a public allowlist (no contact
+            // PII). governmentJobDetails/events stay unselected.
+            driveDetails: true,
 
             // Referrals and Contributors
             // user - often username null; keeping role only for admin contexts
@@ -322,7 +356,8 @@ export class FeedGeneratorService {
             if (incentives !== undefined && incentives !== null && incentives !== '') cleanObject.incentives = incentives;
             if (sourceLink !== undefined && sourceLink !== null && sourceLink !== '') cleanObject.sourceLink = sourceLink;
             if (tags !== undefined && tags !== null && Array.isArray(tags) && tags.length > 0) cleanObject.tags = tags;
-            if (driveDetails !== undefined && driveDetails !== null) cleanObject.driveDetails = driveDetails;
+            const trimmedDriveDetails = trimFeedDriveDetails(driveDetails);
+            if (trimmedDriveDetails !== undefined) cleanObject.driveDetails = trimmedDriveDetails;
             if (governmentJobDetails !== undefined && governmentJobDetails !== null) cleanObject.governmentJobDetails = governmentJobDetails;
             if (registrationDeadline !== undefined && registrationDeadline !== null) cleanObject.registrationDeadline = registrationDeadline;
             if (applicationDeadline !== undefined && applicationDeadline !== null) cleanObject.applicationDeadline = applicationDeadline;
@@ -332,6 +367,11 @@ export class FeedGeneratorService {
             if (rest.publishedAt !== undefined && rest.publishedAt !== null) cleanObject.publishedAt = rest.publishedAt;
             if (rest.expiresAt !== undefined && rest.expiresAt !== null) cleanObject.expiresAt = rest.expiresAt;
             if (rest.updatedAt !== undefined && rest.updatedAt !== null) cleanObject.updatedAt = rest.updatedAt;
+            // Drive mirrors: emitted so the index (and the snapshot
+            // predicates that read mapped rows) can apply the drive-date
+            // rule and filter by the drive's own city.
+            if (rest.nextDriveAt !== undefined && rest.nextDriveAt !== null) cleanObject.nextDriveAt = rest.nextDriveAt;
+            if (rest.driveCity !== undefined && rest.driveCity !== null) cleanObject.driveCity = rest.driveCity;
             // applicationDetails - use Prisma.DbNull for null, otherwise include if present            if (rest.applicationDetails !== undefined && rest.applicationDetails !== null) {
                 cleanObject.applicationDetails = rest.applicationDetails;
             }
@@ -459,7 +499,7 @@ export class FeedGeneratorService {
         'experienceMin', 'experienceMax',
         'postedAt', 'publishedAt', 'expiresAt', 'updatedAt',
         'applyLink', 'sourceLink',
-        'driveDetails', 'governmentJobDetails',
+        'driveDetails', 'governmentJobDetails', 'nextDriveAt', 'driveCity',
         'isReferral', 'referredByUsername'
     ];
 

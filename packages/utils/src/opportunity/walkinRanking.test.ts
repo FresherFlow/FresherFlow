@@ -6,7 +6,7 @@ const drive = (overrides: Record<string, unknown> = {}) => ({
     latitude: null as number | null,
     longitude: null as number | null,
     city: 'Hyderabad' as string | null,
-    dates: ['2026-12-10'] as string[],
+    dates: [new Date(Date.now() + 86400000).toISOString()] as string[],
     ...overrides,
 });
 
@@ -43,9 +43,11 @@ describe('walk-in ranking', () => {
     });
 
     it('an undated drive ranks after a dated drive', () => {
+        // No signal city: both drives share the default one, and the new
+        // location-text tier would otherwise mask the date term under test.
         const ranked = rankWalkins(
-            [drive({ id: 'undated', dates: [] }), drive({ id: 'dated', dates: ['2026-12-10'] })],
-            { city: 'Hyderabad' },
+            [drive({ id: 'undated', dates: [] }), drive({ id: 'dated', dates: [new Date(Date.now() + 86400000).toISOString()] })],
+            {},
         );
         expect(ranked.map((r) => r.id)).toEqual(['dated', 'undated']);
     });

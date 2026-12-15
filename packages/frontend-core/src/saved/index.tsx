@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { OpportunityCategory, EmploymentType, ResourceItemStatus, ResourceSector, type Opportunity, type SharedResource } from '@fresherflow/types';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import type { Opportunity, SharedResource } from '@fresherflow/types';
 import { opportunitiesApi } from '@fresherflow/api-client';
 import { 
   readSavedJobs, 
@@ -10,6 +10,7 @@ import {
   saveSavedResources,
   readSavedResources
 } from '../offline';
+import { buildSavedIdMap, normalizeSavedIds, toggleSavedJob, toggleSavedResource } from './derivations';
 
 interface SavedContextType {
   savedJobs: (Opportunity & { needsSync?: boolean })[];
@@ -61,7 +62,25 @@ export const SavedProvider: React.FC<{
   const [savedResources, setSavedResources] = useState<SharedResource[]>([]);
   const [hasPendingSync, setHasPendingSync] = useState(false);
 
-  const syncSavedJobs = async () => {
+  // Latest feedItems via ref: callers pass a value whose identity changes on
+  // every feed sync (mobile passes string[] ids cast as Opportunity[]), and
+  // that must not retrigger bootstrap. Entries are discriminated at read
+  // time below - strings are never treated as job objects.
+  const feedItemsRef = useRef(feedItems);
+  useEffect(() => {
+    feedItemsRef.current = feedItems;
+  }, [feedItems]);
+
+  // Delta-resolution caches. Per-id detail-cache/API work runs only for ids
+  // not already resolved, and ids that failed to resolve are attempted once
+  // per user (then skipped) instead of on every sync. Unresolved ids are
+  // always skipped - real data only, never placeholders. Cleared when the
+  // bootstrap user key changes, and kept in sync by toggleSave.
+  const resolvedJobsRef = useRef(new Map<string, Opportunity>());
+  const unresolvedJobIdsRef = useRef(new Set<string>());
+  const bootstrapKeyRef = useRef<string | null>(null);
+
+  const syncSavedJobs = useCallback(async () => {
     if (!userId || !firebaseDatabaseUrl) return;
     try {
       const db = getDb(firebaseDatabaseUrl);
@@ -71,49 +90,74 @@ export const SavedProvider: React.FC<{
       const snapshot = await ref.once('value');
       const savedIds = snapshot.val() as Record<string, boolean> | string[] | null;
 
-      let ids: string[] = [];
-      if (Array.isArray(savedIds)) {
-        ids = savedIds.filter(Boolean);
-      } else if (savedIds && typeof savedIds === 'object') {
-        ids = Object.keys(savedIds).filter(key => savedIds[key]);
-      }
+      const ids = normalizeSavedIds(savedIds);
 
-      // Reconstruct full Opportunity objects from local feed cache/CDN JSON
-      const allJobs: Opportunity[] = feedItems || [];
-      if (allJobs.length === 0) {
+      // Real feed objects only, keyed by id (first occurrence wins, matching
+      // the former Array.find precedence). String entries are ignored here.
+      const byId = new Map<string, Opportunity>();
+      const rawFeed = (feedItemsRef.current ?? []) as unknown[];
+      for (const entry of rawFeed) {
+        if (entry && typeof entry === 'object' && 'id' in entry) {
+          const job = entry as Opportunity;
+          if (job.id && !byId.has(job.id)) byId.set(job.id, job);
+        }
+      }
+      if (byId.size === 0) {
         const feedCache = await readNativeFeedCache();
         if (feedCache?.items) {
-          allJobs.push(...feedCache.items);
+          for (const job of feedCache.items) {
+            if (job?.id && !byId.has(job.id)) byId.set(job.id, job);
+          }
         }
       }
 
       const currentSaved = await readSavedJobs();
+      const currentById = new Map<string, (Opportunity & { needsSync?: boolean })>();
+      for (const job of currentSaved) {
+        if (job?.id && !currentById.has(job.id)) currentById.set(job.id, job);
+      }
+
       const updatedJobs: Opportunity[] = [];
       for (const id of ids) {
-        const found = allJobs.find((j: Opportunity) => j.id === id);
-        if (found) {
-          updatedJobs.push(found);
-        } else {
-          const cachedDetail = await readDetailCache(id);
-          if (cachedDetail) {
-            updatedJobs.push(cachedDetail);
+        const feedJob = byId.get(id);
+        if (feedJob) {
+          resolvedJobsRef.current.set(id, feedJob);
+          updatedJobs.push(feedJob);
+          continue;
+        }
+        const resolved = resolvedJobsRef.current.get(id);
+        if (resolved) {
+          updatedJobs.push(resolved);
+          continue;
+        }
+        if (unresolvedJobIdsRef.current.has(id)) {
+          continue;
+        }
+        const cachedDetail = await readDetailCache(id);
+        if (cachedDetail) {
+          resolvedJobsRef.current.set(id, cachedDetail);
+          updatedJobs.push(cachedDetail);
+          continue;
+        }
+        const existing = currentById.get(id);
+        if (existing && existing.title && existing.title !== 'Saved Job') {
+          resolvedJobsRef.current.set(id, existing);
+          updatedJobs.push(existing);
+          continue;
+        }
+        try {
+          const detail = await opportunitiesApi.get(id);
+          const fetched = ((detail as { data?: Opportunity } | null | undefined)?.data ?? detail) as Opportunity | undefined;
+          if (fetched && typeof fetched === "object" && fetched.id) {
+            resolvedJobsRef.current.set(fetched.id, fetched);
+            updatedJobs.push(fetched);
+            void saveDetailCache(fetched);
           } else {
-            const existing = currentSaved.find((j) => j.id === id);
-            if (existing && existing.title && existing.title !== 'Saved Job') {
-              updatedJobs.push(existing);
-            } else {
-              try {
-                const detail = await opportunitiesApi.get(id);
-                const fetched = ((detail as any)?.data ?? detail) as Opportunity | undefined;
-                if (fetched && typeof fetched === "object" && fetched.id) {
-                  updatedJobs.push(fetched);
-                  void saveDetailCache(fetched);
-                }
-              } catch {
-                // Skip unresolved id instead of inserting dummy placeholder data
-              }
-            }
+            unresolvedJobIdsRef.current.add(id);
           }
+        } catch {
+          unresolvedJobIdsRef.current.add(id);
+          // Skip unresolved id instead of inserting dummy placeholder data
         }
       }
 
@@ -123,9 +167,9 @@ export const SavedProvider: React.FC<{
     } catch (err) {
       console.warn('[Saved] Firebase sync failed:', err);
     }
-  };
+  }, [userId, firebaseDatabaseUrl]);
 
-  const syncSavedResources = async () => {
+  const syncSavedResources = useCallback(async () => {
     if (!userId || !firebaseDatabaseUrl) return;
     try {
       const db = getDb(firebaseDatabaseUrl);
@@ -135,17 +179,16 @@ export const SavedProvider: React.FC<{
       const snapshot = await ref.once('value');
       const savedIds = snapshot.val() as Record<string, boolean> | string[] | null;
 
-      let ids: string[] = [];
-      if (Array.isArray(savedIds)) {
-        ids = savedIds.filter(Boolean);
-      } else if (savedIds && typeof savedIds === 'object') {
-        ids = Object.keys(savedIds).filter(key => savedIds[key]);
-      }
+      const ids = normalizeSavedIds(savedIds);
 
       const currentSaved = await readSavedResources() || [];
+      const currentById = new Map<string, SharedResource>();
+      for (const resource of currentSaved) {
+        if (resource?.id && !currentById.has(resource.id)) currentById.set(resource.id, resource);
+      }
       const updatedResources: SharedResource[] = [];
       for (const id of ids) {
-        const existing = currentSaved.find((r: SharedResource) => r.id === id);
+        const existing = currentById.get(id);
         if (existing && existing.title && existing.title !== 'Saved Resource') {
           updatedResources.push(existing);
         } else {
@@ -158,9 +201,18 @@ export const SavedProvider: React.FC<{
     } catch (err) {
       console.warn('[Saved] Firebase resources sync failed:', err);
     }
-  };
+  }, [userId, firebaseDatabaseUrl]);
 
+  // Bootstrap once per (userId, databaseUrl). feedItems identity changes on
+  // feed syncs used to re-run this whole effect (storage reads + Firebase
+  // once('value') + per-id loop); syncSavedJobs now reads feedItems via ref.
   useEffect(() => {
+    const key = `${userId ?? ''}|${firebaseDatabaseUrl ?? ''}`;
+    if (bootstrapKeyRef.current === key) return;
+    bootstrapKeyRef.current = key;
+    resolvedJobsRef.current.clear();
+    unresolvedJobIdsRef.current.clear();
+
     const bootstrap = async () => {
       const cached = await readSavedJobs();
       setSavedJobs(cached);
@@ -172,18 +224,18 @@ export const SavedProvider: React.FC<{
       void syncSavedResources();
     };
     void bootstrap();
-  }, [userId, firebaseDatabaseUrl, feedItems]);
+  }, [userId, firebaseDatabaseUrl, syncSavedJobs, syncSavedResources]);
 
-  const toggleSave = async (job: Opportunity) => {
+  const toggleSave = useCallback(async (job: Opportunity) => {
     setSavedJobs((prev) => {
-      let updated: (Opportunity & { needsSync?: boolean })[];
-      const isAlreadySaved = prev.some((j) => j.id === job.id);
+      const { updated, isAlreadySaved } = toggleSavedJob(prev, job);
 
-      if (isAlreadySaved) {
-        updated = prev.filter((j) => j.id !== job.id);
-      } else {
-        updated = [...prev, { ...job, needsSync: false }];
+      if (!isAlreadySaved) {
+        resolvedJobsRef.current.set(job.id, job);
+        unresolvedJobIdsRef.current.delete(job.id);
         void saveDetailCache(job);
+      } else {
+        resolvedJobsRef.current.delete(job.id);
       }
 
       void saveSavedJobs(updated);
@@ -192,11 +244,7 @@ export const SavedProvider: React.FC<{
         const db = getDb(firebaseDatabaseUrl);
         if (db) {
           const ref = db.ref(`/users/${userId}/savedJobs`);
-          const map: Record<string, boolean> = {};
-          updated.forEach(j => {
-            map[j.id] = true;
-          });
-          ref.set(map).catch((err: unknown) => {
+          ref.set(buildSavedIdMap(updated)).catch((err: unknown) => {
             console.warn('[Saved] Firebase save failed:', err);
           });
         }
@@ -204,20 +252,17 @@ export const SavedProvider: React.FC<{
 
       return updated;
     });
-  };
+  }, [userId, firebaseDatabaseUrl]);
 
-  const isSaved = (jobId: string) => savedJobs.some((j) => j.id === jobId);
+  const savedJobIds = useMemo(
+    () => new Set(savedJobs.map((j) => j.id)),
+    [savedJobs],
+  );
+  const isSaved = useCallback((jobId: string) => savedJobIds.has(jobId), [savedJobIds]);
 
-  const toggleSaveResource = async (res: SharedResource) => {
+  const toggleSaveResource = useCallback(async (res: SharedResource) => {
     setSavedResources((prev) => {
-      let updated: SharedResource[];
-      const isAlreadySaved = prev.some((r) => r.id === res.id);
-
-      if (isAlreadySaved) {
-        updated = prev.filter((r) => r.id !== res.id);
-      } else {
-        updated = [...prev, res];
-      }
+      const updated = toggleSavedResource(prev, res);
 
       void saveSavedResources(updated);
       
@@ -226,22 +271,44 @@ export const SavedProvider: React.FC<{
         const db = getDb(firebaseDatabaseUrl);
         if (db) {
           const ref = db.ref(`/users/${userId}/savedResources`);
-          const map: Record<string, boolean> = {};
-          updated.forEach(r => {
-            map[r.id] = true;
-          });
-          ref.set(map).catch(() => {});
+          ref.set(buildSavedIdMap(updated)).catch(() => {});
         }
       }
 
       return updated;
     });
-  };
+  }, [userId, firebaseDatabaseUrl]);
 
-  const isSavedResource = (id: string) => savedResources.some((r) => r.id === id);
+  const savedResourceIds = useMemo(
+    () => new Set(savedResources.map((r) => r.id)),
+    [savedResources],
+  );
+  const isSavedResource = useCallback((id: string) => savedResourceIds.has(id), [savedResourceIds]);
+
+  const value = useMemo<SavedContextType>(() => ({
+    savedJobs,
+    savedResources,
+    toggleSave,
+    toggleSaveResource,
+    isSaved,
+    isSavedResource,
+    hasPendingSync,
+    syncSavedJobs,
+    syncSavedResources,
+  }), [
+    savedJobs,
+    savedResources,
+    toggleSave,
+    toggleSaveResource,
+    isSaved,
+    isSavedResource,
+    hasPendingSync,
+    syncSavedJobs,
+    syncSavedResources,
+  ]);
 
   return (
-    <SavedContext.Provider value={{ savedJobs, savedResources, toggleSave, toggleSaveResource, isSaved, isSavedResource, hasPendingSync, syncSavedJobs, syncSavedResources }}>
+    <SavedContext.Provider value={value}>
       {children}
     </SavedContext.Provider>
   );
@@ -255,5 +322,3 @@ export const useSaved = () => {
   }
   return context;
 };
-
-

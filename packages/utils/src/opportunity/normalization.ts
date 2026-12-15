@@ -21,7 +21,7 @@ const MONTH_INDEX: Record<string, number> = {
     dec: 11, december: 11,
 };
 
-import { getStateForCity, isStateName } from '@fresherflow/constants';
+import { COUNTRY_LIST, getStateForCity, isStateName } from '@fresherflow/constants';
 
 export { getStateForCity, isStateName };
 
@@ -138,6 +138,34 @@ export const normalizeLocations = (locations?: string[] | null): NormalizedLocat
     };
 };
 
+const COUNTRY_NAMES = new Set(COUNTRY_LIST.map((country) => country.name.toLowerCase()));
+
+/**
+ * Strip trailing state/country/PINCODE tokens from one location entry.
+ * Never strips the whole entry: a standalone state/country segment is
+ * handled by the caller (dropped when a city entry exists).
+ */
+function stripTrailingLocationSuffix(value: string): string {
+    let cleaned = value.replace(/[\s,]*\b[1-9][0-9]{5}\b[\s,.]*$/, '').trim();
+    for (;;) {
+        const words = cleaned.split(' ');
+        let stripped = false;
+        for (let take = Math.min(3, words.length - 1); take >= 1; take -= 1) {
+            const suffix = words.slice(-take).join(' ').toLowerCase().replace(/\.+$/, '');
+            const prefix = words.slice(0, words.length - take).join(' ');
+            // A state name is only stripped when what remains is a known
+            // city ("New Delhi" keeps its last word; "Hyderabad Telangana"
+            // does not). Countries are always safe to strip.
+            if (COUNTRY_NAMES.has(suffix) || (isStateName(suffix) && getStateForCity(prefix.toLowerCase()) !== undefined)) {
+                cleaned = words.slice(0, words.length - take).join(' ').replace(/[\s,.]+$/, '').trim();
+                stripped = true;
+                break;
+            }
+        }
+        if (!stripped) return cleaned;
+    }
+}
+
 /**
  * Turn what a submitter sends into one entry per location.
  *
@@ -146,6 +174,11 @@ export const normalizeLocations = (locations?: string[] | null): NormalizedLocat
  * "Hyderabad;Bangalore". Storing that verbatim creates a single location that
  * no city filter can ever match, and the card renders "Hyderabad and
  * Bangalore" as one city. Split first, then dedupe case-insensitively.
+ *
+ * Trailing state/country/PINCODE words are stripped from each entry
+ * ("Hyderabad Telangana India 500081" -> "Hyderabad"); the full address
+ * lives only in venueAddress. A segment that is nothing but a state or
+ * country is dropped unless it is all the caller sent.
  *
  * Bounded before matching: the column caps each entry at 120 chars and a
  * listing at 15 locations, and untrusted input never reaches an unbounded
@@ -161,20 +194,33 @@ export function splitSubmittedLocations(input: {
     ];
     const seen = new Set<string>();
     const result: string[] = [];
+    const skipped: string[] = [];
 
     for (const value of raw) {
         if (typeof value !== 'string') continue;
         // Bound before the regex runs.
         const bounded = value.slice(0, 500);
-        for (const part of bounded.split(/[,;|]|\s+(?:and|&)\s+/i)) {
-            const cleaned = part.replace(/\s+/g, ' ').trim().slice(0, 120);
+        for (const part of bounded.split(/[,;|/]|\s+(?:and|&)\s+/i)) {
+            const rawCleaned = part.replace(/\s+/g, ' ').trim();
+            if (!rawCleaned) continue;
+            const cleaned = stripTrailingLocationSuffix(rawCleaned).slice(0, 120);
             if (!cleaned) continue;
+            const lower = cleaned.toLowerCase();
+            // A name that is both a state and a city (Delhi) stays a city.
+            if (getStateForCity(lower) === undefined && (isStateName(lower) || COUNTRY_NAMES.has(lower) || /^[1-9][0-9]{5}$/.test(cleaned))) {
+                skipped.push(cleaned);
+                continue;
+            }
             const key = cleaned.toLowerCase();
             if (seen.has(key)) continue;
             seen.add(key);
             result.push(cleaned);
             if (result.length >= 15) return result;
         }
+    }
+
+    if (result.length === 0 && skipped.length > 0) {
+        return Array.from(new Set(skipped)).slice(0, 15);
     }
 
     return result;

@@ -1351,6 +1351,8 @@ export interface EventDetails {
 /** One location signal for walk-in ranking. City first; coordinates are an optional refinement. */
 export interface WalkinLocationSignal {
     city?: string;
+    area?: string;
+    pincode?: string;
     latitude?: number;
     longitude?: number;
     radiusKm?: number;
@@ -1380,6 +1382,11 @@ export interface WalkinDriveSummary {
     city: string | null;
     landmark: string | null;
     clusterName: string | null;
+    /** DriveDetails.pincode when the write path has derived one; null until then. */
+    pincode?: string | null;
+    /** 'exact' when stored venue coordinates exist, 'cluster' when only a named locality is known, else 'none'. */
+    coordSource?: 'exact' | 'cluster' | 'none' | null;
+    nextDriveAt?: string | null;
     latitude: number | null;
     longitude: number | null;
     transitInfo: string | null;

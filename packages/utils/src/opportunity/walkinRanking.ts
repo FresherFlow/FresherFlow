@@ -13,6 +13,11 @@ export interface WalkinCandidate {
     latitude?: number | null;
     longitude?: number | null;
     city?: string | null;
+    locations?: string[] | null;
+    venueAddress?: string | null;
+    clusterName?: string | null;
+    landmark?: string | null;
+    pincode?: string | null;
     dates?: Array<string | Date> | null;
     allowedDegrees?: string[] | null;
     allowedPassoutYears?: number[] | null;
@@ -80,6 +85,19 @@ function isCoord(value: number | null | undefined): value is number {
     return typeof value === 'number' && Number.isFinite(value);
 }
 
+const CITY_ALIASES: Record<string, string> = {
+    bangalore: 'bengaluru',
+    gurgaon: 'gurugram',
+    secunderabad: 'hyderabad',
+};
+
+/** Fold a known city alias onto its canonical spelling; other text is returned trimmed. */
+export function canonicalWalkinCity(text?: string | null): string | undefined {
+    const trimmed = text?.trim();
+    if (!trimmed) return undefined;
+    return CITY_ALIASES[trimmed.toLowerCase()] ?? trimmed;
+}
+
 function findCityCoords(text: string): [number, number] | null {
     const lower = text.toLowerCase();
     for (const [city, coords] of Object.entries(CITY_FALLBACK_COORDS)) {
@@ -98,12 +116,17 @@ export function resolveWalkinCenter(signal: WalkinLocationSignal): WalkinCenter 
     }
 
     const city = signal.city?.trim() || '';
-    if (city) {
-        const cluster = matchTechCluster(city);
+    const area = signal.area?.trim() || '';
+    for (const text of [area, city]) {
+        if (!text) continue;
+        const cluster = matchTechCluster(text);
         if (cluster) {
             return { latitude: cluster.latitude, longitude: cluster.longitude, source: 'cluster' };
         }
-        const coords = findCityCoords(city);
+    }
+    for (const text of [city, area]) {
+        if (!text) continue;
+        const coords = findCityCoords(canonicalWalkinCity(text) ?? text);
         if (coords) {
             return { latitude: coords[0], longitude: coords[1], source: 'city' };
         }
@@ -142,6 +165,15 @@ function hasPassed(dates: Array<string | Date> | null | undefined): boolean {
     });
 }
 
+function textIncludes(haystack: string | null | undefined, needle: string): boolean {
+    return Boolean(haystack) && haystack!.toLowerCase().includes(needle.toLowerCase());
+}
+
+/** First locality segment of a cluster label like "HITEC City / Mindspace". */
+function clusterHead(clusterName: string): string {
+    return clusterName.split('/')[0].trim();
+}
+
 export function rankWalkins<T extends WalkinCandidate>(
     drives: T[],
     signal: WalkinLocationSignal,
@@ -166,6 +198,56 @@ export function rankWalkins<T extends WalkinCandidate>(
             if (distanceKm !== null && distanceKm <= 3) matchReasons.push('within walking distance');
         }
         if (radius !== null && distanceKm !== null && distanceKm > radius) score -= 100;
+
+        // Location-text tier, strongest signal only: area > pincode > city > cluster.
+        // Bonuses stay small next to the exact-location (+50) and date (+20) terms so
+        // existing score meaning (located/upcoming/profile) is unchanged.
+        const areaNeedle = signal.area?.trim();
+        const pincodeNeedle = signal.pincode?.trim();
+        const cityNeedle = canonicalWalkinCity(signal.city);
+        const areaCluster = areaNeedle ? matchTechCluster(areaNeedle) : null;
+        const areaClusterHead = areaCluster ? clusterHead(areaCluster.cluster.name) : null;
+        const areaMatchValue = areaNeedle
+            ? ([drive.clusterName, drive.venueAddress, drive.landmark].find((value) =>
+                textIncludes(value, areaNeedle) || (areaClusterHead ? textIncludes(value, areaClusterHead) : false),
+            ) ?? null)
+            : null;
+        const cityMatchValue = cityNeedle
+            ? (drive.city && (textIncludes(drive.city, cityNeedle) || textIncludes(cityNeedle, drive.city))
+                ? drive.city
+                : (drive.locations ?? []).find((value) => textIncludes(value, cityNeedle) || textIncludes(cityNeedle, value))
+                    ?? [drive.clusterName, drive.venueAddress, drive.landmark].find((value) => textIncludes(value, cityNeedle))
+                    ?? null)
+            : null;
+        const clusterText = areaNeedle ?? cityNeedle;
+        const resolvedCluster = clusterText ? matchTechCluster(clusterText) : null;
+        const clusterMatchValue = drive.clusterName && resolvedCluster
+            && (textIncludes(drive.clusterName, clusterHead(resolvedCluster.cluster.name))
+                || textIncludes(resolvedCluster.cluster.name, drive.clusterName))
+            ? drive.clusterName
+            : null;
+
+        let textMatched = false;
+        if (areaMatchValue) {
+            score += 8;
+            matchReasons.push(`area match: ${areaMatchValue}`);
+            textMatched = true;
+        } else if (pincodeNeedle && drive.pincode && drive.pincode === pincodeNeedle) {
+            score += 6;
+            matchReasons.push('pincode match');
+            textMatched = true;
+        } else if (cityMatchValue) {
+            score += 4;
+            matchReasons.push(`city match: ${cityMatchValue}`);
+            textMatched = true;
+        } else if (clusterMatchValue) {
+            score += 2;
+            matchReasons.push(`cluster match: ${clusterMatchValue}`);
+            textMatched = true;
+        }
+        if (textMatched && !located) {
+            matchReasons.push('no exact coordinates');
+        }
 
         const nextDate = nextDriveDateMs(drive.dates);
         if (nextDate !== null) {
