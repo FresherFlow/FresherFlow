@@ -1,5 +1,5 @@
 import { prisma } from '@fresherflow/database';
-import { Prisma, type Opportunity } from '@prisma/client';
+import { Prisma, ProfileVisibility, type Opportunity } from '@prisma/client';
 import { OpportunityStatus, RecruitmentMethod, Sector, EmploymentType } from '@fresherflow/types';
 import { logger, getCompanySlug as deriveCompanySlug, normalizeCompanyName } from '@fresherflow/utils';
 import { StorageService } from './storage.service';
@@ -700,7 +700,8 @@ export class FeedGeneratorService {
                 'sitemap-skills.xml',
                 'sitemap-roles.xml',
                 'sitemap-locations.xml',
-                'sitemap-batches.xml'
+                'sitemap-batches.xml',
+                'sitemap-profiles.xml',
             ];
             let indexXml = '<?xml version="1.0" encoding="UTF-8"?>\n';
             indexXml += '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
@@ -864,6 +865,69 @@ export class FeedGeneratorService {
             );
 
             return { opportunities, internships, remote, walkins, government, companies, govtCategories: govtCategoryCounts, timestamp: Date.now() };
+        });
+    }
+
+    /**
+     * Enumerate every public profile username for the profile sitemap.
+     *
+     * Membership mirrors the public profile page: active user, public or
+     * unlisted visibility, and a published profile (profilePublishedAt set).
+     * Usernames are unique on User, so each row yields exactly one `/u/{username}` URL.
+     *
+     * Cursor-paginated like `generateSitemapData()`: a hard cap of 50 pages x 1000
+     * keeps the loop bounded, and the stable (profilePublishedAt, id) ordering
+     * makes it correct and resumable.
+     */
+    public static async generateProfileSitemapData(): Promise<Array<{
+        username: string;
+        profilePublishedAt: Date | null;
+    }>> {
+        return this.withDbRetry(async () => {
+            const profiles: Array<{ username: string; profilePublishedAt: Date | null }> = [];
+            let cursor: { id: string } | undefined;
+            const seenIds = new Set<string>();
+
+            for (let page = 0; page < 50; page++) {
+                const batch = await prisma.profile.findMany({
+                    where: {
+                        visibility: { in: [ProfileVisibility.PUBLIC, ProfileVisibility.UNLISTED] },
+                        profilePublishedAt: { not: null },
+                        user: {
+                            status: 'ACTIVE',
+                            username: { not: null },
+                        },
+                    },
+                    select: {
+                        id: true,
+                        profilePublishedAt: true,
+                        user: {
+                            select: {
+                                username: true,
+                            },
+                        },
+                    },
+                    orderBy: [{ profilePublishedAt: 'desc' }, { id: 'desc' }],
+                    take: 1000,
+                    ...(cursor ? { cursor: { id: cursor.id }, skip: 1 } : {}),
+                });
+
+                if (batch.length === 0) break;
+
+                for (const row of batch) {
+                    if (seenIds.has(row.id)) continue;
+                    seenIds.add(row.id);
+                    const username = row.user?.username;
+                    if (username) {
+                        profiles.push({ username, profilePublishedAt: row.profilePublishedAt });
+                    }
+                }
+
+                if (batch.length < 1000) break;
+                cursor = { id: batch[batch.length - 1].id };
+            }
+
+            return profiles;
         });
     }
 

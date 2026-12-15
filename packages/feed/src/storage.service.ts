@@ -1,6 +1,7 @@
+import { createHash } from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand, DeleteObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
 import { logger, env } from '@fresherflow/utils';
 
 /**
@@ -223,6 +224,33 @@ export function cacheControlForKey(key: string): string {
     return CACHE_CONTROL.SHORT;
 }
 
+/**
+ * MD5 hex digest of a body — the ETag S3/R2 returns for a single-part
+ * PutObject (which is how uploadToR2 writes: one string Body, no multipart).
+ * Pure helper so the unchanged-check below is unit-testable without R2.
+ */
+export function md5HexEtag(body: string): string {
+    return createHash('md5').update(body, 'utf8').digest('hex');
+}
+
+/**
+ * True only when a HEAD response proves the stored object already holds
+ * exactly these bytes: ETag (quotes stripped, case-insensitive) equals the
+ * body's MD5, and a reported ContentLength agrees with the body size.
+ * Any doubt — missing ETag, non-MD5 ETag format, length mismatch — is
+ * false, and the caller PUTs as before. Skipping is therefore only ever
+ * taken on a proven byte-identity, never on a guess.
+ */
+export function isUnchangedObject(
+    head: { ETag?: string; ContentLength?: number } | null,
+    body: string,
+): boolean {
+    if (!head?.ETag) return false;
+    const etag = head.ETag.replace(/^"|"$/g, '').toLowerCase();
+    if (etag !== md5HexEtag(body)) return false;
+    return head.ContentLength === undefined || head.ContentLength === Buffer.byteLength(body, 'utf8');
+}
+
 export class StorageService {
     private static readonly PUBLIC_ROOT = path.join(process.cwd(), 'public');
     private static s3ClientInstance: S3Client | null = null;
@@ -332,6 +360,31 @@ export class StorageService {
     }
 
     /**
+     * HEAD-based unchanged check for uploadToR2's jobs/ skip. Returns false
+     * (meaning: PUT) for a missing object and for any unexpected HEAD
+     * failure — logged, never thrown — so a flaky read can cost an extra
+     * PUT but can never fail a rebuild that would otherwise have succeeded.
+     */
+    private static async isUnchangedObject(
+        s3: S3Client,
+        bucketName: string,
+        key: string,
+        body: string,
+    ): Promise<boolean> {
+        try {
+            const head = await s3.send(new HeadObjectCommand({ Bucket: bucketName, Key: key }));
+            return isUnchangedObject({ ETag: head.ETag, ContentLength: head.ContentLength }, body);
+        } catch (error) {
+            const err = error as Error & { $metadata?: { httpStatusCode?: number } };
+            if (err.name === 'NotFound' || err.name === 'NoSuchKey' || err.$metadata?.httpStatusCode === 404) {
+                return false;
+            }
+            logger.warn(`[StorageService] Unchanged-check HEAD failed for ${key}; uploading anyway`, error);
+            return false;
+        }
+    }
+
+    /**
      * Uploads one object to the CDN bucket.
      *
      * Fails loudly in both of the two ways it used to fail quietly:
@@ -347,6 +400,23 @@ export class StorageService {
         this.assertValidKey(key, 'upload');
         this.assertPublishAllowed(`upload "${key}"`);
         const { s3, bucketName } = this.requireR2(`upload "${key}"`);
+
+        // Skip-unchanged (Slice A2), jobs/ shards ONLY. A job shard body is
+        // JSON.stringify(mapFeedOpportunities(row)) — the mapper emits only
+        // DB-row fields (postedAt/publishedAt/updatedAt are row values, never
+        // wall-clock), so the same row state always serialises to the same
+        // bytes and a HEAD ETag match proves the bucket already holds them.
+        // Every other artifact is volatile by construction (bootstrap/index/
+        // stats envelopes, company and category shards all embed
+        // timestamp/generatedAt = Date.now()) and must never take this path.
+        // A skip resolves normally, so shard garbage collection still counts
+        // the shard as live. Any HEAD error other than "not there" warns and
+        // falls through to the PUT — the skip can only skip work, never
+        // correctness. The publish barrier above runs first, unchanged.
+        if (key.startsWith('jobs/') && await this.isUnchangedObject(s3, bucketName, key, body)) {
+            logger.info(`[StorageService] Skipping unchanged upload ${key} (ETag match)`);
+            return;
+        }
 
         try {
             await s3.send(

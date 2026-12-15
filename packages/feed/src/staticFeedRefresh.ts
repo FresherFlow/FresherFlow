@@ -251,11 +251,13 @@ export async function refreshStaticFeeds(target: string = 'all'): Promise<void> 
 
         // 10. Generate & Upload Sitemap XML and JSON Data
         if (target === 'all' || target === 'sitemap' || target === 'bootstrap' || target === 'govt') {
+            const profileSitemapData = await FeedGeneratorService.generateProfileSitemapData();
             await uploadStaticFeedSitemaps({
                 activeMapped,
                 renderableMapped,
                 companyDirectory,
                 nowMs,
+                profileSitemapData,
             });
         }
 

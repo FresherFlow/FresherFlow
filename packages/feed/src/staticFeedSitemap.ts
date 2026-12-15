@@ -40,6 +40,8 @@ interface StaticFeedSitemapArgs {
     renderableMapped: MappedOpportunity[];
     companyDirectory: CompanyDirectory;
     nowMs: number;
+    /** Public profile usernames for `/u/{username}` sitemap entries. */
+    profileSitemapData: Array<{ username: string; profilePublishedAt: Date | null }>;
 }
 
 export async function uploadStaticFeedSitemaps({
@@ -47,6 +49,7 @@ export async function uploadStaticFeedSitemaps({
     renderableMapped,
     companyDirectory,
     nowMs,
+    profileSitemapData,
 }: StaticFeedSitemapArgs): Promise<void> {
     // Sitemap membership is the set of detail pages that actually
     // render: live rows plus rows still inside the 45-day expired
@@ -306,7 +309,9 @@ validBatches.forEach(b => batchesXml += `  <url><loc>${xmlLoc(baseUrl)}/jobs/${b
     let govtXml = '<?xml version="1.0" encoding="UTF-8"?>\n';
     govtXml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
     govtXml += `  <url><loc>${xmlLoc(baseUrl)}/govt</loc><changefreq>daily</changefreq></url>\n`;
-    const govtOpps = sitemapOpps.filter(isGovernmentRow);
+    // Live-only, unlike sitemapOpps (renderable = live + 45-day grace):
+    // an expired govt URL in the sitemap advertises a dead page (P1-6).
+    const govtOpps = activeMapped.filter(isGovernmentRow);
     govtOpps.forEach(opp => {
         const slugOrId = (opp.slug || opp.id) as string;
         const rawDate = (opp.updatedAt || opp.postedAt) as string | Date | undefined;
@@ -315,7 +320,28 @@ validBatches.forEach(b => batchesXml += `  <url><loc>${xmlLoc(baseUrl)}/jobs/${b
     });
     govtXml += '</urlset>';
 
-    // 9. sitemap-index.xml
+    // 9. sitemap-profiles.xml (one or more shards, 50k URLs each)
+    //
+    // Public profiles are high-cardinality: every `/u/{username}` page that is
+    // live, public/unlisted and published gets one entry. Sharded so a single
+    // file never exceeds the 50,000 URL sitemap limit.
+    const PROFILE_PAGE_SIZE = 50_000;
+    const profileSitemapFiles: string[] = [];
+    for (let shard = 0; shard * PROFILE_PAGE_SIZE < profileSitemapData.length; shard++) {
+        const slice = profileSitemapData.slice(shard * PROFILE_PAGE_SIZE, (shard + 1) * PROFILE_PAGE_SIZE);
+        const profileShardXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+            slice.map(p => {
+                const dateStr = p.profilePublishedAt ? new Date(p.profilePublishedAt).toISOString().split('T')[0] : staticDate;
+                return `  <url><loc>${xmlLoc(baseUrl)}/u/${xmlLoc(p.username)}</loc><lastmod>${dateStr}</lastmod><changefreq>weekly</changefreq></url>`;
+            }).join('\n') +
+            `\n</urlset>`;
+        const fileName = `sitemap-profiles${shard > 0 ? `-${shard + 1}` : ''}.xml`;
+        StorageService.writeLocalFile(path.join(StaticFeedPaths.SITEMAPS_DIR, fileName), profileShardXml);
+        await StorageService.uploadToR2(`sitemaps/${fileName}`, profileShardXml, 'application/xml');
+        profileSitemapFiles.push(fileName);
+    }
+
+    // 10. sitemap-index.xml
     const sitemaps = [
         'sitemap-jobs.xml',
         'sitemap-walkins.xml',
@@ -324,7 +350,8 @@ validBatches.forEach(b => batchesXml += `  <url><loc>${xmlLoc(baseUrl)}/jobs/${b
         'sitemap-skills.xml',
         'sitemap-roles.xml',
         'sitemap-locations.xml',
-        'sitemap-batches.xml'
+        'sitemap-batches.xml',
+        ...profileSitemapFiles,
     ];
     let indexXml = '<?xml version="1.0" encoding="UTF-8"?>\n';
     indexXml += '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
