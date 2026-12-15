@@ -421,6 +421,229 @@ describe('organization membership service', () => {
             })
         ).rejects.toThrow(/http or https/i);
     });
+
+    it('adds a new member directly and returns the membership with its user', async () => {
+        const { OrganizationMembershipService } = await import('../infrastructure/services/organization/organization.service');
+        addOrg('org-1');
+        addUser('u1', 'u1@example.com');
+
+        const result = await OrganizationMembershipService.addMember({
+            organizationId: 'org-1',
+            userId: 'u1',
+            role: OrgRole.RECRUITER,
+        });
+
+        expect(result).toMatchObject({
+            userId: 'u1',
+            organizationId: 'org-1',
+            role: OrgRole.RECRUITER,
+            status: MembershipStatus.APPROVED,
+            user: { id: 'u1', fullName: 'u1', username: 'u1', email: 'u1@example.com' },
+        });
+        expect(state.memberships.get('u1::org-1')?.status).toBe(MembershipStatus.APPROVED);
+    });
+
+    it('rejects adding a user that does not exist', async () => {
+        const { OrganizationMembershipService } = await import('../infrastructure/services/organization/organization.service');
+        addOrg('org-1');
+
+        await expect(
+            OrganizationMembershipService.addMember({ organizationId: 'org-1', userId: 'ghost', role: OrgRole.RECRUITER })
+        ).rejects.toMatchObject({ message: 'User not found', statusCode: 404 });
+    });
+
+    it('rejects adding a user who is already an approved member', async () => {
+        const { OrganizationMembershipService } = await import('../infrastructure/services/organization/organization.service');
+        addOrg('org-1');
+        addUser('u1', 'u1@example.com');
+        addMember('u1', 'org-1', OrgRole.RECRUITER);
+
+        await expect(
+            OrganizationMembershipService.addMember({ organizationId: 'org-1', userId: 'u1', role: OrgRole.ADMIN })
+        ).rejects.toMatchObject({ message: 'User is already a member of this organization', statusCode: 409 });
+    });
+
+    it('rejects adding a member when the organization is at its member limit', async () => {
+        const { OrganizationMembershipService } = await import('../infrastructure/services/organization/organization.service');
+        addOrg('org-1');
+        addUser('u1', 'u1@example.com');
+        prismaMock.organizationMembership.count.mockResolvedValueOnce(500);
+
+        await expect(
+            OrganizationMembershipService.addMember({ organizationId: 'org-1', userId: 'u1', role: OrgRole.RECRUITER })
+        ).rejects.toMatchObject({ message: 'This organization has reached its member limit', statusCode: 409 });
+    });
+
+    it('revives a pending membership in place instead of creating a second row', async () => {
+        const { OrganizationMembershipService } = await import('../infrastructure/services/organization/organization.service');
+        addOrg('org-1');
+        addUser('u1', 'u1@example.com');
+        const pending = addMember('u1', 'org-1', OrgRole.VIEWER, MembershipStatus.PENDING);
+
+        const result = await OrganizationMembershipService.addMember({
+            organizationId: 'org-1',
+            userId: 'u1',
+            role: OrgRole.ADMIN,
+        });
+
+        expect(result.id).toBe(pending.id);
+        expect(result).toMatchObject({ role: OrgRole.ADMIN, status: MembershipStatus.APPROVED });
+        expect(state.memberships.get('u1::org-1')).toMatchObject({ id: pending.id, role: OrgRole.ADMIN });
+    });
+
+    it('changes a non-owner role through updateMemberRole and returns the user', async () => {
+        const { OrganizationMembershipService } = await import('../infrastructure/services/organization/organization.service');
+        addOrg('org-1');
+        addUser('u1', 'u1@example.com');
+        addMember('u1', 'org-1', OrgRole.RECRUITER);
+
+        const result = await OrganizationMembershipService.updateMemberRole({
+            organizationId: 'org-1',
+            userId: 'u1',
+            role: OrgRole.ADMIN,
+        });
+
+        expect(result).toMatchObject({
+            role: OrgRole.ADMIN,
+            user: { id: 'u1', fullName: 'u1', username: 'u1', email: 'u1@example.com' },
+        });
+    });
+
+    it('rejects a role change for a non-member', async () => {
+        const { OrganizationMembershipService } = await import('../infrastructure/services/organization/organization.service');
+        addOrg('org-1');
+        addUser('u1', 'u1@example.com');
+
+        await expect(
+            OrganizationMembershipService.updateMemberRole({ organizationId: 'org-1', userId: 'u1', role: OrgRole.ADMIN })
+        ).rejects.toMatchObject({ message: 'Member not found', statusCode: 404 });
+    });
+
+    it('removes a non-owner member', async () => {
+        const { OrganizationMembershipService } = await import('../infrastructure/services/organization/organization.service');
+        addOrg('org-1');
+        addUser('u1', 'u1@example.com');
+        addMember('u1', 'org-1', OrgRole.RECRUITER);
+
+        await expect(
+            OrganizationMembershipService.removeMember({ organizationId: 'org-1', userId: 'u1' })
+        ).resolves.toBeUndefined();
+        expect(state.memberships.get('u1::org-1')).toBeUndefined();
+    });
+
+    it('rejects removing a non-member', async () => {
+        const { OrganizationMembershipService } = await import('../infrastructure/services/organization/organization.service');
+        addOrg('org-1');
+
+        await expect(
+            OrganizationMembershipService.removeMember({ organizationId: 'org-1', userId: 'ghost' })
+        ).rejects.toMatchObject({ message: 'Member not found', statusCode: 404 });
+    });
+});
+
+describe('updateOrganization profile validation', () => {
+    async function update(patch: Record<string, unknown>, actorUserId = 'owner-1') {
+        const { OrganizationMembershipService } = await import('../infrastructure/services/organization/organization.service');
+        return OrganizationMembershipService.updateOrganization({
+            organizationId: 'org-1',
+            actorUserId,
+            patch: patch as never,
+        });
+    }
+
+    function seedOwner() {
+        addOrg('org-1');
+        addMember('owner-1', 'org-1', OrgRole.OWNER);
+    }
+
+    it('trims and stores a valid name', async () => {
+        seedOwner();
+
+        const result = await update({ name: '  Acme Corp  ' });
+
+        expect(result.name).toBe('Acme Corp');
+        expect(state.orgs.get('org-1').name).toBe('Acme Corp');
+    });
+
+    it('rejects a whitespace-only name', async () => {
+        seedOwner();
+
+        await expect(update({ name: '   ' })).rejects.toMatchObject({
+            message: 'Organization name is required',
+            statusCode: 400,
+        });
+    });
+
+    it('rejects a name over 120 characters but accepts exactly 120', async () => {
+        seedOwner();
+
+        await expect(update({ name: 'a'.repeat(121) })).rejects.toMatchObject({
+            message: 'Organization name must be 120 characters or fewer',
+            statusCode: 400,
+        });
+
+        const ok = await update({ name: 'a'.repeat(120) });
+        expect(ok.name).toHaveLength(120);
+    });
+
+    it('rejects a website that is not a valid URL', async () => {
+        seedOwner();
+
+        await expect(update({ website: 'not-a-url' })).rejects.toMatchObject({
+            message: 'Website must be a valid URL',
+            statusCode: 400,
+        });
+    });
+
+    it('accepts http websites (protocol allowlist is http/https, not https-only)', async () => {
+        seedOwner();
+
+        const result = await update({ website: 'http://example.com' });
+
+        expect(result.website).toBe('http://example.com');
+    });
+
+    it('clears the website when patch.website is null', async () => {
+        seedOwner();
+        state.orgs.get('org-1').website = 'https://old.example.com';
+
+        const result = await update({ website: null });
+
+        expect(result.website).toBeNull();
+    });
+
+    it('stores logo and active flag passthrough', async () => {
+        seedOwner();
+
+        const result = await update({ logo: 'https://example.com/logo.png', active: false });
+
+        expect(result).toMatchObject({ logo: 'https://example.com/logo.png', active: false });
+    });
+
+    it('rejects an empty patch with No fields to update', async () => {
+        seedOwner();
+
+        await expect(update({})).rejects.toMatchObject({
+            message: 'No fields to update',
+            statusCode: 400,
+        });
+    });
+
+    it('applies a combined name+website patch together', async () => {
+        seedOwner();
+
+        const result = await update({ name: 'New Name', website: 'https://new.example.com' });
+
+        expect(result).toMatchObject({ name: 'New Name', website: 'https://new.example.com' });
+    });
+
+    it('rejects a non-admin actor before validating the patch', async () => {
+        addOrg('org-1');
+        addMember('rec-1', 'org-1', OrgRole.RECRUITER);
+
+        await expect(update({ name: '' }, 'rec-1')).rejects.toMatchObject({ statusCode: 403 });
+        expect(state.orgs.get('org-1').name).toBe('Org org-1');
+    });
 });
 
 describe('invite lifecycle', () => {
@@ -539,6 +762,214 @@ describe('invite lifecycle', () => {
         await expect(
             OrganizationMembershipService.acceptInvite({ token: 'tok-inactive', userId: 'u1' })
         ).rejects.toThrow(/not active/i);
+    });
+});
+
+describe('invite edge paths (list/peek/create edges/accept gates/revoke)', () => {
+    async function svc() {
+        const { OrganizationMembershipService } = await import('../infrastructure/services/organization/organization.service');
+        return OrganizationMembershipService;
+    }
+
+    function seedInvite(overrides: Record<string, unknown> = {}) {
+        const invite = {
+            id: 'inv-1',
+            organizationId: 'org-1',
+            email: 'invitee@example.com',
+            role: OrgRole.RECRUITER,
+            invitedBy: 'owner-1',
+            token: 'tok-1',
+            expiresAt: new Date(Date.now() + 60_000),
+            acceptedAt: null,
+            createdAt: new Date('2026-04-01T00:00:00.000Z'),
+            ...overrides,
+        };
+        state.invites.set(invite.id, invite);
+        return invite;
+    }
+
+    it('listInvites resolves issuers, nulls unknown issuers, and only returns pending invites', async () => {
+        const Service = await svc();
+        addOrg('org-1');
+        addUser('owner-1', 'owner@example.com');
+        seedInvite({ id: 'inv-pending', invitedBy: 'owner-1' });
+        seedInvite({ id: 'inv-ghost', invitedBy: 'ghost-user', token: 'tok-2' });
+        seedInvite({ id: 'inv-accepted', token: 'tok-3', acceptedAt: new Date() });
+
+        const result = await Service.listInvites('org-1');
+
+        expect(result).toHaveLength(2);
+        const byId = new Map(result.map((i) => [i.id, i]));
+        expect(byId.get('inv-pending')?.invitedByUser).toMatchObject({ id: 'owner-1', email: 'owner@example.com' });
+        expect(byId.get('inv-ghost')?.invitedByUser).toBeNull();
+        expect(byId.has('inv-accepted')).toBe(false);
+    });
+
+    it('listInvites returns [] without an issuer lookup when nothing is pending', async () => {
+        const Service = await svc();
+        addOrg('org-1');
+        seedInvite({ acceptedAt: new Date() });
+
+        await expect(Service.listInvites('org-1')).resolves.toEqual([]);
+        expect(prismaMock.user.findMany).not.toHaveBeenCalled();
+    });
+
+    it('peekInvite returns the display shape for a live invite without consuming it', async () => {
+        const Service = await svc();
+        addOrg('org-1');
+        const invite = seedInvite({ expiresAt: new Date(Date.now() + 3600_000) });
+
+        const result = await Service.peekInvite('tok-1');
+
+        expect(result).toEqual({
+            organizationId: 'org-1',
+            organizationName: 'Org org-1',
+            email: 'invitee@example.com',
+            role: OrgRole.RECRUITER,
+            expiresAt: invite.expiresAt,
+        });
+        expect(state.invites.get('inv-1')?.acceptedAt).toBeNull();
+    });
+
+    it('peekInvite rejects unknown, accepted, expired-at-now, and inactive-org invites', async () => {
+        const Service = await svc();
+        addOrg('org-1');
+
+        await expect(Service.peekInvite('no-such-token')).rejects.toMatchObject({
+            message: 'This invite is not valid',
+            statusCode: 400,
+        });
+
+        seedInvite({ id: 'inv-acc', token: 'tok-acc', acceptedAt: new Date() });
+        await expect(Service.peekInvite('tok-acc')).rejects.toMatchObject({
+            message: 'This invite has already been accepted',
+            statusCode: 409,
+        });
+
+        seedInvite({ id: 'inv-exp', token: 'tok-exp', expiresAt: new Date(Date.now()) });
+        await expect(Service.peekInvite('tok-exp')).rejects.toMatchObject({
+            message: 'This invite has expired',
+            statusCode: 400,
+        });
+
+        addOrg('org-2', { active: false });
+        seedInvite({ id: 'inv-inactive', token: 'tok-inactive', organizationId: 'org-2' });
+        await expect(Service.peekInvite('tok-inactive')).rejects.toMatchObject({
+            message: 'This organization is not active',
+            statusCode: 400,
+        });
+    });
+
+    it('createInvite rejects malformed emails before any lookup', async () => {
+        const Service = await svc();
+        addOrg('org-1');
+        addMember('owner-1', 'org-1', OrgRole.OWNER);
+
+        await expect(
+            Service.createInvite({ organizationId: 'org-1', email: 'not-an-email', role: OrgRole.RECRUITER, invitedByUserId: 'owner-1' }),
+        ).rejects.toMatchObject({ message: 'A valid email address is required', statusCode: 400 });
+        await expect(
+            Service.createInvite({ organizationId: 'org-1', email: '   ', role: OrgRole.RECRUITER, invitedByUserId: 'owner-1' }),
+        ).rejects.toMatchObject({ statusCode: 400 });
+        expect(state.invites.size).toBe(0);
+    });
+
+    it('createInvite rejects inviting an already-approved member with 409', async () => {
+        const Service = await svc();
+        addOrg('org-1');
+        addUser('u1', 'u1@example.com');
+        addMember('u1', 'org-1', OrgRole.RECRUITER);
+
+        await expect(
+            Service.createInvite({ organizationId: 'org-1', email: 'U1@Example.com', role: OrgRole.RECRUITER, invitedByUserId: 'owner-1' }),
+        ).rejects.toMatchObject({ message: 'This person is already a member', statusCode: 409 });
+    });
+
+    it('createInvite still issues when the existing user is only PENDING membership', async () => {
+        const Service = await svc();
+        addOrg('org-1');
+        addUser('u1', 'u1@example.com');
+        addMember('u1', 'org-1', OrgRole.VIEWER, MembershipStatus.PENDING);
+
+        const invite = await Service.createInvite({
+            organizationId: 'org-1',
+            email: 'u1@example.com',
+            role: OrgRole.RECRUITER,
+            invitedByUserId: 'owner-1',
+        });
+
+        expect(invite.email).toBe('u1@example.com');
+        expect(invite.token).toMatch(/^[0-9a-f]{64}$/);
+        expect(invite.expiresAt.getTime()).toBeGreaterThan(Date.now());
+    });
+
+    it('acceptInvite requires an existing authenticated user (401) with an email (400)', async () => {
+        const Service = await svc();
+        addOrg('org-1');
+        seedInvite();
+
+        await expect(Service.acceptInvite({ token: 'tok-1', userId: 'ghost' })).rejects.toMatchObject({
+            message: 'Authentication required',
+            statusCode: 401,
+        });
+
+        addUser('noemail', null as never);
+        await expect(Service.acceptInvite({ token: 'tok-1', userId: 'noemail' })).rejects.toMatchObject({
+            message: 'A verified email address is required to join an organization',
+            statusCode: 400,
+        });
+    });
+
+    it('acceptInvite rejects an unknown token with 400', async () => {
+        const Service = await svc();
+        addOrg('org-1');
+        addUser('u1', 'invitee@example.com');
+
+        await expect(Service.acceptInvite({ token: 'no-such-token', userId: 'u1' })).rejects.toMatchObject({
+            message: 'This invite is not valid',
+            statusCode: 400,
+        });
+    });
+
+    it('acceptInvite 404s when the organization vanished after redemption committed', async () => {
+        const Service = await svc();
+        addOrg('org-1');
+        addUser('u1', 'invitee@example.com');
+        seedInvite();
+        prismaMock.organization.findUnique.mockResolvedValueOnce(null);
+
+        await expect(Service.acceptInvite({ token: 'tok-1', userId: 'u1' })).rejects.toMatchObject({
+            message: 'Organization not found',
+            statusCode: 404,
+        });
+        // The transaction already committed: membership exists despite the 404.
+        expect(state.memberships.get('u1::org-1')?.status).toBe(MembershipStatus.APPROVED);
+    });
+
+    it('revokeInvite deletes a pending invite', async () => {
+        const Service = await svc();
+        addOrg('org-1');
+        seedInvite();
+
+        await Service.revokeInvite({ organizationId: 'org-1', inviteId: 'inv-1' });
+
+        expect(state.invites.has('inv-1')).toBe(false);
+    });
+
+    it('revokeInvite 404s for a missing invite or one in another organization', async () => {
+        const Service = await svc();
+        addOrg('org-1');
+        addOrg('org-2');
+        seedInvite();
+
+        await expect(Service.revokeInvite({ organizationId: 'org-1', inviteId: 'inv-missing' })).rejects.toMatchObject({
+            message: 'Invite not found',
+            statusCode: 404,
+        });
+        await expect(Service.revokeInvite({ organizationId: 'org-2', inviteId: 'inv-1' })).rejects.toMatchObject({
+            statusCode: 404,
+        });
+        expect(state.invites.has('inv-1')).toBe(true);
     });
 });
 

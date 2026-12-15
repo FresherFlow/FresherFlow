@@ -3,163 +3,7 @@ import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateAccessToken } from '@fresherflow/utils';
 import { RecruitmentStageKind } from './helpers/dbEnums';
-
-// HTTP tests for the Phase 12 ATS / Hiring Pipeline router, mounted at
-// /api/pipeline. Mirrors require-moderator.test.ts: express app assembled in
-// beforeAll, the real router mounted, Prisma faked with vi.mock.
-
-// Secrets/env for user + admin tokens, redis-free rate limiting
-
-type Row = Record<string, unknown>;
-type Where = Record<string, unknown> | undefined;
-type Args = { where?: Where; data?: Row; orderBy?: unknown };
-
-type ModelName =
-    | 'organizationMembership'
-    | 'hiringPipeline'
-    | 'recruitmentStage'
-    | 'opportunityApplication'
-    | 'opportunity'
-    | 'user';
-
-const MODELS: ModelName[] = [
-    'organizationMembership',
-    'hiringPipeline',
-    'recruitmentStage',
-    'opportunityApplication',
-    'opportunity',
-    'user',
-];
-
-const db: Record<ModelName, Row[]> = MODELS.reduce(
-    (acc, name) => ({ ...acc, [name]: [] }),
-    {} as Record<ModelName, Row[]>,
-);
-
-let seq = 0;
-const nextId = (prefix: string): string => `${prefix}-${(seq += 1)}`;
-
-function matches(row: Row, where: Where): boolean {
-    if (!where) return true;
-    for (const [key, expected] of Object.entries(where)) {
-        const actual = row[key];
-        if (expected === null) {
-            if (actual !== null && actual !== undefined) return false;
-            continue;
-        }
-        if (expected && typeof expected === 'object' && !Array.isArray(expected)) {
-            const op = expected as Record<string, unknown>;
-            if ('in' in op) {
-                if (!Array.isArray(op.in) || !op.in.includes(actual)) return false;
-                continue;
-            }
-            if ('notIn' in op) {
-                if (Array.isArray(op.notIn) && op.notIn.includes(actual)) return false;
-                continue;
-            }
-            if ('not' in op) {
-                if (matches(row, { [key]: op.not })) return false;
-                continue;
-            }
-            if ('contains' in op) {
-                if (!String(actual ?? '').toLowerCase().includes(String(op.contains).toLowerCase())) return false;
-                continue;
-            }
-            return false;
-        }
-        if (actual !== expected) return false;
-    }
-    return true;
-}
-
-interface MockModel {
-    findMany: ReturnType<typeof vi.fn>;
-    findFirst: ReturnType<typeof vi.fn>;
-    findUnique: ReturnType<typeof vi.fn>;
-    count: ReturnType<typeof vi.fn>;
-    create: ReturnType<typeof vi.fn>;
-    createMany: ReturnType<typeof vi.fn>;
-    update: ReturnType<typeof vi.fn>;
-    updateMany: ReturnType<typeof vi.fn>;
-    delete: ReturnType<typeof vi.fn>;
-    deleteMany: ReturnType<typeof vi.fn>;
-    upsert: ReturnType<typeof vi.fn>;
-}
-
-function buildModel(name: ModelName): MockModel {
-    const rows = db[name];
-    return {
-        findMany: vi.fn(async (args: Args = {}) => rows.filter((r) => matches(r, args.where))),
-        findFirst: vi.fn(async (args: Args = {}) => rows.find((r) => matches(r, args.where)) ?? null),
-        findUnique: vi.fn(async (args: Args = {}) => rows.find((r) => matches(r, args.where)) ?? null),
-        count: vi.fn(async (args: Args = {}) => rows.filter((r) => matches(r, args.where)).length),
-        create: vi.fn(async (args: Args) => {
-            const row: Row = { id: nextId(name), ...(args.data ?? {}) };
-            rows.push(row);
-            return row;
-        }),
-        createMany: vi.fn(async (args: { data: Row[] }) => {
-            for (const data of args.data) rows.push({ id: nextId(name), ...data });
-            return { count: args.data.length };
-        }),
-        update: vi.fn(async (args: Args) => {
-            const row = rows.find((r) => matches(r, args.where));
-            if (!row) return null;
-            Object.assign(row, args.data ?? {});
-            return row;
-        }),
-        updateMany: vi.fn(async (args: Args) => {
-            let n = 0;
-            for (const row of rows) {
-                if (!matches(row, args.where)) continue;
-                Object.assign(row, args.data ?? {});
-                n += 1;
-            }
-            return { count: n };
-        }),
-        delete: vi.fn(async (args: Args) => {
-            const idx = rows.findIndex((r) => matches(r, args.where));
-            return idx === -1 ? null : rows.splice(idx, 1)[0];
-        }),
-        deleteMany: vi.fn(async (args: Args = {}) => {
-            const before = rows.length;
-            for (let i = rows.length - 1; i >= 0; i -= 1) {
-                if (matches(rows[i], args.where)) rows.splice(i, 1);
-            }
-            return { count: before - rows.length };
-        }),
-        // Upsert on the composite unique ([userId, opportunityId]).
-        upsert: vi.fn(async (args: { where: Row; create: Row; update?: Row }) => {
-            const existing = rows.find((r) => matches(r, args.where));
-            if (existing) {
-                Object.assign(existing, args.update ?? {});
-                return existing;
-            }
-            const row: Row = { id: nextId(name), ...args.create };
-            rows.push(row);
-            return row;
-        }),
-    };
-}
-
-interface PrismaMock extends Record<ModelName, MockModel> {
-    $transaction: ReturnType<typeof vi.fn>;
-    $queryRaw: ReturnType<typeof vi.fn>;
-}
-
-const prismaMock: PrismaMock = {
-    organizationMembership: buildModel('organizationMembership'),
-    hiringPipeline: buildModel('hiringPipeline'),
-    recruitmentStage: buildModel('recruitmentStage'),
-    opportunityApplication: buildModel('opportunityApplication'),
-    opportunity: buildModel('opportunity'),
-    user: buildModel('user'),
-    // Both Prisma transaction shapes, so either implementation style works.
-    $transaction: vi.fn(async (arg: unknown) =>
-        typeof arg === 'function' ? (arg as (tx: PrismaMock) => unknown)(prismaMock) : arg,
-    ),
-    $queryRaw: vi.fn(async () => []),
-};
+import { db, ORG_A, ORG_B, prismaMock, resetPrismaMock, TEMPLATE_ID } from './helpers/pipelineFixtures';
 
 vi.mock('@fresherflow/database', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@fresherflow/database')>();
@@ -171,15 +15,20 @@ vi.mock('../infrastructure/database/prisma', () => ({
     prisma: prismaMock,
 }));
 
+
+// HTTP tests for the Phase 12 ATS / Hiring Pipeline router, mounted at
+// /api/pipeline. Mirrors require-moderator.test.ts: express app assembled in
+// beforeAll, the real router mounted, Prisma faked with vi.mock.
+
+// Secrets/env for user + admin tokens, redis-free rate limiting
+
+
+
 // ---------------------------------------------------------------------------
 // App wiring + identity fixtures
 // ---------------------------------------------------------------------------
 
 let app: express.Application;
-
-const ORG_A = 'org-a';
-const ORG_B = 'org-b';
-const TEMPLATE_ID = 'pipeline-template';
 
 const MEMBER_A = 'user-member-a'; // ADMIN in ORG_A, so ownership is the only thing under test
 const OUTSIDER = 'user-outsider'; // no membership anywhere
@@ -320,13 +169,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-    for (const name of MODELS) db[name].length = 0;
-    seq = 0;
-    for (const name of MODELS) {
-        for (const fn of Object.values(prismaMock[name])) fn.mockClear();
-    }
-    prismaMock.$transaction.mockClear();
-    prismaMock.$queryRaw.mockClear();
+    resetPrismaMock();
     seedWorld();
 });
 

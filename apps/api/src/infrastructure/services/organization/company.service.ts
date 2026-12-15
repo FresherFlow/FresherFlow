@@ -4,47 +4,6 @@ import { slugify } from '@fresherflow/utils';
 
 export class CompanyService {
     /**
-     * Get company profile by slug using Opportunity metadata
-     */
-    static async getCompanyBySlug(slug: string) {
-        const opportunities = await prisma.opportunity.findMany({
-            where: {
-                status: OpportunityStatus.PUBLISHED,
-                deletedAt: null
-            },
-            select: {
-                company: true,
-                companyWebsite: true,
-                companyLogoUrl: true,
-                expiresAt: true,
-                postedAt: true
-            },
-            take: 200
-        });
-
-        const matchingOpp = opportunities.find((o) => slugify(o.company) === slug);
-        if (!matchingOpp) return null;
-
-        const companyName = matchingOpp.company;
-        const activeJobsCount = opportunities.filter((o) => 
-            o.company.toLowerCase() === companyName.toLowerCase() &&
-            (!o.expiresAt || new Date(o.expiresAt) > new Date())
-        ).length;
-
-        return {
-            name: companyName,
-            slug,
-            website: matchingOpp.companyWebsite,
-            logo: matchingOpp.companyLogoUrl,
-            stats: {
-                activeJobs: activeJobsCount,
-                totalJobs: opportunities.filter((o) => o.company.toLowerCase() === companyName.toLowerCase()).length,
-                freshersScore: 85
-            }
-        };
-    }
-
-    /**
      * Get company profile and basic stats by name
      */
     static async getCompanyProfile(name: string) {

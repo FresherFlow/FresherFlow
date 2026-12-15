@@ -1,293 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecruitmentStageKind } from './helpers/dbEnums';
-import { ApplicationStage } from '@fresherflow/types';
-
-// Unit tests for the Phase 12 ATS / Hiring Pipeline service layer. No HTTP here —
-// the route suite owns the HTTP surface.
-//
-// The service reads Prisma through `src/infrastructure/database/prisma`, which
-// itself re-exports `@fresherflow/database`. Mocking the database package covers
-// BOTH import shapes, so the test does not depend on which one the service picks.
-// The local barrel is mocked too, for the same reason.
-
-type Row = Record<string, unknown>;
-type Where = Record<string, unknown> | undefined;
-type Args = { where?: Where; data?: Row; orderBy?: unknown; select?: unknown; include?: unknown };
-
-type ModelName =
-    | 'organizationMembership'
-    | 'hiringPipeline'
-    | 'recruitmentStage'
-    | 'opportunityApplication'
-    | 'opportunity'
-    | 'user';
-
-const MODELS: ModelName[] = [
-    'organizationMembership',
-    'hiringPipeline',
-    'recruitmentStage',
-    'opportunityApplication',
-    'opportunity',
-    'user',
-];
-
-/** Row bag per model; wiped in beforeEach so no fixture leaks between blocks. */
-const db: Record<ModelName, Row[]> = MODELS.reduce(
-    (acc, name) => ({ ...acc, [name]: [] }),
-    {} as Record<ModelName, Row[]>,
-);
-
-let seq = 0;
-const nextId = (prefix: string): string => `${prefix}-${(seq += 1)}`;
-
-/**
- * Minimal Prisma `where` matcher: equality plus the operators the service
- * realistically uses. Enough to assert behaviour without pinning the exact
- * query object the implementation builds. An unrecognised operator shape
- * returns false on purpose, so a surprising query surfaces as a real failure
- * instead of a silent pass.
- */
-function matches(row: Row, where: Where): boolean {
-    if (!where) return true;
-    for (const [key, expected] of Object.entries(where)) {
-        // `OR` is a top-level boolean combinator, not a column comparison, and
-        // the board query relies on it. Handled before the generic object branch
-        // so it is not mistaken for an operator object.
-        if (key === 'OR' && Array.isArray(expected)) {
-            if (!expected.some((clause) => matches(row, clause as Where))) return false;
-            continue;
-        }
-        if (key === 'AND' && Array.isArray(expected)) {
-            if (!expected.every((clause) => matches(row, clause as Where))) return false;
-            continue;
-        }
-        // Compound unique keys arrive nested, e.g. an upsert on
-        // `where: { userId_opportunityId: { userId, opportunityId } }`. Flatten so
-        // the columns are compared individually instead of against a missing
-        // `userId_opportunityId` property.
-        const isOperatorObject =
-            expected &&
-            typeof expected === 'object' &&
-            !Array.isArray(expected) &&
-            ['in', 'notIn', 'not', 'contains', 'equals'].some((op) => op in (expected as object));
-        if (expected && typeof expected === 'object' && !Array.isArray(expected) && !isOperatorObject) {
-            if (!matches(row, expected as Where)) return false;
-            continue;
-        }
-        const actual = row[key];
-        if (expected === null) {
-            if (actual !== null && actual !== undefined) return false;
-            continue;
-        }
-        if (expected && typeof expected === 'object' && !Array.isArray(expected)) {
-            const op = expected as Record<string, unknown>;
-            if ('in' in op) {
-                if (!Array.isArray(op.in) || !op.in.includes(actual)) return false;
-                continue;
-            }
-            if ('notIn' in op) {
-                if (Array.isArray(op.notIn) && op.notIn.includes(actual)) return false;
-                continue;
-            }
-            if ('not' in op) {
-                if (matches(row, { [key]: op.not })) return false;
-                continue;
-            }
-            if ('contains' in op) {
-                if (!String(actual ?? '').toLowerCase().includes(String(op.contains).toLowerCase())) return false;
-                continue;
-            }
-            return false;
-        }
-        if (actual !== expected) return false;
-    }
-    return true;
-}
-
-function compare(a: Row, b: Row, spec?: unknown): number {
-    if (!spec) return 0;
-    for (const entry of (Array.isArray(spec) ? spec : [spec]) as Array<Record<string, 'asc' | 'desc'>>) {
-        for (const [key, dir] of Object.entries(entry)) {
-            if (a[key] === b[key]) continue;
-            const cmp = (a[key] as number) < (b[key] as number) ? -1 : 1;
-            return dir === 'desc' ? -cmp : cmp;
-        }
-    }
-    return 0;
-}
-
-interface MockModel {
-    findMany: ReturnType<typeof vi.fn>;
-    findFirst: ReturnType<typeof vi.fn>;
-    findUnique: ReturnType<typeof vi.fn>;
-    findUniqueOrThrow: ReturnType<typeof vi.fn>;
-    count: ReturnType<typeof vi.fn>;
-    create: ReturnType<typeof vi.fn>;
-    createMany: ReturnType<typeof vi.fn>;
-    update: ReturnType<typeof vi.fn>;
-    updateMany: ReturnType<typeof vi.fn>;
-    delete: ReturnType<typeof vi.fn>;
-    deleteMany: ReturnType<typeof vi.fn>;
-    upsert: ReturnType<typeof vi.fn>;
-}
-
-/**
- * Hydrates a row for an `include`/`select` request.
- *
- * WHY the mock needs this: the service reads `pipeline.stages` and
- * `application.currentStage`, which Prisma materialises from `include`. Without
- * it those properties are `undefined` and the test fails on the mock rather
- * than on the behaviour under test. Only the relations the service actually
- * traverses are resolved; anything else is returned untouched.
- */
-function hydrate(row: Row | null, args: Args): Row | null {
-    if (!row) return null;
-    const include = args.include as Record<string, any> | undefined;
-    if (!include) return row;
-
-    const out: Row = { ...row };
-    if (include.stages) {
-        out.stages = db.recruitmentStage
-            .filter((s) => s.pipelineId === row.id)
-            .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0));
-    }
-    if (include.currentStage) {
-        out.currentStage = row.currentStageId
-            ? db.recruitmentStage.find((s) => s.id === row.currentStageId) ?? null
-            : null;
-    }
-    if (include.user) {
-        out.user = db.user.find((u) => u.id === row.userId) ?? null;
-    }
-    if (include.opportunity) {
-        out.opportunity = db.opportunity.find((o) => o.id === row.opportunityId) ?? null;
-    }
-    return out;
-}
-
-/** Applies Prisma's `skip`/`take` window, which the service relies on for paging. */
-function applyWindow<T>(rows: T[], args: Args): T[] {
-    const skip = Number(args.skip ?? 0);
-    const take = args.take === undefined ? undefined : Number(args.take);
-    const sliced = rows.slice(skip);
-    return take === undefined ? sliced : sliced.slice(0, take);
-}
-
-function buildModel(name: ModelName): MockModel {
-    const rows = db[name];
-    return {
-        findMany: vi.fn(async (args: Args = {}) =>
-            applyWindow(
-                rows.filter((r) => matches(r, args.where)).sort((a, b) => compare(a, b, args.orderBy)),
-                args
-            ).map((r) => hydrate(r, args))
-        ),
-        findFirst: vi.fn(async (args: Args = {}) => {
-            const found = rows
-                .filter((r) => matches(r, args.where))
-                .sort((a, b) => compare(a, b, args.orderBy))[0];
-            return hydrate(found ?? null, args);
-        }),
-        findUnique: vi.fn(async (args: Args = {}) =>
-            hydrate(rows.find((r) => matches(r, args.where)) ?? null, args)
-        ),
-        findUniqueOrThrow: vi.fn(async (args: Args = {}) => {
-            const row = rows.find((r) => matches(r, args.where));
-            if (!row) throw new Error(`MockModel ${name}: no row for ${JSON.stringify(args.where)}`);
-            return row;
-        }),
-        count: vi.fn(async (args: Args = {}) => rows.filter((r) => matches(r, args.where)).length),
-        create: vi.fn(async (args: Args) => {
-            const data = (args.data ?? {}) as Row;
-            // Nested writes. The service creates stages through
-            // `hiringPipeline.create({ data: { stages: { create: [...] } } })`
-            // rather than a second top-level call, so a mock that ignores the
-            // nested key leaves the pipeline with no stages at all. Resolving it
-            // here keeps the test asserting on real rows.
-            const { stages, ...columns } = data as Row & { stages?: { create: Row[] } };
-            const row: Row = { id: nextId(name), ...columns };
-            rows.push(row);
-            if (stages && typeof stages === 'object') {
-                for (const spec of stages.create ?? []) {
-                    db.recruitmentStage.push({
-                        id: nextId('recruitmentStage'),
-                        pipelineId: row.id,
-                        ...spec,
-                    });
-                }
-            }
-            return row;
-        }),
-        createMany: vi.fn(async (args: { data: Row[] }) => {
-            for (const data of args.data) rows.push({ id: nextId(name), ...data });
-            return { count: args.data.length };
-        }),
-        update: vi.fn(async (args: Args) => {
-            const row = rows.find((r) => matches(r, args.where));
-            if (!row) return null;
-            Object.assign(row, args.data ?? {});
-            return row;
-        }),
-        updateMany: vi.fn(async (args: Args) => {
-            let n = 0;
-            for (const row of rows) {
-                if (!matches(row, args.where)) continue;
-                Object.assign(row, args.data ?? {});
-                n += 1;
-            }
-            return { count: n };
-        }),
-        delete: vi.fn(async (args: Args) => {
-            const idx = rows.findIndex((r) => matches(r, args.where));
-            return idx === -1 ? null : rows.splice(idx, 1)[0];
-        }),
-        deleteMany: vi.fn(async (args: Args = {}) => {
-            const before = rows.length;
-            for (let i = rows.length - 1; i >= 0; i -= 1) {
-                if (matches(rows[i], args.where)) rows.splice(i, 1);
-            }
-            return { count: before - rows.length };
-        }),
-        // Upsert keyed on the composite unique ([userId, opportunityId]) — what
-        // makes candidate application creation idempotent.
-        upsert: vi.fn(async (args: { where: Row; create: Row; update?: Row }) => {
-            const existing = rows.find((r) => matches(r, args.where));
-            if (existing) {
-                Object.assign(existing, args.update ?? {});
-                return existing;
-            }
-            const row: Row = { id: nextId(name), ...args.create };
-            rows.push(row);
-            return row;
-        }),
-    };
-}
-
-interface PrismaMock extends Record<ModelName, MockModel> {
-    $transaction: ReturnType<typeof vi.fn>;
-    $queryRaw: ReturnType<typeof vi.fn>;
-}
-
-const prismaMock: PrismaMock = {
-    organizationMembership: buildModel('organizationMembership'),
-    hiringPipeline: buildModel('hiringPipeline'),
-    recruitmentStage: buildModel('recruitmentStage'),
-    opportunityApplication: buildModel('opportunityApplication'),
-    opportunity: buildModel('opportunity'),
-    user: buildModel('user'),
-    // Supports both Prisma transaction shapes: interactive `fn(tx)` and the
-    // batched `[op, op]` form, so either implementation style still works.
-    // The batched form MUST be awaited through Promise.all — returning the array
-    // hands the caller an array of pending promises, so destructuring it yields
-    // promises where results are expected.
-    $transaction: vi.fn(async (arg: unknown) => {
-        if (typeof arg === 'function') {
-            return (arg as (tx: PrismaMock) => unknown)(prismaMock);
-        }
-        return Promise.all(arg as unknown[]);
-    }),
-    $queryRaw: vi.fn(async () => []),
-};
+import { db, ORG_A, ORG_B, prismaMock, resetPrismaMock, TEMPLATE_ID } from './helpers/pipelineFixtures';
+import type { Row } from './helpers/pipelineFixtures';
 
 vi.mock('@fresherflow/database', async (importOriginal) => {
     const actual = await importOriginal<typeof import('@fresherflow/database')>();
@@ -298,6 +12,18 @@ vi.mock('../infrastructure/database/prisma', () => ({
     default: prismaMock,
     prisma: prismaMock,
 }));
+
+import { ApplicationStage } from '@fresherflow/types';
+
+// Unit tests for the Phase 12 ATS / Hiring Pipeline service layer. No HTTP here —
+// the route suite owns the HTTP surface.
+//
+// The service reads Prisma through `src/infrastructure/database/prisma`, which
+// itself re-exports `@fresherflow/database`. Mocking the database package covers
+// BOTH import shapes, so the test does not depend on which one the service picks.
+// The local barrel is mocked too, for the same reason.
+
+
 
 // ---------------------------------------------------------------------------
 // Fixtures — rebuilt from scratch in every beforeEach, never shared
@@ -346,10 +72,6 @@ interface PipelineServiceShape {
 }
 
 let PipelineService: PipelineServiceShape;
-
-const TEMPLATE_ID = 'pipeline-template';
-const ORG_A = 'org-a';
-const ORG_B = 'org-b';
 
 function seedTemplatePipeline(): void {
     db.hiringPipeline.push({
@@ -419,13 +141,7 @@ async function statusOf(p: Promise<unknown>): Promise<number> {
 }
 
 beforeEach(async () => {
-    for (const name of MODELS) db[name].length = 0;
-    seq = 0;
-    for (const name of MODELS) {
-        for (const fn of Object.values(prismaMock[name])) fn.mockClear();
-    }
-    prismaMock.$transaction.mockClear();
-    prismaMock.$queryRaw.mockClear();
+    resetPrismaMock();
 
     if (!PipelineService) {
         const mod = await import('../infrastructure/services/organization/pipeline.service');
@@ -559,6 +275,12 @@ describe('PipelineService template protection', () => {
 // ---------------------------------------------------------------------------
 
 describe('PipelineService.deleteStage', () => {
+    it('rejects an unknown stage with 404', async () => {
+        seedOrgPipeline('pipe-a', ORG_A, false);
+
+        expect(await statusOf(PipelineService.deleteStage('stage-missing'))).toBe(404);
+    });
+
     it('refuses with 409 while applications are still on the stage', async () => {
         seedOrgPipeline('pipe-a', ORG_A, false);
         db.opportunityApplication.push({
@@ -572,6 +294,27 @@ describe('PipelineService.deleteStage', () => {
         expect(db.recruitmentStage.find((s) => s.id === 'pipe-a-s1')).toBeDefined();
     });
 
+    it('force-delete nulls held candidates instead of refusing', async () => {
+        seedOrgPipeline('pipe-a', ORG_A, false);
+        db.opportunityApplication.push({
+            id: 'app-held',
+            userId: 'user-1',
+            opportunityId: 'opp-1',
+            currentStageId: 'pipe-a-s1',
+            currentStageKind: RecruitmentStageKind.SCREENING,
+            stageEnteredAt: new Date('2026-04-01T00:00:00.000Z'),
+        });
+
+        await (PipelineService.deleteStage as (id: string, opts?: { force?: boolean }) => Promise<unknown>)('pipe-a-s1', { force: true });
+
+        expect(db.recruitmentStage.find((s) => s.id === 'pipe-a-s1')).toBeUndefined();
+        expect(db.opportunityApplication.find((a) => a.id === 'app-held')).toMatchObject({
+            currentStageId: null,
+            currentStageKind: null,
+            stageEnteredAt: null,
+        });
+    });
+
     it('succeeds when no application references the stage', async () => {
         seedOrgPipeline('pipe-a', ORG_A, false);
 
@@ -579,6 +322,137 @@ describe('PipelineService.deleteStage', () => {
 
         expect(db.recruitmentStage.find((s) => s.id === 'pipe-a-s1')).toBeUndefined();
         expect(db.recruitmentStage.find((s) => s.id === 'pipe-a-s2')).toBeDefined();
+    });
+});
+
+describe('PipelineService.addStage', () => {
+    it('appends at last order + 1 with trimmed name and floored expectedDays, returning the updated pipeline', async () => {
+        seedOrgPipeline('pipe-a', ORG_A, false);
+
+        const result = await PipelineService.addStage('pipe-a', {
+            kind: RecruitmentStageKind.OFFER,
+            name: '  Offer  ',
+            expectedDays: 2.9,
+        });
+
+        const created = db.recruitmentStage.find((s) => s.name === 'Offer');
+        expect(created).toMatchObject({ pipelineId: 'pipe-a', kind: RecruitmentStageKind.OFFER, order: 3, expectedDays: 2 });
+        expect(result.stages).toHaveLength(3);
+        expect(result.stages[2]).toMatchObject({ name: 'Offer', order: 3 });
+    });
+
+    it('starts at order 1 for a pipeline with no stages yet', async () => {
+        db.hiringPipeline.push({
+            id: 'pipe-empty',
+            organizationId: ORG_A,
+            name: 'Empty',
+            isDefault: false,
+            isTemplate: false,
+            createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        });
+
+        await PipelineService.addStage('pipe-empty', { kind: RecruitmentStageKind.SCREENING, name: 'Applied' });
+
+        expect(db.recruitmentStage.find((s) => s.pipelineId === 'pipe-empty')).toMatchObject({ order: 1, expectedDays: null });
+    });
+
+    it('normalizes a negative expectedDays to null', async () => {
+        seedOrgPipeline('pipe-a', ORG_A, false);
+
+        await PipelineService.addStage('pipe-a', { kind: RecruitmentStageKind.OFFER, name: 'Offer', expectedDays: -5 });
+
+        expect(db.recruitmentStage.find((s) => s.name === 'Offer')?.expectedDays).toBeNull();
+    });
+
+    it('rejects an unknown pipeline with 404 and a template pipeline with 403', async () => {
+        seedTemplatePipeline();
+
+        expect(await statusOf(PipelineService.addStage('pipe-missing', { kind: RecruitmentStageKind.OFFER, name: 'X' }))).toBe(404);
+        expect(await statusOf(PipelineService.addStage(TEMPLATE_ID, { kind: RecruitmentStageKind.OFFER, name: 'X' }))).toBe(403);
+    });
+
+    it('throws 404 when the pipeline vanishes between create and re-read', async () => {
+        seedOrgPipeline('pipe-a', ORG_A, false);
+        const pipelineRow = db.hiringPipeline.find((p) => p.id === 'pipe-a')!;
+        prismaMock.hiringPipeline.findUnique
+            .mockResolvedValueOnce({ ...pipelineRow, stages: db.recruitmentStage.filter((s) => s.pipelineId === 'pipe-a') })
+            .mockResolvedValueOnce(null);
+
+        expect(await statusOf(PipelineService.addStage('pipe-a', { kind: RecruitmentStageKind.OFFER, name: 'Offer' }))).toBe(404);
+        // The stage was still created before the re-read failed.
+        expect(db.recruitmentStage.find((s) => s.name === 'Offer')).toBeDefined();
+    });
+
+    it('rejects a blank stage name with 400', async () => {
+        seedOrgPipeline('pipe-a', ORG_A, false);
+
+        expect(await statusOf(PipelineService.addStage('pipe-a', { kind: RecruitmentStageKind.OFFER, name: '   ' }))).toBe(400);
+        expect(db.recruitmentStage).toHaveLength(2);
+    });
+});
+
+describe('PipelineService.updateStage', () => {
+    it('patches only the provided fields (name trimmed, expectedDays floored)', async () => {
+        seedOrgPipeline('pipe-a', ORG_A, false);
+
+        const updated = await PipelineService.updateStage('pipe-a-s1', { name: '  Applied v2 ', expectedDays: 3.7 });
+
+        expect(updated).toMatchObject({ id: 'pipe-a-s1', name: 'Applied v2', expectedDays: 3 });
+    });
+
+    it('stores kind changes and null expectedDays clearing', async () => {
+        seedOrgPipeline('pipe-a', ORG_A, false);
+
+        const updated = await PipelineService.updateStage(
+            'pipe-a-s2',
+            { kind: RecruitmentStageKind.ASSESSMENT, expectedDays: null } as never,
+        );
+
+        expect(updated).toMatchObject({ kind: RecruitmentStageKind.ASSESSMENT, expectedDays: null });
+    });
+
+    it('patches name only, leaving expectedDays untouched when omitted', async () => {
+        seedOrgPipeline('pipe-a', ORG_A, false);
+
+        const updated = await PipelineService.updateStage('pipe-a-s2', { name: 'Interview v2' });
+
+        expect(updated).toMatchObject({ id: 'pipe-a-s2', name: 'Interview v2', expectedDays: 3 });
+    });
+
+    it('still updates a stage whose pipeline row is gone (template check tolerates null)', async () => {
+        seedOrgPipeline('pipe-a', ORG_A, false);
+        db.recruitmentStage.push({
+            id: 'stage-orphan',
+            pipelineId: 'pipe-gone',
+            kind: RecruitmentStageKind.SCREENING,
+            name: 'Orphan',
+            order: 1,
+            expectedDays: null,
+        });
+
+        const updated = await PipelineService.updateStage('stage-orphan', { name: 'Orphan v2' });
+
+        expect(updated.name).toBe('Orphan v2');
+    });
+
+    it('rejects an unknown stage with 404', async () => {
+        seedOrgPipeline('pipe-a', ORG_A, false);
+
+        expect(await statusOf(PipelineService.updateStage('stage-missing', { name: 'X' }))).toBe(404);
+    });
+
+    it('Fix: refuse to update a stage of the platform template pipeline with 403', async () => {
+        seedTemplatePipeline();
+
+        expect(await statusOf(PipelineService.updateStage('stage-screen', { name: 'Renamed' }))).toBe(403);
+        expect(db.recruitmentStage.find((s) => s.id === 'stage-screen')?.name).toBe(RecruitmentStageKind.SCREENING);
+    });
+
+    it('Fix: refuse to delete a stage of the platform template pipeline with 403', async () => {
+        seedTemplatePipeline();
+
+        expect(await statusOf(PipelineService.deleteStage('stage-screen'))).toBe(403);
+        expect(db.recruitmentStage.find((s) => s.id === 'stage-screen')).toBeDefined();
     });
 });
 
@@ -607,6 +481,35 @@ describe('PipelineService.reorderStages', () => {
 
         expect(db.recruitmentStage.find((s) => s.id === 'pipe-a-s2')?.order).toBe(1);
         expect(db.recruitmentStage.find((s) => s.id === 'pipe-a-s1')?.order).toBe(2);
+    });
+
+    it('rejects an unknown pipeline with 404', async () => {
+        seedOrgPipeline('pipe-a', ORG_A, false);
+
+        expect(await statusOf(PipelineService.reorderStages('pipe-missing', ['pipe-a-s1']))).toBe(404);
+    });
+
+    it('refuses to reorder the platform template with 403', async () => {
+        seedTemplatePipeline();
+
+        expect(
+            await statusOf(PipelineService.reorderStages(TEMPLATE_ID, ['stage-assess', 'stage-screen', 'stage-interview', 'stage-offer', 'stage-onboard'])),
+        ).toBe(403);
+    });
+
+    it('rejects an empty or non-array stage list with 400', async () => {
+        seedOrgPipeline('pipe-a', ORG_A, false);
+
+        expect(await statusOf(PipelineService.reorderStages('pipe-a', []))).toBe(400);
+        expect(await statusOf(PipelineService.reorderStages('pipe-a', null as never))).toBe(400);
+        expect(db.recruitmentStage.find((s) => s.id === 'pipe-a-s1')?.order).toBe(1);
+    });
+
+    it('rejects a duplicated stage id list with 400', async () => {
+        seedOrgPipeline('pipe-a', ORG_A, false);
+
+        expect(await statusOf(PipelineService.reorderStages('pipe-a', ['pipe-a-s1', 'pipe-a-s1']))).toBe(400);
+        expect(db.recruitmentStage.find((s) => s.id === 'pipe-a-s1')?.order).toBe(1);
     });
 });
 
@@ -778,5 +681,76 @@ describe('PipelineService.boardForOpportunity', () => {
         const byStage = new Map(board.columns.map((c) => [String(c.stage.id), c.applications.map((a) => a.id)]));
         expect(byStage.get('pipe-a-s1')).toEqual(['app-1', 'app-2']);
         expect(byStage.get('pipe-a-s2')).toEqual(['app-3']);
+    });
+
+    it('leads with a synthetic Not placed column for candidates with no stage', async () => {
+        seedOrgPipeline('pipe-a', ORG_A, false);
+        db.opportunity.push({ id: 'opp-1', pipelineId: 'pipe-a', organizationId: ORG_A });
+        db.opportunityApplication.push(
+            { id: 'app-placed', userId: 'u1', opportunityId: 'opp-1', currentStageId: 'pipe-a-s1' },
+            { id: 'app-unplaced', userId: 'u2', opportunityId: 'opp-1', currentStageId: null },
+        );
+
+        const board = await PipelineService.boardForOpportunity('opp-1');
+
+        expect(board.columns).toHaveLength(3);
+        expect(board.columns[0].stage).toMatchObject({ id: '', name: 'Not placed', order: 0 });
+        expect(board.columns[0].stage.kind).toBe(RecruitmentStageKind.OTHER);
+        expect(board.columns[0].applications.map((a) => a.id)).toEqual(['app-unplaced']);
+        expect(board.columns[1].stage.id).toBe('pipe-a-s1');
+    });
+
+    it('rejects with 404 when the opportunity does not exist', async () => {
+        seedOrgPipeline('pipe-a', ORG_A, false);
+
+        expect(await statusOf(PipelineService.boardForOpportunity('opp-missing'))).toBe(404);
+    });
+});
+
+describe('PipelineService.boardForPipeline', () => {
+    it('groups every application on the pipeline regardless of opportunity', async () => {
+        seedOrgPipeline('pipe-a', ORG_A, false);
+        seedOrgPipeline('pipe-b', ORG_B, false);
+        db.opportunityApplication.push(
+            { id: 'app-1', userId: 'u1', opportunityId: 'opp-1', currentStageId: 'pipe-a-s1' },
+            { id: 'app-2', userId: 'u2', opportunityId: 'opp-2', currentStageId: 'pipe-a-s2' },
+            { id: 'app-other', userId: 'u3', opportunityId: 'opp-3', currentStageId: 'pipe-b-s1' },
+        );
+
+        const board = await PipelineService.boardForPipeline('pipe-a');
+
+        expect(board.pipeline.id).toBe('pipe-a');
+        const placed = board.columns.flatMap((c) => c.applications.map((a) => a.id));
+        expect(placed).toEqual(expect.arrayContaining(['app-1', 'app-2']));
+        expect(placed).not.toContain('app-other');
+    });
+
+    it('rejects an unknown pipeline with 404', async () => {
+        seedOrgPipeline('pipe-a', ORG_A, false);
+
+        expect(await statusOf(PipelineService.boardForPipeline('pipe-missing'))).toBe(404);
+    });
+
+    it('returns only the synthetic Not placed column for a pipeline with no stages', async () => {
+        db.hiringPipeline.push({
+            id: 'pipe-empty',
+            organizationId: ORG_A,
+            name: 'Empty',
+            isDefault: false,
+            isTemplate: false,
+            createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        });
+        db.opportunityApplication.push({
+            id: 'app-loose',
+            userId: 'u1',
+            opportunityId: 'opp-1',
+            currentStageId: null,
+        });
+
+        const board = await PipelineService.boardForPipeline('pipe-empty');
+
+        expect(board.columns).toHaveLength(1);
+        expect(board.columns[0].stage).toMatchObject({ id: '', name: 'Not placed' });
+        expect(board.columns[0].applications.map((a) => a.id)).toEqual(['app-loose']);
     });
 });

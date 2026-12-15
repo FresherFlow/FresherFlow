@@ -1,5 +1,4 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { ZodError } from 'zod';
 import { requireAuth } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import { AppError } from '../../middleware/errorHandler';
@@ -11,6 +10,7 @@ import {
     addStageSchema,
     createPipelineSchema,
     orgParamsSchema,
+    parseOrThrow,
     pipelineIdParam,
     pipelineParamsSchema,
     reorderStagesSchema,
@@ -51,19 +51,6 @@ const pipelineWriteLimiter = createRateLimiter({
     keyPrefix: 'rl:pipeline:write',
     message: 'Too many pipeline changes. Please try again in a minute.',
 });
-
-/** Parses with a Zod schema and rethrows as the repo's 400 AppError. */
-function parseOrThrow<T>(schema: { parse: (data: unknown) => T }, data: unknown): T {
-    try {
-        return schema.parse(data);
-    } catch (error) {
-        if (error instanceof ZodError) {
-            const messages = error.issues.map((i) => `${i.path.join('.')}: ${i.message}`);
-            throw new AppError(messages.join(', '), 400);
-        }
-        throw error;
-    }
-}
 
 /**
  * Loads the pipeline named in the URL and proves it belongs to the org in the

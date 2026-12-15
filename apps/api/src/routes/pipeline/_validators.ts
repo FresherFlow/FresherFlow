@@ -1,6 +1,7 @@
-import { z } from 'zod';
+import { z, ZodError } from 'zod';
 import { RecruitmentStageKind } from '@fresherflow/database';
 import { ApplicationStage } from '@fresherflow/types';
+import { AppError } from '../../middleware/errorHandler';
 
 /**
  * Zod schemas for the ATS / hiring pipeline surface.
@@ -14,6 +15,19 @@ import { ApplicationStage } from '@fresherflow/types';
  * On the application routes the authz decision (own application vs. org
  * recruiter) must win over payload shape, so those parse inline AFTER authz.
  */
+
+/** Parses with a Zod schema and rethrows as the repo's 400 AppError. */
+export function parseOrThrow<T>(schema: { parse: (data: unknown) => T }, data: unknown): T {
+    try {
+        return schema.parse(data);
+    } catch (error) {
+        if (error instanceof ZodError) {
+            const messages = error.issues.map((i) => `${i.path.join('.')}: ${i.message}`);
+            throw new AppError(messages.join(', '), 400);
+        }
+        throw error;
+    }
+}
 
 /** Path params. Ids are opaque (cuid/uuid) so we only bound length + charset. */
 const idParam = z

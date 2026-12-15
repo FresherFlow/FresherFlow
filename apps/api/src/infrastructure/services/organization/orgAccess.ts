@@ -67,34 +67,3 @@ export async function requireOrgMembership(
     return membership;
 }
 
-/**
- * Every organization the user is an approved member of. Used by candidate-facing
- * reads that have to show several tenants' data at once, so it returns only
- * APPROVED memberships.
- */
-export async function getUserOrgIds(userId: string): Promise<string[]> {
-    const memberships = await prisma.organizationMembership.findMany({
-        where: { userId, status: MembershipStatus.APPROVED },
-        select: { organizationId: true },
-    });
-
-    return memberships.map((m) => m.organizationId);
-}
-
-/**
- * Boolean form of requireOrgMembership for call sites that branch on access
- * instead of failing. Never lets a database error become a false "allowed" —
- * an unexpected error is swallowed and reported as no access.
- */
-export async function hasOrgAccess(
-    userId: string,
-    organizationId: string,
-    opts: { minRole?: OrgRole } = {}
-): Promise<boolean> {
-    try {
-        await requireOrgMembership(userId, organizationId, opts);
-        return true;
-    } catch {
-        return false;
-    }
-}
