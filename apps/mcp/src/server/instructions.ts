@@ -2,20 +2,10 @@ import type { ConnectionIdentity } from '../identity.js';
 
 /**
  * Session instructions (module: instructions).
- * Seam: createFresherFlowMcpServer passes the resolved identity and this
- * request's Apps support; all role/capability wording lives here, behind
- * the one buildInstructions interface.
+ * Seam: createFresherFlowMcpServer passes the resolved identity; all
+ * role/capability wording lives here, behind the one buildInstructions
+ * interface.
  */
-/** Added only for clients that advertised MCP Apps support on this request. */
-const PUBLIC_APP_INSTRUCTION =
-  'When a visual list of jobs helps, call get_jobs first and pass its jobs to show_job_cards; skip it when plain text is enough.';
-const JOB_CARDS_INSTRUCTION = [
-  PUBLIC_APP_INSTRUCTION,
-  'After get_job, pass its job object to show_job_detail for the full view. After get_company_jobs, pass its complete result to show_company.',
-  'After get_my_profile, pass its profile fields to show_profile_form when the user wants to fill or edit their profile visually; right after login with no username/profile yet, pass usernameMissing plus usernameSuggestions you propose from their name or resume. Form submits come back as a chat message — preview with the update tools before saving.',
-  'After submit_opportunity or list_my_submissions, pass only the id to show_submission_result — the server reads the real status; never supply a status yourself.',
-  'Never restate the widget contents in text; the widget is the answer. Ask for more results instead of pasting the widget data.',
-].join('\n');
 
 /**
  * The instructions a client caches with this connection.
@@ -25,10 +15,10 @@ const JOB_CARDS_INSTRUCTION = [
  * live when it is only a draft. The tool list is filtered to match, so these
  * instructions describe tools that are actually registered.
  */
-export function buildInstructions(identity: ConnectionIdentity | null, supportsApps: boolean): string {
+export function buildInstructions(identity: ConnectionIdentity | null): string {
   if (!identity) {
     const base = 'FresherFlow provides public, read-only job discovery without sign-in. Connect a FresherFlow account to submit opportunities or access account and moderator tools. Walk-in drives are dated events at a physical venue, not static jobs: use find_walkins for "near me", a city, a date window or a suitable drive, and get_jobs(type: "walk-in") only for a flat browse. A just-published drive may take about 30 seconds to appear in the public feed.';
-    return supportsApps ? `${base}\n\n${PUBLIC_APP_INSTRUCTION}` : base;
+    return base;
   }
   const moderator = identity.role === 'moderator';
   const who = identity.username ? `@${identity.username}` : identity.displayName;
@@ -67,11 +57,20 @@ export function buildInstructions(identity: ConnectionIdentity | null, supportsA
       if (canWriteListings) {
         roleLines.push('  - update_listing is available for fixing an existing listing. Adding a job is always submit_opportunity — there is no second creation tool.');
       }
-      if (canReview || canApprove) {
+      // Fix: mirror registerModerationTools exactly — review_queue and
+      // reject_submission under reviewSubmissions, approve_submission under
+      // approveSubmissions (tools-registration.ts).
+      if (canReview && canApprove) {
         roleLines.push(
-          canApprove
-            ? '  - review_queue, approve_submission and reject_submission are available. Never approve or reject on your own judgement, and never sweep several rows at once unless asked.'
-            : '  - review_queue and reject_submission are available; approve_submission is not. Never reject on your own judgement, and never sweep several rows at once unless asked.',
+          '  - review_queue, approve_submission and reject_submission are available. Never approve or reject on your own judgement, and never sweep several rows at once unless asked.',
+        );
+      } else if (canReview) {
+        roleLines.push(
+          '  - review_queue and reject_submission are available; approve_submission is not. Never reject on your own judgement, and never sweep several rows at once unless asked.',
+        );
+      } else if (canApprove) {
+        roleLines.push(
+          '  - approve_submission is available. Never approve on your own judgement, and never sweep several rows at once unless asked.',
         );
       }
     }
@@ -97,7 +96,7 @@ export function buildInstructions(identity: ConnectionIdentity | null, supportsA
     'The user’s own FresherFlow account:',
     '  get_my_profile — their education, graduation year, skills, preferred cities and work modes. Call it before a personalised search or an eligibility question; do not ask the user to repeat what the profile already says.',
     '  update_my_profile — partial profile edits (add/remove skills, education, links, preferred city, availability, expected CTC, resume link, relocation). Two-step: the first call only previews changes (requiresConfirmation: true) — show the preview to the user, then repeat the same values with confirm: true. Omitting a field leaves it unchanged; there is no profile creation here (found: false means complete it on FresherFlow first). From an uploaded resume: read the document, extract only stated facts, preview once with everything extracted, confirm, save.',
-    '  Profile first-run order: ask for the resume FIRST (upload or paste) — one document fills everything and beats field-by-field questions or dumping the big form on the user. Extract, preview, confirm, save; then show show_profile_form only to REVIEW the filled profile or fix fields the user flags.',
+    '  Profile first-run order: ask for the resume FIRST (upload or paste) — one document fills everything and beats field-by-field questions or dumping the big form on the user. Extract, preview, confirm, save.',
     '  check_username / claim_username — availability check, then claim the public profile URL (preview first; later changes are cooldown-limited). publish_my_profile — publish the public profile (permanent URL + directory boost), preview-then-confirm; already-published is a no-op here.',
     '  update_my_demographics — government-eligibility fields (DOB, gender, category, PwBD, ex-servicemen, home state) for the signed-in user. Write-only here: pass ONLY values the user stated, never infer them; preview-then-confirm. get_public_profile — view any candidate\'s public profile by username (public allowlist only).',
     '  list_my_projects / add_project / update_project / delete_project — portfolio projects on the signed-in user\'s profile. Writes preview first, then confirm: true. From a resume, add its stated projects one by one.',
@@ -133,5 +132,5 @@ export function buildInstructions(identity: ConnectionIdentity | null, supportsA
   ].join('\n');
 
   const base = [intro, roleBlock, reading, submitting, own, ...(canWriteListings ? [listingWorkflow] : [])].join('\n\n');
-  return supportsApps ? `${base}\n\n${JOB_CARDS_INSTRUCTION}` : base;
+  return base;
 }

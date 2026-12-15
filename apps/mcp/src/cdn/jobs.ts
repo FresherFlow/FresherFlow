@@ -7,6 +7,14 @@
  */
 
 import { fetchCatalogJson, resolveCatalogBase } from './client.js';
+import {
+    FEED_INDEX_TTL_MS,
+    catalogCacheExpiresAt,
+    catalogCacheKey,
+    decideCatalogCacheAction,
+    decideCatalogPendingAction,
+    shouldClearCatalogPending,
+} from './catalogCache.js';
 import { asNullableText, asNumber, asText, asTextList } from '../coerce.js';
 
 export type JobSummary = {
@@ -27,6 +35,16 @@ export type JobSummary = {
     roleFamily: string | null;
     /** Employer-page re-check time when a source provides one; FresherFlow feeds currently carry none. */
     lastCheckedAt: string | null;
+    /** Walk-in venue fields when the feed row carries driveDetails; null otherwise. */
+    city?: string | null;
+    clusterName?: string | null;
+    pincode?: string | null;
+    landmark?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
+    nextDriveAt?: string | null;
+    dates?: string[];
+    coordSource?: 'exact' | 'cluster' | 'none' | null;
     url: string | null;
 };
 
@@ -39,7 +57,7 @@ export type SimilarJob = {
 export type JobsSort = 'newest' | 'closing-soon';
 
 export type JobsQuery = {
-    q?: string; city?: string; company?: string; type?: string;
+    q?: string; city?: string; area?: string; pincode?: string; company?: string; type?: string;
     /** User-facing category, same names as the website hubs. */
     category?: string;
     /** Exact EmploymentType value, e.g. PART_TIME, FREELANCE, FULL_TIME. */
@@ -118,7 +136,6 @@ export type JobsResponse = { jobs: JobSummary[]; total: number; page: number; li
 export type FeedOpportunity = Record<string, unknown>;
 export type FeedSnapshot = { opportunities: FeedOpportunity[] };
 
-const INDEX_TTL_MS = 30_000;
 const MAX_JOB_BYTES = 1024 * 1024;
 
 let cache: { key: string; expiresAt: number; snapshot: FeedSnapshot } | undefined;
@@ -126,16 +143,16 @@ let pendingIndex: { key: string; promise: Promise<FeedSnapshot> } | undefined;
 
 async function loadIndex(baseUrl: string | undefined): Promise<FeedSnapshot> {
     const base = resolveCatalogBase(baseUrl);
-    const key = base.origin;
-    if (cache?.key === key && cache.expiresAt > Date.now()) return cache.snapshot;
-    if (pendingIndex?.key === key) return pendingIndex.promise;
+    const key = catalogCacheKey(base);
+    if (cache && decideCatalogCacheAction({ entry: cache, key, now: Date.now() }) === 'use-fresh') return cache.snapshot;
+    if (pendingIndex && decideCatalogPendingAction({ pending: pendingIndex, key }) === 'use-pending') return pendingIndex.promise;
 
     const promise = fetchIndex(base);
     pendingIndex = { key, promise };
     try {
         return await promise;
     } finally {
-        if (pendingIndex?.promise === promise) pendingIndex = undefined;
+        if (shouldClearCatalogPending(pendingIndex, promise)) pendingIndex = undefined;
     }
 }
 
@@ -143,7 +160,7 @@ async function fetchIndex(base: URL): Promise<FeedSnapshot> {
     const data = await fetchCatalogJson('/feeds/feed-index.json', base) as { opportunities?: unknown };
     if (!data || !Array.isArray(data.opportunities)) throw new Error('Public catalog has an invalid format.');
     const snapshot = { opportunities: data.opportunities as FeedOpportunity[] };
-    cache = { key: base.origin, expiresAt: Date.now() + INDEX_TTL_MS, snapshot };
+    cache = { key: catalogCacheKey(base), expiresAt: catalogCacheExpiresAt(Date.now(), FEED_INDEX_TTL_MS), snapshot };
     return snapshot;
 }
 
@@ -316,10 +333,38 @@ export function comparatorForJobsQuery(query: JobsQuery, tokens: string[]): (a: 
             ? relevanceFirst(tokens)
             : newestFirst;
 }
+/** Walk-in venue fields from a feed row's driveDetails, or nulls when it carries none. */
+export function walkinFieldsOf(item: FeedOpportunity) {
+    const drive = asRecord(item.driveDetails);
+    if (!drive) {
+        return {
+            city: null, clusterName: null, pincode: null, landmark: null,
+            latitude: null, longitude: null, nextDriveAt: null, dates: [] as string[],
+            coordSource: null as 'exact' | 'cluster' | 'none' | null,
+        };
+    }
+    const clusterName = asNullableText(drive.clusterName) ?? asNullableText(drive.techCluster);
+    const latitude = asNumber(drive.latitude);
+    const longitude = asNumber(drive.longitude);
+    return {
+        city: asNullableText(drive.city),
+        clusterName,
+        pincode: asNullableText(drive.pincode),
+        landmark: asNullableText(drive.landmark),
+        latitude,
+        longitude,
+        nextDriveAt: asNullableText(item.nextDriveAt),
+        dates: asTextList(drive.dates),
+        coordSource: (latitude !== null && longitude !== null ? 'exact' : clusterName ? 'cluster' : 'none') as 'exact' | 'cluster' | 'none',
+    };
+}
+
 /** One catalog row as the listing tools return it. */
 export function toJobSummary(item: FeedOpportunity, siteUrl: string, now = Date.now()): JobSummary {
     const slug = asNullableText(item.slug);
     const kind = asText(item.type).toLowerCase();
+    const walkInFields = walkinFieldsOf(item);
+    const isWalkIn = categoriesOf(item).walkIn;
     return {
         id: asText(item.id), slug, title: asText(item.title), company: asText(item.company),
         locations: asTextList(item.locations), employmentTypes: asTextList(item.employmentTypes),
@@ -341,7 +386,8 @@ export function toJobSummary(item: FeedOpportunity, siteUrl: string, now = Date.
         applicationStatus: applicationStatusOf(item, now),
         fresherEligible: fresherEligibleOf(item), roleFamily: deriveRoleFamily(item),
         lastCheckedAt: lastCheckedAtOf(item),
-        url: slug ? `${siteUrl}/jobs/${encodeURIComponent(slug)}` : null,
+        ...walkInFields,
+        url: slug ? (isWalkIn ? `${siteUrl}/drives/walk-in/${encodeURIComponent(slug)}` : `${siteUrl}/jobs/${encodeURIComponent(slug)}`) : null,
     };
 }
 
@@ -363,8 +409,19 @@ export function isLiveOpportunity(item: FeedOpportunity, now: number): boolean {
  * now is explicit so postedWithinDays / closesWithinDays share the
  * caller's snapshot instant and stay testable.
  */
+const CITY_ALIASES: Record<string, string> = {
+    bangalore: 'bengaluru',
+    gurgaon: 'gurugram',
+    secunderabad: 'hyderabad',
+};
+
 export function matchesJobFilters(item: FeedOpportunity, query: JobsQuery, now = Date.now()): boolean {
     const city = query.city?.toLowerCase();
+    const area = query.area?.toLowerCase();
+    const cityVariants = city ? Array.from(new Set([city, CITY_ALIASES[city.trim()] ?? city])) : [];
+    const drive = asRecord(item.driveDetails);
+    const driveCityTexts = [drive?.city, drive?.clusterName, drive?.venueAddress].map((value) => asText(value).toLowerCase());
+    const areaTexts = [drive?.clusterName, drive?.venueAddress, drive?.landmark].map((value) => asText(value).toLowerCase());
     const company = query.company?.toLowerCase();
     const degree = query.degree?.toUpperCase();
     const skill = query.skill?.toLowerCase();
@@ -395,7 +452,10 @@ export function matchesJobFilters(item: FeedOpportunity, query: JobsQuery, now =
     const posted = Date.parse(asText(item.postedAt));
     const closes = Date.parse(asText(item.expiresAt));
     return (tokens.length === 0 || scoreJobQuery(item, tokens) > 0)
-        && (!city || locations.some((value) => value.toLowerCase().includes(city)))
+        && (!city || locations.some((value) => cityVariants.some((variant) => value.toLowerCase().includes(variant)))
+            || driveCityTexts.some((value) => cityVariants.some((variant) => value.includes(variant))))
+        && (!area || areaTexts.some((value) => value.includes(area)))
+        && (!query.pincode || asText(drive?.pincode) === query.pincode)
         // Substring, as this tool documents: "Infosys" should find
         // "Infosys Limited", and "infosys bpo" should find "Infosys".
         && (!company || employer.toLowerCase().includes(company))

@@ -49,9 +49,6 @@ export const TOOL_GROUPS = {
   ],
   moderation: ['review_queue', 'approve_submission', 'reject_submission'],
   listing: ['get_listing', 'update_listing'],
-  // Display-only widget tools: registered only for MCP Apps clients, but
-  // declared here so a duplicate registration still fails at startup.
-  widget: ['show_job_cards', 'show_job_detail', 'show_company', 'show_submission_result', 'show_profile_form'],
 } as const;
 
 export function assertToolSurfaceHasNoDuplicates(): void {

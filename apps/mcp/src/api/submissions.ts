@@ -1,4 +1,4 @@
-import { apiFetch, ApiHttpError, jsonHeaders } from '../http/client.js';
+import { apiFetch, jsonHeaders } from '../http/client.js';
 import { asNonBlankText } from '../coerce.js';
 import { buildQueryString } from '../http/queryString.js';
 import { SubmitOpportunityInput, SubmitOpportunityOutput } from '../schemas.js';
@@ -16,10 +16,13 @@ import { SubmitOpportunityInput, SubmitOpportunityOutput } from '../schemas.js';
 // ─── submit_opportunity ──────────────────────────────────────────────────────
 
 /**
- * Submit an opportunity. The API decides the outcome from the caller's role:
- * a moderator's submission is published, every other account's is a DRAFT.
+ * The mcp-submit wire body for one submission input, exactly as
+ * submitOpportunity sent it inline: title/companyName/jobUrl always,
+ * most fields only when truthy, experienceMin/Max and applicationDetails
+ * only when not undefined, salaryMin/Max when neither undefined nor null.
+ * Values are assigned as-is; unknown input keys never reach the body.
  */
-export async function submitOpportunity(input: SubmitOpportunityInput): Promise<SubmitOpportunityOutput> {
+export function toSubmitOpportunityBody(input: SubmitOpportunityInput): Record<string, unknown> {
     const body: Record<string, unknown> = {
         title: input.title,
         companyName: input.companyName,
@@ -62,6 +65,21 @@ export async function submitOpportunity(input: SubmitOpportunityInput): Promise<
     if (input.reportingTime) body.reportingTime = input.reportingTime;
     if (input.applicationDetails !== undefined) body.applicationDetails = input.applicationDetails;
     if (input.expiresAt) body.expiresAt = input.expiresAt;
+    if (input.venueCity) body.venueCity = input.venueCity;
+    if (input.venueArea) body.venueArea = input.venueArea;
+    if (input.pincode) body.pincode = input.pincode;
+    if (input.landmark) body.landmark = input.landmark;
+    if (input.latitude !== undefined) body.latitude = input.latitude;
+    if (input.longitude !== undefined) body.longitude = input.longitude;
+    return body;
+}
+
+/**
+ * Submit an opportunity. The API decides the outcome from the caller's role:
+ * a moderator's submission is published, every other account's is a DRAFT.
+ */
+export async function submitOpportunity(input: SubmitOpportunityInput): Promise<SubmitOpportunityOutput> {
+    const body = toSubmitOpportunityBody(input);
 
     const data = await apiFetch<SubmitOpportunityOutput>('/api/opportunities/mcp-submit', {
         method: 'POST',
@@ -151,35 +169,6 @@ export function toSubmissionListResponse(data: {
         total: typeof data.total === 'number' ? data.total : rows.length,
         status: asNonBlankText(data.status) ?? '',
     };
-}
-
-/** A 404 from the authoritative lookup: no record to display. */
-export class SubmissionLookupError extends Error {
-  constructor(message = 'Submission not found') {
-    super(message);
-    this.name = 'SubmissionLookupError';
-  }
-}
-
-export type SubmissionLookup = {
-  kind: 'submission-record' | 'public-listing';
-  data: Record<string, unknown>;
-};
-
-/**
- * Authoritative lookup for show_submission_result. Returns either the caller's
- * own submission row or public opportunity fields — never another user's data.
- */
-export async function getMySubmission(id: string): Promise<SubmissionLookup> {
-  try {
-    const response = await apiFetch<{ success: true; kind: SubmissionLookup['kind']; submission: Record<string, unknown> }>(
-      `/api/internal/mcp/submissions/${encodeURIComponent(id)}`,
-    );
-    return { kind: response.kind, data: response.submission };
-  } catch (error) {
-    if (error instanceof ApiHttpError && error.status === 404) throw new SubmissionLookupError();
-    throw error;
-  }
 }
 
 /** The caller's own submission history, newest first. */

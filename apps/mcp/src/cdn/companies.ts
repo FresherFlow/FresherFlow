@@ -10,6 +10,12 @@
  */
 
 import { fetchCatalogJson, resolveCatalogBase } from './client.js';
+import {
+    COMPANIES_TTL_MS,
+    catalogCacheExpiresAt,
+    catalogCacheKey,
+    decideCatalogCacheAction,
+} from './catalogCache.js';
 import { asNullableText, asText } from '../coerce.js';
 import {
     isLiveOpportunity,
@@ -37,7 +43,6 @@ export type CompanyJobsResult = {
     jobs: JobSummary[];
 };
 
-const COMPANIES_TTL_MS = 5 * 60_000;
 const MAX_JOBS = 50;
 
 let companiesCache: { key: string; expiresAt: number; companies: CompanyRef[] } | undefined;
@@ -70,12 +75,12 @@ export function toCompanyRefs(data: unknown): CompanyRef[] {
 }
 
 async function loadCompanies(base: URL): Promise<CompanyRef[]> {
-    if (companiesCache?.key === base.origin && companiesCache.expiresAt > Date.now()) {
+    if (companiesCache && decideCatalogCacheAction({ entry: companiesCache, key: catalogCacheKey(base), now: Date.now() }) === 'use-fresh') {
         return companiesCache.companies;
     }
     const data = await fetchCatalogJson('/companies.json', base, { maxBytes: 4 * 1024 * 1024 });
     const companies = toCompanyRefs(data);
-    companiesCache = { key: base.origin, expiresAt: Date.now() + COMPANIES_TTL_MS, companies };
+    companiesCache = { key: catalogCacheKey(base), expiresAt: catalogCacheExpiresAt(Date.now(), COMPANIES_TTL_MS), companies };
     return companies;
 }
 

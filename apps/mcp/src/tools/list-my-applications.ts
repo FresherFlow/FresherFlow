@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from 'zod';
-import { listMyApplications, type ApplicationStage } from '../api/account.js';
+import { listMyApplications, type ApplicationStage, type MyApplication } from '../api/account.js';
 
 const APPLICATION_SHAPE = z.object({
     id: z.string(),
@@ -31,6 +31,28 @@ const STAGES = [
     'APPLIED', 'REGISTERED', 'IN_REVIEW', 'ASSESSMENT', 'INTERVIEW',
     'OFFERED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN', 'SKIPPED', 'PARTICIPATED',
 ] as const;
+
+/**
+ * Pure text composition for application records, lifted verbatim from
+ * the handler. A null opportunity renders the removed/unknown fallbacks
+ * via optional chaining; the header pluralizes by total as given.
+ */
+export function toApplicationsText(result: {
+    applications: MyApplication[];
+    total: number;
+    page: number;
+    hasMore: boolean;
+}): string {
+    const preview = result.applications.slice(0, 10).map(
+        (application) => `- ${application.opportunity?.title ?? 'Listing removed'} at `
+            + `${application.opportunity?.company ?? 'unknown'} — ${application.stage}`
+            + (application.opportunity?.url ? ` — ${application.opportunity.url}` : ''),
+    );
+    return result.applications.length === 0
+        ? 'No FresherFlow application records on this account.'
+        : `${result.total} application${result.total === 1 ? '' : 's'}:\n${preview.join('\n')}`
+            + (result.hasMore ? `\n(More available — ask for page ${result.page + 1}.)` : '');
+}
 
 /**
  * Read tool: the caller's application records.
@@ -77,19 +99,11 @@ export function registerListMyApplications(server: McpServer, siteUrl: string): 
                 ...(stage ? { stage: stage as ApplicationStage } : {}),
                 ...(limit ? { limit } : {}),
             });
-            const preview = result.applications.slice(0, 10).map(
-                (application) => `- ${application.opportunity?.title ?? 'Listing removed'} at `
-                    + `${application.opportunity?.company ?? 'unknown'} — ${application.stage}`
-                    + (application.opportunity?.url ? ` — ${application.opportunity.url}` : ''),
-            );
             return {
                 structuredContent: result,
                 content: [{
                     type: 'text' as const,
-                    text: result.applications.length === 0
-                        ? 'No FresherFlow application records on this account.'
-                        : `${result.total} application${result.total === 1 ? '' : 's'}:\n${preview.join('\n')}`
-                            + (result.hasMore ? `\n(More available — ask for page ${result.page + 1}.)` : ''),
+                    text: toApplicationsText(result),
                 }],
             };
         },

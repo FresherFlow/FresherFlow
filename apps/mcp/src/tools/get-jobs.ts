@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from 'zod';
-import { getJobs, type JobsQuery } from '../cdn/jobs.js';
+import { getJobs, type JobsQuery, type JobsResponse } from '../cdn/jobs.js';
 import { logger } from '../logger.js';
 
 export const JOB_SUMMARY_SHAPE = {
@@ -31,6 +31,15 @@ export const JOB_SUMMARY_SHAPE = {
     fresherEligible: z.boolean().nullable().optional(),
     roleFamily: z.string().nullable().optional(),
     lastCheckedAt: z.string().nullable().optional(),
+    city: z.string().nullable().optional(),
+    clusterName: z.string().nullable().optional(),
+    pincode: z.string().nullable().optional(),
+    landmark: z.string().nullable().optional(),
+    latitude: z.number().nullable().optional(),
+    longitude: z.number().nullable().optional(),
+    nextDriveAt: z.string().nullable().optional(),
+    dates: z.array(z.string()).optional(),
+    coordSource: z.enum(['exact', 'cluster', 'none']).nullable().optional(),
     url: z.string().nullable(),
 };
 
@@ -48,6 +57,8 @@ export function buildJobsQuery(input: GetJobsQueryInput): JobsQuery {
     return {
         ...(input.q ? { q: input.q } : {}),
         ...(input.city ? { city: input.city } : {}),
+        ...(input.area ? { area: input.area } : {}),
+        ...(input.pincode ? { pincode: input.pincode } : {}),
         ...(input.company ? { company: input.company } : {}),
         ...(input.type ? { type: input.type } : {}),
         ...(input.category ? { category: input.category } : {}),
@@ -66,6 +77,24 @@ export function buildJobsQuery(input: GetJobsQueryInput): JobsQuery {
         ...(input.page ? { page: input.page } : {}),
         ...(input.limit ? { limit: input.limit } : {}),
     };
+}
+
+/**
+ * Pure text composition for get_jobs results, lifted verbatim from the
+ * handler. The preview is built before the json check, exactly as inline;
+ * markdown pluralizes by total, caps the preview at five, and adds the
+ * hasMore page hint.
+ */
+export function toJobsListText(result: JobsResponse, responseFormat?: 'markdown' | 'json'): string {
+    const preview = result.jobs.slice(0, 5).map(
+        (job) => `- ${job.title} at ${job.company}${job.locations.length ? ` (${job.locations.join(', ')})` : ''} — ${job.url ?? job.id}`,
+    );
+    return responseFormat === 'json'
+        ? JSON.stringify(result)
+        : result.jobs.length === 0
+        ? 'No live FresherFlow listings match those filters.'
+        : `${result.total} live listing${result.total === 1 ? '' : 's'} match. First ${result.jobs.slice(0, 5).length}:\n${preview.join('\n')}`
+            + (result.hasMore ? `\n(More available — ask for page ${result.page + 1}.)` : '');
 }
 
 /**
@@ -91,7 +120,7 @@ export function registerGetJobs(server: McpServer, catalogBaseUrl: string, siteU
                 + 'available in a city. For one named company — “does Infosys have jobs?” — use '
                 + 'get_company_jobs instead, which reads that company\'s exact listing set. '
                 + 'Filters: `q` matches title or company, `city` matches a listed location by '
-                + 'substring (partial city names work), `company` matches the company name by '
+                + 'substring (partial city names work; walk-in rows also match drive city, cluster and venue text), `area` matches a walk-in locality (cluster, venue or landmark) and `pincode` its 6-digit PIN, `company` matches the company name by '
                 + 'substring, and `type` accepts internship, walk-in or government. '
                 + '`category` answers the nine user-facing hubs in one filter: job, internship, remote, '
                 + 'full-time, part-time, freelance, off-campus, walk-in, government. These are dimensions, '
@@ -127,7 +156,19 @@ export function registerGetJobs(server: McpServer, catalogBaseUrl: string, siteU
                                 .trim()
                                 .max(80)
                                 .optional()
-                                .describe('City or location, e.g. "Hyderabad"'),
+                                .describe('City or location, e.g. "Hyderabad" (aliases like "Bangalore" fold to the canonical city; walk-in rows also match drive city/cluster/venue text)'),
+                            area: z
+                                .string()
+                                .trim()
+                                .max(80)
+                                .optional()
+                                .describe('Walk-in area or locality, e.g. "HITEC City" or "Whitefield". Matches cluster name, venue address and landmark'),
+                            pincode: z
+                                .string()
+                                .trim()
+                                .regex(/^[1-9][0-9]{5}$/)
+                                .optional()
+                                .describe('6-digit Indian PIN code of a walk-in venue, e.g. "500081"'),
                             company: z
                                 .string()
                                 .trim()
@@ -247,21 +288,12 @@ export function registerGetJobs(server: McpServer, catalogBaseUrl: string, siteU
                 };
             }
 
-            const preview = result.jobs.slice(0, 5).map(
-                (job) => `- ${job.title} at ${job.company}${job.locations.length ? ` (${job.locations.join(', ')})` : ''} — ${job.url ?? job.id}`,
-            );
-
             return {
                 structuredContent: result,
                 content: [
                     {
                         type: 'text' as const,
-                        text: input.response_format === 'json'
-                            ? JSON.stringify(result)
-                            : result.jobs.length === 0
-                            ? 'No live FresherFlow listings match those filters.'
-                            : `${result.total} live listing${result.total === 1 ? '' : 's'} match. First ${result.jobs.slice(0, 5).length}:\n${preview.join('\n')}`
-                                + (result.hasMore ? `\n(More available — ask for page ${result.page + 1}.)` : ''),
+                        text: toJobsListText(result, input.response_format),
                     },
                 ],
             };

@@ -2,7 +2,6 @@ import { createMcpHandler } from "@modelcontextprotocol/server";
 import { createFresherFlowMcpServer } from '../server.js';
 import { resolveConnectionIdentity } from '../identity.js';
 import { runWithAccessTokenIfPresent } from '../http/token.js';
-import { supportsMcpApps } from '../ui-capabilities.js';
 import type { WorkerEnv } from './env.js';
 import { originOf } from './env.js';
 import { withCors } from './responses.js';
@@ -44,9 +43,6 @@ export async function dispatchMcpRequest(context: McpDispatchContext): Promise<R
     // send a valid account token to it.
     const identity = isPublicMcpPath ? null : verifiedIdentity;
     const feedBaseUrl = originOf(env.PUBLIC_FEED_BASE_URL) || '';
-    // Per-request, not per-connection: this stateless Worker sees no later
-    // initialize request, so only this call can advertise MCP Apps support.
-    const supportsApps = await supportsMcpApps(request);
     const demoWalkins = await loadDemoWalkinsIfEnabled(env);
     // v2 owns the Streamable HTTP transport: the handler runs this factory
     // once per request, which is what keeps the surface role-filtered with
@@ -58,7 +54,6 @@ export async function dispatchMcpRequest(context: McpDispatchContext): Promise<R
       // Same document `unauthorized()` advertises below, so a tool-level
       // challenge and the transport challenge point at one URL.
       `${mcpPublicUrl}/.well-known/oauth-protected-resource/mcp`,
-      supportsApps,
       demoWalkins,
     ), {
       responseMode: 'json',

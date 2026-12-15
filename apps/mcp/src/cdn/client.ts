@@ -9,6 +9,21 @@
 import { validatePlainOrigin } from '../http/origin.js';
 import { createTimeoutSignal } from '../http/timeoutSignal.js';
 import { readBoundedText } from '../http/readBoundedText.js';
+import {
+    assertCatalogBodyPresent,
+    assertCatalogContentLength,
+    assertCatalogContentType,
+    createCatalogTooLargeError,
+    parseCatalogJsonBody,
+} from './catalogResponse.js';
+
+export {
+    assertCatalogBodyPresent,
+    assertCatalogContentLength,
+    assertCatalogContentType,
+    createCatalogTooLargeError,
+    parseCatalogJsonBody,
+};
 
 const DEFAULT_MAX_BYTES = 12 * 1024 * 1024;
 
@@ -26,22 +41,20 @@ export function resolveCatalogBase(baseUrl: string | undefined): URL {
 }
 
 export async function readCatalogJson(response: Response, maxBytes = DEFAULT_MAX_BYTES): Promise<unknown> {
-    if (!(response.headers.get('content-type') ?? '').toLowerCase().includes('application/json')) {
+    try {
+        assertCatalogContentType(response.headers.get('content-type'));
+        assertCatalogContentLength(response.headers.get('content-length'), maxBytes);
+    } catch (error) {
         await response.body?.cancel();
-        throw new Error('Public catalog returned an unexpected content type.');
+        throw error;
     }
-    const length = Number(response.headers.get('content-length'));
-    if (Number.isFinite(length) && length > maxBytes) {
-        await response.body?.cancel();
-        throw new Error('Public catalog response is too large');
-    }
-    if (!response.body) throw new Error('Public catalog response is empty');
+    assertCatalogBodyPresent(response.body);
     const text = await readBoundedText(
         response,
         maxBytes,
-        () => new Error('Public catalog response is too large'),
+        createCatalogTooLargeError,
     );
-    return JSON.parse(text) as unknown;
+    return parseCatalogJsonBody(response.headers.get('content-type'), text);
 }
 
 export type CatalogFetchOptions = {

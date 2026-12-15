@@ -7,17 +7,14 @@
   "scripts": {
     "dev": "wrangler dev",
     "build": "tsc --noEmit",
-    "check:widget-tokens": "node scripts/check-widget-tokens.mjs",
-    "build:widget": "pnpm check:widget-tokens && node scripts/build-widget.mjs",
     "deploy": "wrangler deploy",
-    "lint": "eslint \"src/**/*.ts\" \"widget-src/**/*.ts\"",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.widget.json",
+    "lint": "eslint \"src/**/*.ts\"",
+    "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "zod": "^4.4.3",
-    "@modelcontextprotocol/server": "^2.4.0",
-    "@modelcontextprotocol/ext-apps": "2.0.3"
+    "@modelcontextprotocol/server": "^2.4.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20241218.0",

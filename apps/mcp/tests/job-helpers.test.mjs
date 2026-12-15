@@ -465,7 +465,7 @@ test('toJobSummary: category and recruitmentMethod fallbacks, slug URL encoding'
   );
   assert.equal(walkIn.category, 'walk-in drive');
   assert.equal(walkIn.recruitmentMethod, 'WALK_IN');
-  assert.equal(walkIn.url, 'https://fresherflow.in/jobs/a%20b%2Fc');
+  assert.equal(walkIn.url, 'https://fresherflow.in/drives/walk-in/a%20b%2Fc');
 
   const plain = toJobSummary(item({ category: null, type: 'job', recruitmentMethod: null, slug: null }), '', NOW);
   assert.equal(plain.recruitmentMethod, 'REGULAR');

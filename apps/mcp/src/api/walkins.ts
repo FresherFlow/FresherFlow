@@ -8,6 +8,8 @@ import type { ConnectionIdentity } from '../identity.js';
 
 export interface FindWalkinsInput {
   city?: string;
+  area?: string;
+  pincode?: string;
   q?: string;
   latitude?: number;
   longitude?: number;
@@ -35,9 +37,34 @@ export function setDemoWalkins(rows: readonly unknown[] | null): void {
   demoWalkins = rows;
 }
 
+/**
+ * Pure pagination of the loaded demo rows, lifted verbatim from the demo
+ * branch of findWalkins: ?? defaults (1/20), slice arithmetic and the
+ * strict hasMore comparison exactly as inline, quirks included. The
+ * caller keeps the demoWalkins state check and passes its rows in.
+ */
+export function paginateDemoWalkins(
+  rows: readonly unknown[],
+  page?: number,
+  limit?: number,
+): FindWalkinsResult {
+  const all = rows as Array<Record<string, unknown>>;
+  const resolvedPage = page ?? 1;
+  const resolvedLimit = limit ?? 20;
+  return {
+    walkins: all.slice((resolvedPage - 1) * resolvedLimit, resolvedPage * resolvedLimit),
+    total: all.length,
+    page: resolvedPage,
+    limit: resolvedLimit,
+    hasMore: resolvedPage * resolvedLimit < all.length,
+  };
+}
+
 function toQueryString(input: FindWalkinsInput): string {
   return buildQueryString([
     ['city', input.city],
+    ['area', input.area],
+    ['pincode', input.pincode],
     ['q', input.q],
     ['latitude', input.latitude],
     ['longitude', input.longitude],
@@ -59,16 +86,7 @@ export async function findWalkins(
   identity: ConnectionIdentity | null,
 ): Promise<FindWalkinsResult> {
   if (demoWalkins) {
-    const all = demoWalkins as Array<Record<string, unknown>>;
-    const page = input.page ?? 1;
-    const limit = input.limit ?? 20;
-    return {
-      walkins: all.slice((page - 1) * limit, page * limit),
-      total: all.length,
-      page,
-      limit,
-      hasMore: page * limit < all.length,
-    };
+    return paginateDemoWalkins(demoWalkins, input.page, input.limit);
   }
 
   const query = toQueryString(input);

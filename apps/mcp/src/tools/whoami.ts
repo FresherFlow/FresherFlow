@@ -1,6 +1,43 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from 'zod';
 import { whoami } from '../api/identity.js';
+import type { McpIdentity } from '../api/identity.js';
+
+/** The parsed identity fields the whoami profile shaping reads. */
+export type WhoamiProfileFields = {
+    id: McpIdentity['user']['id'];
+    username: McpIdentity['user']['username'];
+    fullName: McpIdentity['user']['fullName'];
+    firstName: McpIdentity['user']['firstName'];
+    lastName: McpIdentity['user']['lastName'];
+    email: McpIdentity['user']['email'];
+    mcpRole: McpIdentity['mcpRole'];
+};
+
+/** The OpenAI profile contract the whoami tool returns: id, name?, email?, nickname. */
+export type WhoamiProfile = {
+    id: string;
+    name?: string;
+    email?: string;
+    nickname: string;
+};
+
+/**
+ * Pure profile shaping for whoami, lifted verbatim from the handler.
+ * displayName composes first/last name (filter(Boolean) keeps whitespace
+ * untrimmed) and falls back to fullName; the handle is @username, else
+ * displayName ?? id. name/email appear only when truthy.
+ */
+export function toWhoamiProfile(fields: WhoamiProfileFields): WhoamiProfile {
+    const displayName = [fields.firstName, fields.lastName].filter(Boolean).join(' ') || fields.fullName;
+    const handle = fields.username ? `@${fields.username}` : displayName ?? fields.id;
+    return {
+        id: fields.id,
+        ...(displayName ? { name: displayName } : {}),
+        ...(fields.email ? { email: fields.email } : {}),
+        nickname: `${handle} — ${fields.mcpRole}`,
+    };
+}
 
 /**
  * Identity tool. Read-only.
@@ -55,14 +92,15 @@ export function registerWhoami(server: McpServer): void {
         async () => {
             const identity = await whoami();
             const { user } = identity;
-            const displayName = [user.firstName, user.lastName].filter(Boolean).join(' ') || user.fullName;
-            const handle = user.username ? `@${user.username}` : displayName ?? user.id;
-            const profile = {
+            const profile = toWhoamiProfile({
                 id: user.id,
-                ...(displayName ? { name: displayName } : {}),
-                ...(user.email ? { email: user.email } : {}),
-                nickname: `${handle} — ${identity.mcpRole}`,
-            };
+                username: user.username,
+                fullName: user.fullName,
+                firstName: user.firstName,
+                lastName: user.lastName,
+                email: user.email,
+                mcpRole: identity.mcpRole,
+            });
             return {
                 structuredContent: profile,
                 // The same profile as JSON, for hosts that only read text.

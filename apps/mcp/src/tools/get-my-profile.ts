@@ -45,6 +45,29 @@ const OUTPUT_SCHEMA = z.object({
 });
 
 /**
+ * Pure text composition for the candidate's own profile, lifted verbatim
+ * from the handler. Education uses filter(Boolean) (not a typeof filter),
+ * and the list lines read .length directly, so a malformed null list
+ * throws here exactly as it did inline — toMyProfile guarantees the
+ * arrays today.
+ */
+export function toMyProfileText(profile: MyProfile): string {
+    const education = [
+        profile.gradCourse,
+        profile.gradSpecialization,
+        profile.gradYear ? `graduating ${profile.gradYear}` : null,
+    ].filter(Boolean).join(' ');
+    return [
+        `${profile.headline ?? 'FresherFlow profile'} — ${profile.completionPercentage}% complete`,
+        education ? `Education: ${education}` : null,
+        profile.preferredCities.length ? `Preferred cities: ${profile.preferredCities.join(', ')}` : null,
+        profile.workModes.length ? `Work modes: ${profile.workModes.join(', ')}` : null,
+        profile.skills.length ? `Skills: ${profile.skills.join(', ')}` : null,
+        profile.availability ? `Availability: ${profile.availability}` : null,
+    ].filter((line): line is string => line !== null).join('\n');
+}
+
+/**
  * Read tool: the candidate's own profile.
  *
  * This is the FresherFlow equivalent of Indeed's `get_resume` connector tool.
@@ -104,11 +127,6 @@ export function registerGetMyProfile(server: McpServer): void {
                 };
             }
 
-            const education = [
-                profile.gradCourse,
-                profile.gradSpecialization,
-                profile.gradYear ? `graduating ${profile.gradYear}` : null,
-            ].filter(Boolean).join(' ');
             const result = {
                 found: true,
                 completionPercentage: profile.completionPercentage,
@@ -118,14 +136,7 @@ export function registerGetMyProfile(server: McpServer): void {
                 structuredContent: result,
                 content: [{
                     type: 'text' as const,
-                    text: [
-                        `${profile.headline ?? 'FresherFlow profile'} — ${profile.completionPercentage}% complete`,
-                        education ? `Education: ${education}` : null,
-                        profile.preferredCities.length ? `Preferred cities: ${profile.preferredCities.join(', ')}` : null,
-                        profile.workModes.length ? `Work modes: ${profile.workModes.join(', ')}` : null,
-                        profile.skills.length ? `Skills: ${profile.skills.join(', ')}` : null,
-                        profile.availability ? `Availability: ${profile.availability}` : null,
-                    ].filter((line): line is string => line !== null).join('\n'),
+                    text: toMyProfileText(profile),
                 }],
             };
         },

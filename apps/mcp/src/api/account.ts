@@ -497,6 +497,37 @@ export async function listSavedJobs(siteUrl: string): Promise<{ jobs: SavedJob[]
     return toSavedJobsPage(data, siteUrl);
 }
 
+/** What one confirmed bookmark state should do next. Pure decision only — no fetch. */
+export type BookmarkToggleDecision =
+    | { action: 'return'; corrected: boolean }
+    | { action: 'retry' }
+    | { action: 'throw'; message: string };
+
+/**
+ * Decide after one toggle response, exactly as setJobSaved behaved inline:
+ * attempt 1 throws its wording on a non-boolean, returns uncorrected on a
+ * match, and retries once on a mismatch; attempt 2 throws its wording on
+ * a non-boolean or mismatch and returns corrected on a match.
+ */
+export function decideBookmarkToggle(
+    requestedSaved: boolean,
+    confirmedSaved: unknown,
+    attempt: 1 | 2,
+): BookmarkToggleDecision {
+    if (attempt === 1) {
+        if (typeof confirmedSaved !== 'boolean') {
+            return { action: 'throw', message: 'FresherFlow did not confirm the bookmark state. Try again.' };
+        }
+        return confirmedSaved === requestedSaved
+            ? { action: 'return', corrected: false }
+            : { action: 'retry' };
+    }
+    if (typeof confirmedSaved !== 'boolean' || confirmedSaved !== requestedSaved) {
+        return { action: 'throw', message: 'FresherFlow could not confirm the bookmark state. Try again.' };
+    }
+    return { action: 'return', corrected: true };
+}
+
 /**
  * Put a bookmark in the requested state.
  *
@@ -516,15 +547,14 @@ export async function setJobSaved(
     );
 
     const first = await toggle();
-    if (typeof first.saved !== 'boolean') {
-        throw new Error('FresherFlow did not confirm the bookmark state. Try again.');
-    }
-    if (first.saved === saved) return { saved, corrected: false };
+    const firstDecision = decideBookmarkToggle(saved, first.saved, 1);
+    if (firstDecision.action === 'throw') throw new Error(firstDecision.message);
+    if (firstDecision.action === 'return') return { saved, corrected: firstDecision.corrected };
 
     const second = await toggle();
-    if (typeof second.saved !== 'boolean' || second.saved !== saved) {
-        throw new Error('FresherFlow could not confirm the bookmark state. Try again.');
-    }
+    const secondDecision = decideBookmarkToggle(saved, second.saved, 2);
+    if (secondDecision.action === 'throw') throw new Error(secondDecision.message);
+    // Attempt 2 never retries: a non-throw decision here is the corrected match.
     return { saved, corrected: true };
 }
 

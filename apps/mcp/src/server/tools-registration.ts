@@ -19,7 +19,6 @@ import { registerAddProject } from '../tools/add-project.js';
 import { registerUpdateProject } from '../tools/update-project.js';
 import { registerDeleteProject } from '../tools/delete-project.js';
 import { registerSearchColleges } from '../tools/search-colleges.js';
-import { registerShowProfileForm } from '../tools/show-profile-form.js';
 import { registerListSavedJobs } from '../tools/list-saved-jobs.js';
 import { registerSaveJob } from '../tools/save-job.js';
 import { registerListMyApplications } from '../tools/list-my-applications.js';
@@ -28,11 +27,6 @@ import { registerWithdrawSubmission } from '../tools/withdraw-submission.js';
 import { registerReviewQueue } from '../tools/review-queue.js';
 import { registerApproveSubmission } from '../tools/approve-submission.js';
 import { registerRejectSubmission } from '../tools/reject-submission.js';
-import { registerShowJobCards } from '../tools/show-job-cards.js';
-import { registerShowJobDetail } from '../tools/show-job-detail.js';
-import { registerShowCompany } from '../tools/show-company.js';
-import { registerShowSubmissionResult } from '../tools/show-submission-result.js';
-import { registerJobCardsResource } from '../widget/job-cards-resource.js';
 
 /**
  * Tool registration (module: tools-registration).
@@ -100,21 +94,4 @@ export function registerListingTools(server: McpServer): void {
   registerGetListing(server);
 }
 
-/** Display/widget tools, registered on every request (see note below). */
-export function registerWidgetTools(server: McpServer, identity: ConnectionIdentity | null): void {
-  // Widget resource + display tools are registered on EVERY request.
-  // Gating them on this request's advertised Apps capability made the UI
-  // vanish mid-conversation ("Tool show_job_cards not found") whenever a host
-  // advertised support only at handshake time or omitted the extension on a
-  // later request — the server is rebuilt per request, so there is no
-  // connection state to remember it by. Display tools degrade gracefully
-  // without an Apps host (they also return text content), and the instructions
-  // still only steer Apps-capable clients to prefer them. The submission
-  // result view stays identity-gated: it reads the caller's own API data.
-  registerJobCardsResource(server);
-  registerShowJobCards(server);
-  registerShowJobDetail(server);
-  registerShowProfileForm(server);
-  registerShowCompany(server);
-  if (identity?.capabilities.viewOwnSubmissions) registerShowSubmissionResult(server);
-}
+

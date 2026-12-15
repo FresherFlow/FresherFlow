@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from 'zod';
 import { ApiHttpError } from '../http/client.js';
 import { getPublicProfile } from '../api/account.js';
+import type { PublicProfileView } from '../api/account.js';
 
 const OUTPUT_SCHEMA = z.object({
     found: z.boolean(),
@@ -10,6 +11,31 @@ const OUTPUT_SCHEMA = z.object({
     profile: z.record(z.string(), z.unknown()).nullable(),
     projects: z.array(z.record(z.string(), z.unknown())),
 });
+
+/**
+ * Pure text composition for a public profile, lifted verbatim from the
+ * handler. Reads the untyped profile record exactly as the handler did:
+ * skills/education/project titles are filtered to strings inline, and
+ * projects is mapped without a guard, so malformed projects throw here
+ * just as they did inline (the API mapper guarantees records today).
+ */
+export function toPublicProfileText(view: PublicProfileView, username: string): string {
+    const p = view.profile ?? {};
+    const skills = Array.isArray(p.skills) ? p.skills.filter((s): s is string => typeof s === 'string') : [];
+    const education = [p.gradCourse, p.gradSpecialization, p.gradYear ? `graduating ${p.gradYear}` : null]
+        .filter((v): v is string => typeof v === 'string' && v.length > 0).join(' ');
+    const projectTitles = view.projects
+        .map((row) => row.title)
+        .filter((t): t is string => typeof t === 'string' && t.length > 0);
+    return [
+        `# ${view.fullName ?? view.username ?? username}${view.username ? ` (@${view.username})` : ''}`,
+        typeof p.headline === 'string' && p.headline ? p.headline : null,
+        typeof p.about === 'string' && p.about ? p.about : null,
+        education ? `Education: ${education}` : null,
+        skills.length ? `Skills: ${skills.join(', ')}` : null,
+        projectTitles.length ? `Projects: ${projectTitles.join('; ')}` : null,
+    ].filter((line): line is string => line !== null).join('\n');
+}
 
 /**
  * Read tool: a candidate's PUBLIC profile by username (the same allowlist the
@@ -47,21 +73,7 @@ export function registerGetPublicProfile(server: McpServer): void {
                     content: [{ type: 'text' as const, text: `No public FresherFlow profile found for "${username}". It may not exist or may be private.` }],
                 };
             }
-            const p = view.profile ?? {};
-            const skills = Array.isArray(p.skills) ? p.skills.filter((s): s is string => typeof s === 'string') : [];
-            const education = [p.gradCourse, p.gradSpecialization, p.gradYear ? `graduating ${p.gradYear}` : null]
-                .filter((v): v is string => typeof v === 'string' && v.length > 0).join(' ');
-            const projectTitles = view.projects
-                .map((row) => row.title)
-                .filter((t): t is string => typeof t === 'string' && t.length > 0);
-            const text = [
-                `# ${view.fullName ?? view.username ?? username}${view.username ? ` (@${view.username})` : ''}`,
-                typeof p.headline === 'string' && p.headline ? p.headline : null,
-                typeof p.about === 'string' && p.about ? p.about : null,
-                education ? `Education: ${education}` : null,
-                skills.length ? `Skills: ${skills.join(', ')}` : null,
-                projectTitles.length ? `Projects: ${projectTitles.join('; ')}` : null,
-            ].filter((line): line is string => line !== null).join('\n');
+            const text = toPublicProfileText(view, username);
             return {
                 structuredContent: { found: true, username: view.username, fullName: view.fullName, profile: view.profile, projects: view.projects },
                 content: [{ type: 'text' as const, text }],

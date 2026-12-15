@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from 'zod';
-import { listSavedJobs } from '../api/account.js';
+import { listSavedJobs, type SavedJob } from '../api/account.js';
 
 const SAVED_JOB_SHAPE = z.object({
     id: z.string(),
@@ -20,6 +20,27 @@ const OUTPUT_SCHEMA = z.object({
     total: z.number().describe('Bookmarked listings in this account'),
     truncated: z.boolean().describe('true when more bookmarks exist than were returned'),
 });
+
+/**
+ * Pure text composition for saved jobs, lifted verbatim from the handler.
+ * The preview caps at 10 (separate from the API page cap); the closing
+ * segment truncates expiresAt with slice(0, 10) exactly as inline, so a
+ * malformed non-string expiresAt throws here just as it did inline —
+ * toSavedJob guarantees string | null today.
+ */
+export function toSavedJobsText(result: {
+    jobs: SavedJob[];
+    total: number;
+    truncated: boolean;
+}): string {
+    const preview = result.jobs.slice(0, 10).map(
+        (job) => `- ${job.title} at ${job.company}${job.expiresAt ? ` — closes ${job.expiresAt.slice(0, 10)}` : ''} — ${job.url ?? job.id}`,
+    );
+    return result.jobs.length === 0
+        ? 'No saved jobs on this FresherFlow account.'
+        : `${result.total} saved job${result.total === 1 ? '' : 's'}:\n${preview.join('\n')}`
+            + (result.truncated ? '\n(Only the newest 50 are shown.)' : '');
+}
 
 /**
  * Read tool: the caller's bookmarked listings.
@@ -50,17 +71,11 @@ export function registerListSavedJobs(server: McpServer, siteUrl: string): void 
         },
         async () => {
             const result = await listSavedJobs(siteUrl);
-            const preview = result.jobs.slice(0, 10).map(
-                (job) => `- ${job.title} at ${job.company}${job.expiresAt ? ` — closes ${job.expiresAt.slice(0, 10)}` : ''} — ${job.url ?? job.id}`,
-            );
             return {
                 structuredContent: result,
                 content: [{
                     type: 'text' as const,
-                    text: result.jobs.length === 0
-                        ? 'No saved jobs on this FresherFlow account.'
-                        : `${result.total} saved job${result.total === 1 ? '' : 's'}:\n${preview.join('\n')}`
-                            + (result.truncated ? '\n(Only the newest 50 are shown.)' : ''),
+                    text: toSavedJobsText(result),
                 }],
             };
         },

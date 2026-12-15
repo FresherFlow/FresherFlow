@@ -37,6 +37,18 @@ export const SubmitOpportunityInput = z.object({
         .describe('Walk-in reporting time, e.g. "10am - 2pm". Only used with category "walkin".'),
     venueAddress: z.string().trim().max(500).optional()
         .describe('Walk-in venue, max 500 chars. Required when category is "walkin": without it the server stores the literal "Venue shared after apply", so the submission is rejected instead.'),
+    venueCity: z.string().trim().max(120).optional()
+        .describe('Walk-in venue city when the posting states it, e.g. "Hyderabad". Optional: the server derives it from locations/venueAddress when omitted, and never requires it.'),
+    venueArea: z.string().trim().max(120).optional()
+        .describe('Walk-in locality/area when stated, e.g. "HITEC City". Helps the server place the venue pin.'),
+    pincode: z.string().trim().regex(/^[1-9][0-9]{5}$/, 'pincode must be a 6-digit Indian PIN code').optional()
+        .describe('6-digit Indian PIN code of the walk-in venue when the posting states it. Derived from venueAddress when omitted.'),
+    landmark: z.string().trim().max(200).optional()
+        .describe('Nearby landmark for the walk-in venue when the posting states one.'),
+    latitude: z.number().min(-90).max(90).optional()
+        .describe('Walk-in venue latitude when the posting or its map link states exact coordinates. Normally omit it; the server derives a cluster pin.'),
+    longitude: z.number().min(-180).max(180).optional()
+        .describe('Walk-in venue longitude when exact coordinates are stated. Send it together with latitude.'),
     salary: z.string().trim().max(60).optional()
         .describe('Salary as stated in the posting, max 60 chars, e.g. "₹5–7 LPA". Must contain a figure. Rejected: "Competitive", "As per standards", "Best in industry", "Negotiable", "Attractive package". Leave empty when the posting states no amount.'),
     description: z.string().trim().min(80, 'description must be at least 80 characters').max(5000)

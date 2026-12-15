@@ -5,7 +5,7 @@ import { setDemoWalkins } from './api/walkins.js';
 import { withOAuthToolMetadata } from './oauthMetadata.js';
 import { buildInstructions } from './server/instructions.js';
 import { registerPrompts } from './server/prompts.js';
-import { registerAccountTools, registerCdnTools, registerListingTools, registerModerationTools, registerWidgetTools } from './server/tools-registration.js';
+import { registerAccountTools, registerCdnTools, registerListingTools, registerModerationTools } from './server/tools-registration.js';
 
 export { TOOL_GROUPS, assertToolSurfaceHasNoDuplicates } from './server/tool-surface.js';
 
@@ -28,7 +28,7 @@ const SERVER_VERSION = '1.9.3';
  * never knows the Worker's own origin, and it goes into the tool-level re-link
  * challenge ChatGPT needs before it will offer to link at all.
  */
-export function createFresherFlowMcpServer(identity: ConnectionIdentity | null, publicSiteUrl: string, catalogBaseUrl?: string, resourceMetadataUrl?: string, supportsApps = false, demoWalkins?: readonly unknown[]): McpServer {
+export function createFresherFlowMcpServer(identity: ConnectionIdentity | null, publicSiteUrl: string, catalogBaseUrl?: string, resourceMetadataUrl?: string, demoWalkins?: readonly unknown[]): McpServer {
   // Local demo fixture, set only by the worker when FF_DEMO_WALKINS=true.
   setDemoWalkins(demoWalkins ?? null);
   const server = new McpServer(
@@ -52,7 +52,7 @@ export function createFresherFlowMcpServer(identity: ConnectionIdentity | null, 
       // it to decide whether to open a subscriptions/listen stream. Without the
       // pre-declaration, registerTool defaults it to true.
       capabilities: { tools: { listChanged: false } },
-      instructions: buildInstructions(identity, supportsApps),
+      instructions: buildInstructions(identity),
     },
   );
 
@@ -77,7 +77,6 @@ export function createFresherFlowMcpServer(identity: ConnectionIdentity | null, 
   registerCdnTools(server, catalogBaseUrl ?? '', publicSiteUrl);
   registerFindWalkins(server, identity, publicSiteUrl);
 
-  registerWidgetTools(server, identity);
 
   if (identity) {
     // Every account tool runs as the signed-in caller. The API re-checks each
