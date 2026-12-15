@@ -55,11 +55,6 @@ function toWindowStart(window: MetricsWindow): Date {
     return new Date(now - 30 * 24 * 60 * 60 * 1000);
 }
 
-export async function clearAdminMetricsCache() {
-    const keys = ['24h', '7d', '14d', '30d'].map(w => CACHE_KEY_PREFIX + w);
-    await Promise.all(keys.map(k => redis.del(k)));
-}
-
 export async function getAdminMetricsV2(window: MetricsWindow): Promise<MetricsV2Response> {
     const cacheKey = CACHE_KEY_PREFIX + window;
     try {

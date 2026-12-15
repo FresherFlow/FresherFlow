@@ -9,6 +9,7 @@ import { Profile, Gender, ReservationCategory } from '@fresherflow/types';
 import { calculateCompletion, normalizeProfileEducation, normalizeSkills } from '@fresherflow/utils';
 import { AppError } from '../../../middleware/errorHandler';
 import { FirebaseDbService } from './firebaseDb.service';
+import { deleteStaleProfileSnapshot } from './profilePublic.service';
 import { hydrateProfileCompletion } from './profileShared';
 import type { ProfileUpdateData, ProfilePreferencesData, ProfileReadinessData, ProfileDemographicsData } from './profileShared';
 
@@ -159,6 +160,10 @@ export async function updateProfile(userId: string, data: ProfileUpdateData): Pr
         data: updateObject
     });
 
+    // Fix: capture visibility from this write (the completion update
+    // below returns a fresh row) so privatizing can clean up afterwards.
+    const resultingVisibility = profile.visibility;
+
     // Recalculate completion percentage
     const newCompletion = calculateCompletion((profile as unknown) as Profile);
     profile = await prisma.profile.update({
@@ -168,8 +173,15 @@ export async function updateProfile(userId: string, data: ProfileUpdateData): Pr
 
     const user = await prisma.user.findUnique({
         where: { id: userId },
-        select: { firebase_uid: true, fullName: true }
+        select: { firebase_uid: true, fullName: true, username: true }
     });
+
+    // Fix: updates never push (publish-only), but a PRIVATE result must
+    // delete the stale snapshot or it stays public on the CDN.
+    // PUBLIC/UNLISTED keep it. Best-effort via the shared helper.
+    if (resultingVisibility === 'PRIVATE') {
+        await deleteStaleProfileSnapshot(user?.username);
+    }
 
     if (user?.firebase_uid) {
         void FirebaseDbService.updateOnboardingRecord(user.firebase_uid, {

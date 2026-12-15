@@ -49,7 +49,10 @@ export async function runAlertsCycle() {
         prisma.opportunityEvent.findMany({
             where: {
                 eventDate: {
-                    gte: new Date(now.getTime() - 60 * 60 * 1000), // 1h grace
+                    // Matches the sender's minimum window (T0D lower bound -0.5h in
+                    // eventReminderAlerts.service.ts); a wider grace would fetch
+                    // events that can never be reminded.
+                    gte: new Date(now.getTime() - 30 * 60 * 1000),
                     lte: new Date(now.getTime() + 4 * 24 * 60 * 60 * 1000),
                 },
                 opportunity: {
@@ -126,10 +129,27 @@ export async function runAlertsCycle() {
             continue;
         }
 
-        const sentDigest = await sendDailyDigestForUser(frontendUrl, user as unknown as { id: string; email: string; fullName: string | null; profile: Profile | null }, preference, now, activeOpportunities as Opportunity[], deliveryControls);
-        const sentClosingSoon = await sendClosingSoonForUser(frontendUrl, user as unknown as { id: string; email: string; fullName: string | null; profile: Profile | null }, preference, now, activeOpportunities as Opportunity[], deliveryControls);
-        const sentEventReminder = await sendEventRemindersForUser(frontendUrl, user as unknown as { id: string; profile: Profile | null }, preference, now, activeEvents as unknown as OpportunityEvent[], deliveryControls);
-        const sentTrending = await sendTrendingAlertsForUser(frontendUrl, user as unknown as { id: string; email: string; fullName: string | null; profile: Profile | null }, preference, now, trendingOpportunities, deliveryControls);
+        // Isolate each sender at the cycle level: sibling senders only
+        // contain email-channel failures internally (logAlertDispatch
+        // FAILED/CHANNEL_ERROR) and propagate ranker/create failures, so
+        // one user's failure must not abort later alert types or users.
+        const attemptSend = async (alertType: string, send: () => Promise<boolean>): Promise<boolean> => {
+            try {
+                return await send();
+            } catch (error) {
+                logger.error(`[alerts] ${alertType} alert failed`, {
+                    userId: user.id,
+                    alertType,
+                    error: error instanceof Error ? error.message : String(error),
+                });
+                return false;
+            }
+        };
+
+        const sentDigest = await attemptSend('DAILY_DIGEST', () => sendDailyDigestForUser(frontendUrl, user as unknown as { id: string; email: string; fullName: string | null; profile: Profile | null }, preference, now, activeOpportunities as Opportunity[], deliveryControls));
+        const sentClosingSoon = await attemptSend('CLOSING_SOON', () => sendClosingSoonForUser(frontendUrl, user as unknown as { id: string; email: string; fullName: string | null; profile: Profile | null }, preference, now, activeOpportunities as Opportunity[], deliveryControls));
+        const sentEventReminder = await attemptSend('EVENT_REMINDER', () => sendEventRemindersForUser(frontendUrl, user as unknown as { id: string; profile: Profile | null }, preference, now, activeEvents as unknown as OpportunityEvent[], deliveryControls));
+        const sentTrending = await attemptSend('TRENDING', () => sendTrendingAlertsForUser(frontendUrl, user as unknown as { id: string; email: string; fullName: string | null; profile: Profile | null }, preference, now, trendingOpportunities, deliveryControls));
 
         if (sentDigest) digestSent += 1;
         if (sentClosingSoon) closingSoonSent += 1;

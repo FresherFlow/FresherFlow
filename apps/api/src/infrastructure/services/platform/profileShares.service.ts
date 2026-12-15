@@ -120,6 +120,36 @@ function isDuplicateCandidateLink(
     return areOpportunityUrlsEquivalent(candidateLink, url);
 }
 
+// Window-overflow guard: candidates are fetched in pages until a duplicate
+// is found, the matching set is exhausted (short page), or the cap is hit —
+// so >PAGE_SIZE unrelated contains-rows can no longer push a true duplicate
+// out of a single unordered take:25 window. The cap keeps the scan bounded;
+// a duplicate beyond MAX rows in deterministic order is the documented
+// residual risk. orderBy must be a total order (timestamp + unique id) so
+// skip/take pages never overlap or skip rows between pages.
+const DEDUPE_CANDIDATE_PAGE_SIZE = 25;
+const DEDUPE_CANDIDATE_MAX_ROWS = 200;
+
+async function findDuplicateCandidate<Candidate extends { sourceLink: string | null | undefined, applyLink: string | null | undefined }>(
+    fetchPage: (skip: number) => Promise<Candidate[]>,
+    url: string,
+    linkedinId: string | null,
+    naukriId: string | null
+): Promise<Candidate | undefined> {
+    let fetched = 0;
+    while (fetched < DEDUPE_CANDIDATE_MAX_ROWS) {
+        const candidates = await fetchPage(fetched);
+        const hit = candidates.find(candidate =>
+            isDuplicateCandidateLink(candidate.sourceLink, url, linkedinId, naukriId) ||
+            isDuplicateCandidateLink(candidate.applyLink, url, linkedinId, naukriId)
+        );
+        if (hit) return hit;
+        fetched += candidates.length;
+        if (candidates.length < DEDUPE_CANDIDATE_PAGE_SIZE) break;
+    }
+    return undefined;
+}
+
 export async function createShare(userId: string, data: { url?: string | null, referral?: ReferralData, rawUrl?: string | null }): Promise<unknown> {
     const { referral } = data;
     // Fix: Bug 1 — honour rawUrl when url is absent; explicit url wins.
@@ -133,16 +163,63 @@ export async function createShare(userId: string, data: { url?: string | null, r
             { applyLink: { in: aliases } }
         ];
 
+        // Narrowed platform prefilter: scoped to the platform path shapes
+        // that can actually count as a duplicate (see isDuplicateCandidateLink
+        // and normalizeOpportunityUrl), instead of the bare id digits anywhere
+        // in the URL. This is a superset of every duplicate-counting form:
+        // - LinkedIn bare ids (extract-equal) and slug-decorated view URLs
+        //   (equivalence fallback) both live under linkedin.com/jobs/view/ and
+        //   carry the id digits; collections/v2 URLs canonicalise the same way.
+        // - Naukri bare ids, slug path ids, and any naukri.com path whose
+        //   "-<id>" canonicalises to the submitted id all carry "-<id>".
+        // Rows matching only via an unrelated host/path are no longer
+        // fetched; scoped rows that merely carry the id in a query (e.g.
+        // another job's ?currentJobId=<id>) are still fetched, rejected by
+        // the post-filter, and covered by paging instead of a fixed window.
         const linkedinMatch = url.match(/linkedin\.com\/jobs\/view\/(\d+)/);
         if (linkedinMatch) {
-            searchConditions.push({ sourceLink: { contains: linkedinMatch[1] } });
-            searchConditions.push({ applyLink: { contains: linkedinMatch[1] } });
+            const linkedinIdDigits = linkedinMatch[1];
+            searchConditions.push({
+                AND: [
+                    { sourceLink: { contains: 'linkedin.com/jobs/view/' } },
+                    { sourceLink: { contains: linkedinIdDigits } }
+                ]
+            });
+            searchConditions.push({
+                AND: [
+                    { applyLink: { contains: 'linkedin.com/jobs/view/' } },
+                    { applyLink: { contains: linkedinIdDigits } }
+                ]
+            });
+            searchConditions.push({
+                AND: [
+                    { sourceLink: { contains: 'linkedin.com/jobs/collections/v2/' } },
+                    { sourceLink: { contains: linkedinIdDigits } }
+                ]
+            });
+            searchConditions.push({
+                AND: [
+                    { applyLink: { contains: 'linkedin.com/jobs/collections/v2/' } },
+                    { applyLink: { contains: linkedinIdDigits } }
+                ]
+            });
         }
 
         const naukriMatch = url.match(/naukri\.com\/job-listings-(\d+)/);
         if (naukriMatch) {
-            searchConditions.push({ sourceLink: { contains: naukriMatch[1] } });
-            searchConditions.push({ applyLink: { contains: naukriMatch[1] } });
+            const naukriDashId = `-${naukriMatch[1]}`;
+            searchConditions.push({
+                AND: [
+                    { sourceLink: { contains: 'naukri.com/' } },
+                    { sourceLink: { contains: naukriDashId } }
+                ]
+            });
+            searchConditions.push({
+                AND: [
+                    { applyLink: { contains: 'naukri.com/' } },
+                    { applyLink: { contains: naukriDashId } }
+                ]
+            });
         }
 
         // Fix: Bug 5 — ids extracted with the same regexes as the conditions
@@ -150,33 +227,40 @@ export async function createShare(userId: string, data: { url?: string | null, r
         const linkedinId = linkedinMatch?.[1] ?? null;
         const naukriId = naukriMatch?.[1] ?? null;
 
-        // Check for existing opportunity
-        const existingOpCandidates = await prisma.opportunity.findMany({
-            where: {
-                OR: searchConditions,
-                deletedAt: null
-            },
-            take: 25,
-        });
-        const existingOp = existingOpCandidates.find(candidate =>
-            isDuplicateCandidateLink(candidate.sourceLink, url, linkedinId, naukriId) ||
-            isDuplicateCandidateLink(candidate.applyLink, url, linkedinId, naukriId)
+        // Check for existing opportunity (paged — see findDuplicateCandidate).
+        // Opportunity has no createdAt; firstSeenAt + id is its total order.
+        const existingOp = await findDuplicateCandidate(
+            (skip) => prisma.opportunity.findMany({
+                where: {
+                    OR: searchConditions,
+                    deletedAt: null
+                },
+                orderBy: [{ firstSeenAt: 'asc' }, { id: 'asc' }],
+                skip,
+                take: DEDUPE_CANDIDATE_PAGE_SIZE,
+            }),
+            url,
+            linkedinId,
+            naukriId
         );
 
         if (existingOp) {
             throw new AppError('This opportunity is already live on FresherFlow', 409);
         }
 
-        // Check for existing raw contribution
-        const existingRawCandidates = await prisma.rawOpportunity.findMany({
-            where: {
-                OR: searchConditions as Prisma.RawOpportunityWhereInput[]
-            },
-            take: 25,
-        });
-        const existingRaw = existingRawCandidates.find(candidate =>
-            isDuplicateCandidateLink(candidate.sourceLink, url, linkedinId, naukriId) ||
-            isDuplicateCandidateLink(candidate.applyLink, url, linkedinId, naukriId)
+        // Check for existing raw contribution (paged, same cap/order shape).
+        const existingRaw = await findDuplicateCandidate(
+            (skip) => prisma.rawOpportunity.findMany({
+                where: {
+                    OR: searchConditions as Prisma.RawOpportunityWhereInput[]
+                },
+                orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+                skip,
+                take: DEDUPE_CANDIDATE_PAGE_SIZE,
+            }),
+            url,
+            linkedinId,
+            naukriId
         );
 
         if (existingRaw) {

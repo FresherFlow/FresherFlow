@@ -25,6 +25,10 @@ const h = vi.hoisted(() => ({
     userFindUnique: vi.fn(),
     userUpdateMany: vi.fn(),
     refreshUsernames: vi.fn(),
+    // Fix: legacy claim deletes the stale snapshot on rename — mock the
+    // same StorageService boundary as profile-public.test.ts.
+    deleteFromR2: vi.fn(),
+    uploadToR2: vi.fn(),
 }));
 
 vi.mock('../infrastructure/database/prisma', () => ({
@@ -49,6 +53,13 @@ vi.mock('../infrastructure/services/opportunity/staticFeed.service', () => ({
     },
 }));
 
+vi.mock('../infrastructure/services/platform/storage.service', () => ({
+    StorageService: {
+        deleteFromR2: h.deleteFromR2,
+        uploadToR2: h.uploadToR2,
+    },
+}));
+
 async function buildApp() {
     const router = (await import('../routes/username')).default;
     const app = express();
@@ -63,7 +74,28 @@ beforeEach(() => {
     h.userFindUnique.mockResolvedValue(null);
     h.userUpdateMany.mockResolvedValue({ count: 1 });
     h.refreshUsernames.mockResolvedValue(undefined);
+    h.deleteFromR2.mockResolvedValue(undefined);
+    h.uploadToR2.mockResolvedValue(undefined);
 });
+
+// Fix: the legacy claim route reads the caller's current username
+// before the rename so it can delete profiles/{oldUsername}.json after
+// a successful rename (mirrors claimUsername in profileUsername).
+// Branch: availability lookup is by username, caller lookups by id.
+function mockCaller(oldUsername: string | null, takenBy?: string) {
+    h.userFindUnique.mockImplementation(async (args: { where?: { username?: string; id?: string }; select?: Record<string, unknown> }) => {
+        if (args.where?.username) {
+            return takenBy ? { id: takenBy } : null;
+        }
+        if (args.where?.id) {
+            if (args.select && 'usernameUpdatedAt' in args.select && !('username' in args.select)) {
+                return { usernameUpdatedAt: new Date() };
+            }
+            return { username: oldUsername };
+        }
+        return null;
+    });
+}
 
 describe('GET /api/username/check invalid reasons', () => {
     it.each([
@@ -136,5 +168,61 @@ describe('POST /api/username/claim route schema', () => {
         expect(res.status).toBe(200);
         expect(res.body).toEqual({ success: true, message: 'Username claimed successfully', username: 'ada_lovelace' });
         expect(h.userUpdateMany).toHaveBeenCalledTimes(1);
+    });
+});
+
+// Fix: renaming through this legacy route orphaned the previous
+// profiles/{oldUsername}.json snapshot. It must delete exactly that
+// key after a successful rename only — never on a first claim, a
+// same-name claim, or a rejected claim.
+describe('POST /api/username/claim stale profile snapshot cleanup', () => {
+    it('deletes profiles/{oldUsername}.json after a successful rename', async () => {
+        mockCaller('old_name');
+
+        const res = await request(await buildApp()).post('/api/username/claim').send({ username: 'ada_lovelace' });
+
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ success: true, message: 'Username claimed successfully', username: 'ada_lovelace' });
+        expect(h.deleteFromR2).toHaveBeenCalledTimes(1);
+        expect(h.deleteFromR2).toHaveBeenCalledWith('profiles/old_name.json');
+        expect(h.uploadToR2).not.toHaveBeenCalled();
+    });
+
+    it('deletes nothing on a first claim (no previous username)', async () => {
+        mockCaller(null);
+
+        const res = await request(await buildApp()).post('/api/username/claim').send({ username: 'ada_lovelace' });
+
+        expect(res.status).toBe(200);
+        expect(h.deleteFromR2).not.toHaveBeenCalled();
+    });
+
+    it('deletes nothing when re-claiming the current username', async () => {
+        mockCaller('ada_lovelace');
+
+        const res = await request(await buildApp()).post('/api/username/claim').send({ username: 'ada_lovelace' });
+
+        expect(res.status).toBe(200);
+        expect(h.deleteFromR2).not.toHaveBeenCalled();
+    });
+
+    it('deletes nothing when the claim is rejected as taken', async () => {
+        mockCaller('old_name', 'other-user');
+
+        const res = await request(await buildApp()).post('/api/username/claim').send({ username: 'ada_lovelace' });
+
+        expect(res.status).toBe(409);
+        expect(h.userUpdateMany).not.toHaveBeenCalled();
+        expect(h.deleteFromR2).not.toHaveBeenCalled();
+    });
+
+    it('deletes nothing when the claim is rejected by cooldown', async () => {
+        mockCaller('old_name');
+        h.userUpdateMany.mockResolvedValue({ count: 0 });
+
+        const res = await request(await buildApp()).post('/api/username/claim').send({ username: 'ada_lovelace' });
+
+        expect(res.status).toBe(429);
+        expect(h.deleteFromR2).not.toHaveBeenCalled();
     });
 });

@@ -80,7 +80,7 @@ class EventService {
         if (!this.redis) return;
 
         try {
-            const events: Array<{
+            type BufferedEvent = {
                 type: PlatformEventType;
                 opportunityId?: string;
                 userId?: string;
@@ -88,31 +88,43 @@ class EventService {
                 source?: string;
                 metadata?: Record<string, unknown>;
                 createdAt: string;
-            }> = [];
+            };
 
-            // Pop in batches
-            for (let i = 0; i < this.BATCH_SIZE; i++) {
-                const raw = await this.redis.rpop(this.QUEUE_KEY);
-                if (!raw) break;
-                events.push(JSON.parse(raw));
+            // Fix: peek the oldest batch with LRANGE and trim only after a
+            // successful write. The previous RPOP loop permanently lost the
+            // popped batch when createMany (or a JSON.parse on a poison
+            // item) threw. Tail indices are stable under concurrent LPUSH
+            // at the head, so trimming the read tail cannot drop new events.
+            const raws = await this.redis.lrange(this.QUEUE_KEY, -this.BATCH_SIZE, -1);
+            if (raws.length === 0) return;
+
+            const events: BufferedEvent[] = [];
+            for (const raw of raws) {
+                try {
+                    events.push(JSON.parse(raw) as BufferedEvent);
+                } catch (error) {
+                    logger.warn('Skipping malformed buffered platform event', error);
+                }
             }
 
-            if (events.length === 0) return;
+            if (events.length > 0) {
+                // Batch write to DB
+                await prisma.platformEvent.createMany({
+                    data: events.map(e => ({
+                        type: e.type,
+                        opportunityId: e.opportunityId,
+                        userId: e.userId,
+                        sessionId: e.sessionId,
+                        source: e.source || 'unknown',
+                        metadata: (e.metadata || {}) as Prisma.InputJsonValue,
+                        createdAt: new Date(e.createdAt)
+                    }))
+                });
 
-            // Batch write to DB
-            await prisma.platformEvent.createMany({
-                data: events.map(e => ({
-                    type: e.type,
-                    opportunityId: e.opportunityId,
-                    userId: e.userId,
-                    sessionId: e.sessionId,
-                    source: e.source || 'unknown',
-                    metadata: (e.metadata || {}) as Prisma.InputJsonValue,
-                    createdAt: new Date(e.createdAt)
-                }))
-            });
+                logger.info(`Flushed ${events.length} platform events to database`);
+            }
 
-            logger.info(`Flushed ${events.length} platform events to database`);
+            await this.redis.ltrim(this.QUEUE_KEY, 0, -(raws.length) - 1);
         } catch (e) {
             logger.error('Failed to flush buffered events', e);
         }

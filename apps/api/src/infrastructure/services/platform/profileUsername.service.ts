@@ -8,6 +8,7 @@ import prisma from '../../database/prisma';
 import { AppError } from '../../../middleware/errorHandler';
 import { StaticFeedService } from '../opportunity/staticFeed.service';
 import { FirebaseDbService } from './firebaseDb.service';
+import { deleteStaleProfileSnapshot } from './profilePublic.service';
 
 export async function checkUsername(username: string): Promise<boolean> {
     // Fix: same validity rules as claimUsername (3-20, lowercase/digits/underscore) — invalid names are never available and skip the DB query.
@@ -73,6 +74,19 @@ export async function claimUsername(userId: string, username: string, cooldownDa
             throw new AppError('Username is already taken', 409);
         }
         throw error;
+    }
+
+    // Fix: renaming orphans the previously pushed profiles/{old}.json
+    // snapshot on the public CDN. The pre-update username was read above,
+    // so delete that one old key here — best-effort only: a failure is
+    // swallowed and logged and must never fail the claim. A first claim
+    // (previous username null) never pushed a snapshot, and re-claiming
+    // the same name must not delete the live snapshot.
+    if (user.username && user.username !== updatedUser.username) {
+        await deleteStaleProfileSnapshot(
+            user.username,
+            '[ProfileService] claimUsername stale profile snapshot delete failed — non-fatal'
+        );
     }
 
     // Sync to Firebase RTDB for cold-start caching

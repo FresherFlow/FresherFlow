@@ -2,6 +2,7 @@ import { QueueEvents } from 'bullmq';
 import { getQueueConnection, QUEUE_NAMES, enqueuePushNotification } from '@fresherflow/queue';
 import prisma from '../../../infrastructure/database/prisma';
 import { logger, env } from '@fresherflow/utils';
+import { resolvePushSubscriptionPlatform } from './pushSubscriptionPlatform';
 
 export const pushNotificationService = {
     /**
@@ -21,7 +22,12 @@ export const pushNotificationService = {
 
                 if (!subscription) continue;
 
-                const isExpo = subscription.p256dh === 'EXPO';
+                const platform = resolvePushSubscriptionPlatform(subscription);
+
+                if (!platform) {
+                    logger.warn('Skipping admin push notification for unsupported subscription platform', { userId: admin.id });
+                    continue;
+                }
 
                 await enqueuePushNotification({
                     endpoint: subscription.endpoint as string,
@@ -33,7 +39,7 @@ export const pushNotificationService = {
                     url: payload.data?.screen ? `/admin/${payload.data.screen.toLowerCase()}` : '/admin/submissions',
                     kind: 'ADMIN_ALERT',
                     opportunityId: '',
-                    platform: isExpo ? 'expo' : 'web',
+                    platform,
                 });
             }
             logger.info('Broadcasted push notification to all admins', { title: payload.title });

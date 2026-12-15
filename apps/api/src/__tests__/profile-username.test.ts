@@ -42,7 +42,9 @@ const h = vi.hoisted(() => {
     };
     const updateOnboardingRecord = vi.fn();
     const refreshUsernames = vi.fn();
-    return { prismaMock, updateOnboardingRecord, refreshUsernames };
+    const deleteFromR2 = vi.fn();
+    const loggerWarn = vi.fn();
+    return { prismaMock, updateOnboardingRecord, refreshUsernames, deleteFromR2, loggerWarn };
 });
 
 vi.mock('../infrastructure/database/prisma', () => ({
@@ -61,6 +63,19 @@ vi.mock('../infrastructure/services/opportunity/staticFeed.service', () => ({
         refreshUsernames: h.refreshUsernames,
     },
 }));
+
+// Fix: claimUsername deletes the stale profiles/{oldUsername}.json snapshot
+// on rename — mock the storage boundary and the logger it warns through.
+vi.mock('../infrastructure/services/platform/storage.service', () => ({
+    StorageService: {
+        deleteFromR2: h.deleteFromR2,
+    },
+}));
+
+vi.mock('@fresherflow/utils', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('@fresherflow/utils')>();
+    return { ...actual, logger: { ...actual.logger, warn: h.loggerWarn } };
+});
 
 import { checkUsername, claimUsername } from '../infrastructure/services/platform/profileUsername.service';
 
@@ -103,6 +118,7 @@ beforeEach(() => {
     );
     h.updateOnboardingRecord.mockResolvedValue(undefined);
     h.refreshUsernames.mockResolvedValue(undefined);
+    h.deleteFromR2.mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -354,6 +370,65 @@ describe('claimUsername lost race (P2002 on update)', () => {
 
         expect(h.updateOnboardingRecord).not.toHaveBeenCalled();
         expect(h.refreshUsernames).not.toHaveBeenCalled();
+    });
+});
+
+// Fix: renaming a username orphans the previously pushed
+// profiles/{oldUsername}.json snapshot on the public CDN. claimUsername
+// already reads the current username, so it deletes that old key (only
+// that key) after a successful rename, best-effort: a delete failure is
+// swallowed and logged and never fails the claim.
+describe('claimUsername stale profile snapshot cleanup', () => {
+    it('deletes profiles/{oldUsername}.json after a successful rename', async () => {
+        await expect(claimUsername(USER_ID, 'ada_lovelace', 30)).resolves.toBe('ada_lovelace');
+
+        expect(h.deleteFromR2).toHaveBeenCalledTimes(1);
+        expect(h.deleteFromR2).toHaveBeenCalledWith('profiles/old_name.json');
+        expect(h.loggerWarn).not.toHaveBeenCalled();
+    });
+
+    it('does not delete anything on a first claim (no previous username, no snapshot)', async () => {
+        currentUser = { username: null, usernameUpdatedAt: null, firebase_uid: null };
+
+        await expect(claimUsername(USER_ID, 'ada_lovelace', 30)).resolves.toBe('ada_lovelace');
+
+        expect(h.deleteFromR2).not.toHaveBeenCalled();
+    });
+
+    it('does not delete anything when re-claiming the current username', async () => {
+        currentUser = { username: 'ada_lovelace', usernameUpdatedAt: null, firebase_uid: 'fb-uid-1' };
+        existingUser = { id: USER_ID };
+
+        await expect(claimUsername(USER_ID, 'ada_lovelace', 30)).resolves.toBe('ada_lovelace');
+
+        expect(h.deleteFromR2).not.toHaveBeenCalled();
+    });
+
+    it('swallows a stale-snapshot delete failure, logs it, and still completes the claim', async () => {
+        const deleteError = new Error('r2 down');
+        h.deleteFromR2.mockRejectedValue(deleteError);
+
+        await expect(claimUsername(USER_ID, 'ada_lovelace', 30)).resolves.toBe('ada_lovelace');
+
+        expect(h.deleteFromR2).toHaveBeenCalledWith('profiles/old_name.json');
+        expect(h.loggerWarn).toHaveBeenCalledTimes(1);
+        expect(h.loggerWarn).toHaveBeenCalledWith(
+            '[ProfileService] claimUsername stale profile snapshot delete failed — non-fatal',
+            deleteError
+        );
+        expect(h.updateOnboardingRecord).toHaveBeenCalledTimes(1);
+        expect(h.refreshUsernames).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not delete anything when the claim is rejected as taken', async () => {
+        existingUser = { id: 'user-2' };
+
+        await expect(claimUsername(USER_ID, 'ada_lovelace', 30)).rejects.toMatchObject({
+            message: 'Username is already taken',
+            statusCode: 409,
+        });
+
+        expect(h.deleteFromR2).not.toHaveBeenCalled();
     });
 });
 

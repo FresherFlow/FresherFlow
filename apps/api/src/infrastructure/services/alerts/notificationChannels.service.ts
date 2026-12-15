@@ -109,13 +109,17 @@ export async function sendNewJobPushAlert(params: {
 
     let pushSentCount = 0;
     try {
-        await sendNewJobPush(user.id, {
+        const queued = await sendNewJobPush(user.id, {
             title: opportunity.title,
             company: opportunity.company,
             opportunityId: opportunity.id,
             opportunitySlug: opportunity.slug,
             category: opportunity.category,
         });
+        // Fix: sendNewJobPush resolves false when nothing was queued (no
+        // subscription / unsupported platform) — no delivery row, no SENT
+        // log, and no count for a push that never happened.
+        if (!queued) return pushSentCount;
         pushSentCount += 1;
         await prisma.alertDelivery.create({
             data: {

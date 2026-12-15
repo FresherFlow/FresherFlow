@@ -22,6 +22,7 @@ import { calculateCompletion } from '@fresherflow/utils';
 import { Profile } from '@fresherflow/types';
 import { verifyFirebaseToken } from '../middleware/firebaseAuth';
 import { getFirebaseAuth } from '../lib/firebase';
+import { deleteStaleProfileSnapshot } from '../infrastructure/services/platform/profilePublic.service';
 
 // Rate Limiters
 const otpSendLimiter = createRateLimiter({
@@ -470,7 +471,9 @@ router.delete('/account', logoutLimiter, requireAuth, async (req: Request, res: 
         const userId = req.userId as string;
         const user = await prisma.user.findUnique({
             where: { id: userId },
-            select: { id: true, firebase_uid: true },
+            // Fix: username is scrubbed to null below, so capture it here
+            // for the stale public snapshot delete after the transaction.
+            select: { id: true, firebase_uid: true, username: true },
         });
         if (!user) throw new AppError('Account not found', 404);
 
@@ -505,6 +508,11 @@ router.delete('/account', logoutLimiter, requireAuth, async (req: Request, res: 
                 },
             }),
         ]);
+
+        // Fix: the scrub removed the username/profile, so the published
+        // profiles/{username}.json snapshot is stale on the public CDN.
+        // Delete it now that the transaction committed (best-effort).
+        await deleteStaleProfileSnapshot(user.username);
 
         // Firebase purge is best-effort: PG deletion above is the source of
         // truth and must not fail because local creds are missing.

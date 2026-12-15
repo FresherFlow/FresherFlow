@@ -23,16 +23,19 @@ export async function listRooms(options: {
     sort?: 'popular' | 'newest';
     userId?: string | null;
 }) {
-    const page = options.page ?? 1;
+    const page = Math.max(Math.floor(options.page ?? 1), 1);
     const limit = Math.min(Math.max(options.limit ?? 20, 1), 50);
     const skip = (page - 1) * limit;
 
     const where: Prisma.RoomWhereInput = { status: 'ACTIVE', isPublic: true };
 
     // Rooms are communities described by free-form tags now, so filter on tags
-    // instead of the removed RoomType enum.
+    // instead of the removed RoomType enum. Normalise the same way tags are
+    // stored (lowercase, #-stripped) so 'TCS'/'#tcs' match stored 'tcs'; a
+    // type that normalises to empty applies no tag filter (like blank search).
     if (options.type) {
-        where.tags = { has: options.type as string };
+        const [typeTag] = normaliseRoomTags([options.type]);
+        if (typeTag) where.tags = { has: typeTag };
     }
     if (options.search && options.search.trim().length > 0) {
         const term = options.search.trim().slice(0, 100);
@@ -291,6 +294,8 @@ export async function createRoom(input: {
     /** Free-form community tags: #2026, #mca, #swe, #hyderabad. Replaces RoomType. */
     tags?: string[];
 }) {
+    const name = input.name.trim();
+    if (name.length < 2 || name.length > 100) throw new AppError('Invalid room name', 400);
     const slug = slugify(input.name);
     if (!slug) throw new AppError('Invalid room name', 400);
 

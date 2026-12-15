@@ -89,18 +89,6 @@ class TelegramService {
         }
     }
 
-    async notifyNewUser(email: string, name: string): Promise<void> {
-        const message = [
-            '<b>New User Signup</b>',
-            '------------------------',
-            `<b>Name:</b> ${this.escapeHtml(name)}`,
-            `<b>Email:</b> ${this.escapeHtml(email)}`,
-            '------------------------',
-            '<i>FresherFlow Admin</i>'
-        ].join('\n');
-        await this.sendMessage(message);
-    }
-
     async notifyError(context: string, error: unknown): Promise<void> {
         const errorMessage = error instanceof Error ? error.message : JSON.stringify(error);
         const dedupeKey = `${context}::${errorMessage}`;
@@ -114,8 +102,10 @@ class TelegramService {
         const message = [
             '<b>Critical Error</b>',
             '------------------------',
-            `<b>Context:</b> ${context}`,
-            `<b>Error:</b> ${errorMessage}`,
+            // Fix: escape like every sibling notify* method — error text and
+            // request paths are attacker-influenced and parse_mode is HTML.
+            `<b>Context:</b> ${this.escapeHtml(context)}`,
+            `<b>Error:</b> ${this.escapeHtml(errorMessage)}`,
             '------------------------',
             '<i>FresherFlow System</i>'
         ].join('\n');
@@ -148,28 +138,6 @@ class TelegramService {
             `<b>ID:</b> ${opportunityId}`,
             '------------------------',
             '<i>FresherFlow Verification Bot</i>'
-        ].join('\n');
-        await this.sendMessage(message);
-    }
-
-    async notifyExpirySummary(summary: {
-        jobsInternshipsExpired: number;
-        walkInsExpired: number;
-        staleWarnings: number;
-        totalExpired: number;
-        prunedCount?: number;
-    }): Promise<void> {
-        if (summary.totalExpired === 0 && summary.staleWarnings === 0) return;
-        const message = [
-            '<b>Daily Expiry Summary</b>',
-            '------------------------',
-            `<b>Total expired:</b> ${summary.totalExpired}`,
-            `<b>Jobs/Internships:</b> ${summary.jobsInternshipsExpired}`,
-            `<b>Walk-ins:</b> ${summary.walkInsExpired}`,
-            `<b>Stale warnings:</b> ${summary.staleWarnings}`,
-            `<b>Items pruned:</b> ${summary.prunedCount ?? 0}`,
-            '------------------------',
-            '<i>FresherFlow Expiry Cron</i>'
         ].join('\n');
         await this.sendMessage(message);
     }
@@ -236,24 +204,6 @@ class TelegramService {
         await this.sendMessage(message);
     }
 
-    async broadcastToChannel(channelUsername: string, text: string): Promise<string | null> {
-        if (!this.botToken) return null;
-
-        try {
-            const response = await axios.post(`${this.baseUrl}/sendMessage`, {
-                chat_id: channelUsername,
-                text,
-                parse_mode: 'HTML',
-                disable_web_page_preview: false
-            });
-            const messageId = response?.data?.result?.message_id;
-            return messageId ? String(messageId) : null;
-        } catch (error) {
-            logger.error(`TelegramService Broadcast Error (${channelUsername}):`, error instanceof Error ? error.message : String(error));
-            return null;
-        }
-    }
-
     async broadcastNewOpportunity(
         opportunityId: string,
         title: string,
@@ -291,8 +241,6 @@ class TelegramService {
 
         const locationText = formatLocationText(locations) || 'Location not specified';
         const frontendOrigin = this.resolveCanonicalShareOrigin();
-        const prefix = type === 'GOVERNMENT' ? 'govt' : 'jobs';
-        const jobUrl = `${frontendOrigin}/${prefix}/${slug}`;
         const opportunity = await prisma.opportunity.findFirst({
             where: { id: opportunityId, deletedAt: null },
             select: {
@@ -305,8 +253,15 @@ class TelegramService {
                 salaryRange: true,
                 salaryMin: true,
                 salaryMax: true,
+                sector: true,
             }
         });
+
+        // Fix: govt listings live under /govt — the publish caller passes the
+        // category as `type` (never 'GOVERNMENT'), so also honour the row's
+        // sector, mirroring the web canonical predicate.
+        const prefix = type === 'GOVERNMENT' || opportunity?.sector === 'GOVERNMENT' ? 'govt' : 'jobs';
+        const jobUrl = `${frontendOrigin}/${prefix}/${slug}`;
 
         const getExperienceText = () => {
             const min = opportunity?.experienceMin;
@@ -373,7 +328,7 @@ class TelegramService {
             `📍 Location: ${this.escapeHtml(locationText)}${tgSkills}${tgSalary}`,
             '',
             `⭕️ Apply Now:`,
-            `<a href="${jobUrl}">${jobUrl}</a>`,
+            `<a href="${this.escapeHtml(jobUrl)}">${this.escapeHtml(jobUrl)}</a>`,
             '',
             `📱 More jobs: ${new URL(getAppSiteUrl()).hostname}`
         ].join('\n');

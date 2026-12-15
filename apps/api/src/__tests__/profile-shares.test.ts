@@ -96,6 +96,84 @@ function txCreateArgs() {
     return txMock.rawOpportunity.create.mock.calls[0]?.[0];
 }
 
+interface CandidateFixture {
+    id: string;
+    sourceLink: string | null;
+    applyLink: string | null;
+    deletedAt?: string | null;
+    firstSeenAt: Date;
+    createdAt: Date;
+}
+
+function matchesWhereCondition(row: CandidateFixture, condition: Record<string, unknown>): boolean {
+    return Object.entries(condition).every(([field, value]) => {
+        if (field === 'OR' && Array.isArray(value)) {
+            return value.some((c) => matchesWhereCondition(row, c as Record<string, unknown>));
+        }
+        if (field === 'AND' && Array.isArray(value)) {
+            return value.every((c) => matchesWhereCondition(row, c as Record<string, unknown>));
+        }
+        if (field === 'deletedAt') return (row.deletedAt ?? null) === value;
+        if (field !== 'sourceLink' && field !== 'applyLink') return true;
+        const cell = row[field];
+        if (cell === null || value === null || typeof value !== 'object') return cell === value;
+        const filter = value as { in?: string[]; contains?: string; mode?: string };
+        if (filter.in) return filter.in.includes(cell);
+        if (filter.contains !== undefined) {
+            return filter.mode === 'insensitive'
+                ? cell.toLowerCase().includes(filter.contains.toLowerCase())
+                : cell.includes(filter.contains);
+        }
+        return true;
+    });
+}
+
+// Faithful-enough Prisma stand-in: applies the actual where (in / contains /
+// AND / OR) the service passes, then orderBy, then skip/take — so a fixture
+// row is only "fetched" if the real query shape would return it.
+function mockCandidateTable(rows: CandidateFixture[]) {
+    return async (args: {
+        where?: Record<string, unknown>;
+        skip?: number;
+        take?: number;
+        orderBy?: Array<Record<string, string>>;
+    }) => {
+        const filtered = args.where
+            ? rows.filter((row) => matchesWhereCondition(row, args.where as Record<string, unknown>))
+            : [...rows];
+        const orderBy = args.orderBy ?? [];
+        const sorted = [...filtered].sort((a, b) => {
+            for (const spec of orderBy) {
+                const entry = Object.entries(spec)[0];
+                if (!entry) continue;
+                const [field, dir] = entry;
+                const av = (a as unknown as Record<string, unknown>)[field];
+                const bv = (b as unknown as Record<string, unknown>)[field];
+                const cmp = av instanceof Date && bv instanceof Date
+                    ? av.getTime() - bv.getTime()
+                    : String(av ?? '').localeCompare(String(bv ?? ''));
+                if (cmp !== 0) return dir === 'desc' ? -cmp : cmp;
+            }
+            return 0;
+        });
+        const skip = args.skip ?? 0;
+        const take = args.take ?? sorted.length;
+        return sorted.slice(skip, skip + take);
+    };
+}
+
+function candidateRow(index: number, sourceLink: string | null, applyLink: string | null = null): CandidateFixture {
+    const when = new Date(Date.UTC(2026, 0, 1, 0, 0, index));
+    return {
+        id: `cand-${String(index).padStart(3, '0')}`,
+        sourceLink,
+        applyLink,
+        deletedAt: null,
+        firstSeenAt: when,
+        createdAt: when,
+    };
+}
+
 beforeEach(() => {
     vi.clearAllMocks();
     prismaMock.rawOpportunity.findMany.mockResolvedValue([]);
@@ -292,10 +370,14 @@ describe('createShare without a referral', () => {
         ];
         expect(prismaMock.opportunity.findMany).toHaveBeenCalledWith({
             where: { OR: conditions, deletedAt: null },
+            orderBy: [{ firstSeenAt: 'asc' }, { id: 'asc' }],
+            skip: 0,
             take: 25,
         });
         expect(prismaMock.rawOpportunity.findMany).toHaveBeenCalledWith({
             where: { OR: conditions },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            skip: 0,
             take: 25,
         });
         expect(prismaMock.ingestionSource.findFirst).toHaveBeenCalledWith({
@@ -337,10 +419,14 @@ describe('createShare without a referral', () => {
         ];
         expect(prismaMock.opportunity.findMany).toHaveBeenCalledWith({
             where: { OR: conditions, deletedAt: null },
+            orderBy: [{ firstSeenAt: 'asc' }, { id: 'asc' }],
+            skip: 0,
             take: 25,
         });
         expect(prismaMock.rawOpportunity.findMany).toHaveBeenCalledWith({
             where: { OR: conditions },
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            skip: 0,
             take: 25,
         });
 
@@ -477,11 +563,30 @@ describe('createShare duplicate guards', () => {
 
         const where = prismaMock.opportunity.findMany.mock.calls[0][0].where;
         expect(where.deletedAt).toBeNull();
-        expect(where.OR).toHaveLength(4);
+        expect(where.OR).toHaveLength(6);
         expect(where.OR[0].sourceLink.in).toContain('https://www.linkedin.com/jobs/view/123456789');
         expect(where.OR[1].applyLink.in).toContain('https://www.linkedin.com/jobs/view/123456789');
-        expect(where.OR).toContainEqual({ sourceLink: { contains: '123456789' } });
-        expect(where.OR).toContainEqual({ applyLink: { contains: '123456789' } });
+        // Scoped branches (bare + slug view URLs, and collections/v2), not bare digits.
+        expect(where.OR).toContainEqual({
+            AND: [
+                { sourceLink: { contains: 'linkedin.com/jobs/view/' } },
+                { sourceLink: { contains: '123456789' } },
+            ],
+        });
+        expect(where.OR).toContainEqual({
+            AND: [
+                { applyLink: { contains: 'linkedin.com/jobs/view/' } },
+                { applyLink: { contains: '123456789' } },
+            ],
+        });
+        expect(where.OR).toContainEqual({
+            AND: [
+                { sourceLink: { contains: 'linkedin.com/jobs/collections/v2/' } },
+                { sourceLink: { contains: '123456789' } },
+            ],
+        });
+        expect(where.OR).not.toContainEqual({ sourceLink: { contains: '123456789' } });
+        expect(where.OR).not.toContainEqual({ applyLink: { contains: '123456789' } });
         expect(createArgs().data).toMatchObject({
             sourceLink: 'https://www.linkedin.com/jobs/view/123456789',
         });
@@ -499,8 +604,20 @@ describe('createShare duplicate guards', () => {
         const where = prismaMock.opportunity.findMany.mock.calls[0][0].where;
         expect(where.OR).toHaveLength(4);
         expect(where.OR[0].sourceLink.in).toContain('https://www.naukri.com/job-listings-1234567890123');
-        expect(where.OR).toContainEqual({ sourceLink: { contains: '1234567890123' } });
-        expect(where.OR).toContainEqual({ applyLink: { contains: '1234567890123' } });
+        // Scoped to the naukri host carrying "-<id>" (bare and slug forms), not bare digits.
+        expect(where.OR).toContainEqual({
+            AND: [
+                { sourceLink: { contains: 'naukri.com/' } },
+                { sourceLink: { contains: '-1234567890123' } },
+            ],
+        });
+        expect(where.OR).toContainEqual({
+            AND: [
+                { applyLink: { contains: 'naukri.com/' } },
+                { applyLink: { contains: '-1234567890123' } },
+            ],
+        });
+        expect(where.OR).not.toContainEqual({ sourceLink: { contains: '1234567890123' } });
         expect(createArgs().data).toMatchObject({
             sourceLink: 'https://www.naukri.com/job-listings-1234567890123',
         });
@@ -576,6 +693,98 @@ describe('createShare duplicate guards', () => {
         });
         expect(prismaMock.rawOpportunity.create).not.toHaveBeenCalled();
         expect(h.notifyJobSubmission).not.toHaveBeenCalled();
+    });
+
+    // Window-overflow regression: 25 older unrelated rows contain the submitted
+    // LinkedIn id digits in their query (currentJobId) under a different job id,
+    // filling the first take:25 window; the true duplicate sits at row 26.
+    // Pre-fix the single unordered take:25 never fetches it, so a second share
+    // is created. The service must page (deterministically) until it finds it.
+    it('window-overflow: still throws 409 when 25 unrelated contains-rows fill the first page and the duplicate is beyond them (opportunity)', async () => {
+        const unrelated = Array.from({ length: 25 }, (_, i) =>
+            candidateRow(i, `https://www.linkedin.com/jobs/view/9000000${100 + i}?currentJobId=123456789`));
+        const duplicate = candidateRow(25, 'https://linkedin.com/jobs/view/123456789/?currentJobId=999999');
+        prismaMock.opportunity.findMany.mockImplementation(mockCandidateTable([...unrelated, duplicate]));
+
+        await expect(
+            createShare(USER_ID, { url: 'https://www.linkedin.com/jobs/view/123456789' })
+        ).rejects.toMatchObject({
+            message: 'This opportunity is already live on FresherFlow',
+            statusCode: 409,
+        });
+        expect(prismaMock.rawOpportunity.create).not.toHaveBeenCalled();
+        expect(h.notifyJobSubmission).not.toHaveBeenCalled();
+        const oppCalls = prismaMock.opportunity.findMany.mock.calls.map((c) => c[0]);
+        expect(oppCalls.map((c: { skip?: number }) => c.skip)).toEqual([0, 25]);
+        expect(oppCalls.every((c: { take?: number }) => c.take === 25)).toBe(true);
+        expect(oppCalls.every((c: { orderBy?: unknown }) =>
+            JSON.stringify(c.orderBy) === JSON.stringify([{ firstSeenAt: 'asc' }, { id: 'asc' }]))).toBe(true);
+    });
+
+    // Same overflow on the raw-contribution side: the duplicate is a raw row
+    // beyond a full first window of unrelated contains-rows.
+    it('window-overflow: still throws 409 when the true raw duplicate is beyond 25 unrelated contains-rows (raw)', async () => {
+        const unrelated = Array.from({ length: 25 }, (_, i) =>
+            candidateRow(i, `https://www.linkedin.com/jobs/view/8000000${100 + i}?currentJobId=123456789`));
+        const duplicate = candidateRow(25, 'https://www.linkedin.com/jobs/view/123456789?utm_source=news');
+        prismaMock.rawOpportunity.findMany.mockImplementation(mockCandidateTable([...unrelated, duplicate]));
+
+        await expect(
+            createShare(USER_ID, { url: 'https://www.linkedin.com/jobs/view/123456789' })
+        ).rejects.toMatchObject({
+            message: 'This link has already been submitted and is under review',
+            statusCode: 409,
+        });
+        expect(prismaMock.rawOpportunity.create).not.toHaveBeenCalled();
+        expect(h.notifyJobSubmission).not.toHaveBeenCalled();
+        const rawCalls = prismaMock.rawOpportunity.findMany.mock.calls.map((c) => c[0]);
+        expect(rawCalls.map((c: { skip?: number }) => c.skip)).toEqual([0, 25]);
+        expect(rawCalls.every((c: { orderBy?: unknown }) =>
+            JSON.stringify(c.orderBy) === JSON.stringify([{ createdAt: 'asc' }, { id: 'asc' }]))).toBe(true);
+    });
+
+    // Bounded paging: with an endless stream of full unrelated pages the
+    // opportunity scan must stop at its cap (8 pages x 25 = 200 rows) and the
+    // share must still proceed — never fetch unboundedly.
+    it('bounds candidate paging at 200 rows per query and proceeds when no duplicate is within the cap', async () => {
+        let opportunityRowsFetched = 0;
+        prismaMock.opportunity.findMany.mockImplementation(async (args: { skip?: number; take?: number }) => {
+            const skip = args.skip ?? 0;
+            opportunityRowsFetched += 25;
+            return Array.from({ length: 25 }, (_, i) =>
+                candidateRow(skip + i, `https://www.linkedin.com/jobs/view/7000000${skip + i}?currentJobId=123456789`));
+        });
+
+        await expect(
+            createShare(USER_ID, { url: 'https://www.linkedin.com/jobs/view/123456789' })
+        ).resolves.toMatchObject({ id: 'raw-share-123456' });
+
+        expect(prismaMock.rawOpportunity.create).toHaveBeenCalledTimes(1);
+        expect(opportunityRowsFetched).toBe(200);
+        const oppCalls = prismaMock.opportunity.findMany.mock.calls.map((c) => c[0]);
+        expect(oppCalls).toHaveLength(8);
+        expect(oppCalls.map((c: { skip?: number }) => c.skip)).toEqual([0, 25, 50, 75, 100, 125, 150, 175]);
+    });
+
+    // Narrowing preservation guard (filtering DB, not a stubbed page): the
+    // scoped branches must still fetch slug-decorated candidates that only
+    // match via the URL-equivalence fallback — an exact-segment-only query
+    // would miss both of these.
+    it('narrowed query still fetches slug-decorated LinkedIn and Naukri duplicates', async () => {
+        prismaMock.opportunity.findMany.mockImplementation(mockCandidateTable([
+            candidateRow(0, 'https://www.linkedin.com/jobs/view/software-engineer-123456789?trk=public'),
+        ]));
+        await expect(
+            createShare(USER_ID, { url: 'https://www.linkedin.com/jobs/view/123456789' })
+        ).rejects.toMatchObject({ statusCode: 409 });
+
+        vi.clearAllMocks();
+        prismaMock.opportunity.findMany.mockImplementation(mockCandidateTable([
+            candidateRow(0, 'https://www.naukri.com/job-listings-software-engineer-1234567890123?utm_source=google'),
+        ]));
+        await expect(
+            createShare(USER_ID, { url: 'https://www.naukri.com/job-listings-1234567890123' })
+        ).rejects.toMatchObject({ statusCode: 409 });
     });
 });
 

@@ -20,7 +20,7 @@ const OTP_LOCKOUT_MS = 6 * 60 * 60 * 1000; // 6h lockout after 5 fails (was 24h,
 function getAttemptKey(email: string) {
     return email.toLowerCase();
 }
-function isLocked(email: string): { locked: boolean; retryAfterMs?: number } {
+function isLocked(email: string): { locked: true; retryAfterMs: number } | { locked: false } {
     const rec = otpAttempts.get(getAttemptKey(email));
     if (!rec || !rec.lockedUntil) return { locked: false };
     if (Date.now() < rec.lockedUntil) return { locked: true, retryAfterMs: rec.lockedUntil - Date.now() };
@@ -59,13 +59,18 @@ function genReferralCode(len = 6): string {
 }
 
 async function uniqueReferralCode(): Promise<string> {
-    for (let attempt = 0; attempt < 10; attempt++) {
-        const code = genReferralCode();
-        const exists = await prisma.user.findFirst({ where: { referralCode: code }, select: { id: true } });
-        if (!exists) return code;
+    // A code is returned only after a probe found it free. Escalate the
+    // length after repeated collisions and never fall back to an unchecked
+    // code: User.referralCode is @unique, so an unchecked collision would
+    // surface as a P2002 during sign-up instead of being retried here.
+    for (const len of [6, 8, 10]) {
+        for (let attempt = 0; attempt < 10; attempt++) {
+            const code = genReferralCode(len);
+            const exists = await prisma.user.findFirst({ where: { referralCode: code }, select: { id: true } });
+            if (!exists) return code;
+        }
     }
-    // Fallback: uuid prefix
-    return genReferralCode(8);
+    throw new AppError('Failed to generate a unique referral code. Please try again.', 500);
 }
 
 async function bindReferral(newUserId: string, refCode: string | undefined | null): Promise<void> {
@@ -102,7 +107,10 @@ export class AuthService {
 
         const existingUser = await prisma.user.findUnique({ where: { email } });
 
-        const referralCode = await uniqueReferralCode();
+        const isNewUser = !existingUser;
+        // Only mint (probe for) a referral code when this sign-in will
+        // actually create a user; existing-user logins skip the probe.
+        const referralCode = isNewUser ? await uniqueReferralCode() : undefined;
 
         // Upsert User
         const user = await prisma.user.upsert({
@@ -113,14 +121,13 @@ export class AuthService {
             create: {
                 email,
                 fullName: fullName || email.split('@')[0],
-                referralCode,
+                ...(referralCode ? { referralCode } : {}),
                 ...(firebaseUid ? { firebase_uid: firebaseUid } : {}),
                 profile: { create: { completionPercentage: 0 } },
             },
             include: { profile: true, organizationMemberships: { include: { organization: true } } },
         });
 
-        const isNewUser = !existingUser;
         if (isNewUser) await bindReferral(user.id as string, refCode);
 
         return { user: user as unknown as User, isNewUser };
@@ -133,7 +140,7 @@ export class AuthService {
         const key = email.toLowerCase();
         const locked = isLocked(key);
         if (locked.locked) {
-            const hrs = Math.ceil((locked.retryAfterMs || 0) / 3600000);
+            const hrs = Math.ceil(locked.retryAfterMs / 3600000);
             throw new AppError(`Too many failed attempts. Try again in ${hrs}h.`, 429);
         }
         const code = crypto.randomInt(100000, 1000000).toString();
@@ -173,14 +180,21 @@ export class AuthService {
             throw new AppError('Invalid verification code', 401);
         }
 
-        // Success - clean up
+        // Success - clean up. Delete BEFORE any await (the DB write below)
+        // on purpose: this synchronous delete is the atomic single-use
+        // claim, so a concurrent verify with the same code finds no stored
+        // code and cannot also pass. Trade-off: a DB failure consumes the
+        // code and the user requests a fresh OTP.
         otpStore.delete(key);
         clearAttempts(key);
 
         const normalizedEmail = email.toLowerCase();
         const existingUser = await prisma.user.findUnique({ where: { email: normalizedEmail } });
 
-        const referralCode = await uniqueReferralCode();
+        const isNewUser = !existingUser;
+        // Only mint (probe for) a referral code when this sign-in will
+        // actually create a user; existing-user logins skip the probe.
+        const referralCode = isNewUser ? await uniqueReferralCode() : undefined;
 
         // Upsert User
         const user = await prisma.user.upsert({
@@ -191,14 +205,13 @@ export class AuthService {
             create: {
                 email: normalizedEmail,
                 fullName: email.split('@')[0],
-                referralCode,
+                ...(referralCode ? { referralCode } : {}),
                 ...(firebaseUid ? { firebase_uid: firebaseUid } : {}),
                 profile: { create: { completionPercentage: 0 } },
             },
             include: { profile: true, organizationMemberships: { include: { organization: true } } },
         });
 
-        const isNewUser = !existingUser;
         if (isNewUser) await bindReferral(user.id as string, refCode);
 
         return { user: user as unknown as User, isNewUser };
@@ -231,6 +244,10 @@ export class AuthService {
                     },
                     include: { profile: true, organizationMemberships: { include: { organization: true } } }
                 });
+                // Promotion is effectively account creation (anonymous ->
+                // registered): bind a supplied ref code exactly as the
+                // create paths do (bindReferral no-ops without one).
+                await bindReferral(promotedUser.id as string, refCode);
                 return { user: promotedUser as unknown as User, isNewUser: false };
             }
             return { user: existingByFirebase as unknown as User, isNewUser: false };
@@ -271,9 +288,8 @@ export class AuthService {
             include: { profile: true, organizationMemberships: { include: { organization: true } } }
         });
 
-        const isNewUser = true;
-        if (isNewUser) await bindReferral(newUser.id as string, refCode);
+        await bindReferral(newUser.id as string, refCode);
 
-        return { user: newUser as unknown as User, isNewUser };
+        return { user: newUser as unknown as User, isNewUser: true };
     }
 }

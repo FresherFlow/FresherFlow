@@ -162,7 +162,23 @@ describe('StaticFeedService.refresh — automatic publication', () => {
             expiresAt: new Date(now - 90 * 24 * 60 * 60 * 1000),
         };
 
-        opportunityRows = [live, recentlyExpired, swept, longExpired];
+        // Govt rows: one live, one inside the grace window. The govt
+        // sitemap must list only the live one (P1-6) even though the
+        // grace row's detail page still renders from the expired feed.
+        const liveGovt = {
+            ...governmentJob,
+            id: 'live-govt-1',
+            slug: 'live-govt-nurse',
+            expiresAt: new Date(now + 7 * 24 * 60 * 60 * 1000),
+        };
+        const graceGovt = {
+            ...governmentJob,
+            id: 'grace-govt-1',
+            slug: 'grace-govt-nurse',
+            expiresAt: new Date(now - 24 * 60 * 60 * 1000),
+        };
+
+        opportunityRows = [live, recentlyExpired, swept, longExpired, liveGovt, graceGovt];
 
         await StaticFeedService.refresh('bootstrap');
 
@@ -176,5 +192,13 @@ describe('StaticFeedService.refresh — automatic publication', () => {
         expect(xml).not.toContain('/jobs/grace-database-admin');
         expect(xml).not.toContain('/jobs/swept-old-analyst');
         expect(xml).not.toContain('/jobs/old-data-entry');
+
+        const govtSitemapCall = uploadToR2.mock.calls.find(
+            (call) => call[0] === 'sitemaps/sitemap-govt.xml',
+        );
+        expect(govtSitemapCall).toBeDefined();
+        const govtXml = String(govtSitemapCall?.[1]);
+        expect(govtXml).toContain('/govt/live-govt-nurse');
+        expect(govtXml).not.toContain('/govt/grace-govt-nurse');
     });
 });

@@ -276,7 +276,10 @@ export async function retryFailedDispatches(limit = 50): Promise<{
     const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
     const failed = await prisma.alertDispatchLog.findMany({
-        where: { status: AlertDispatchStatus.FAILED, createdAt: { gte: since } },
+        // Fix: APP channel only, as documented above. Without this filter an
+        // EMAIL/PUSH failure log (dedupeKey ending :EMAIL/:PUSH) would be
+        // retried as an APP delivery under the wrong channel's key.
+        where: { status: AlertDispatchStatus.FAILED, channel: AlertChannel.APP, createdAt: { gte: since } },
         orderBy: { createdAt: 'asc' },
         take: capped,
         select: { id: true, correlationId: true, userId: true, opportunityId: true, kind: true, dedupeKey: true },

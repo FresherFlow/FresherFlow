@@ -179,7 +179,7 @@ export async function respondToReferralRequest(
 
     // Upsert-then-increment double-counts edits: check first so responseCount
     // counts responders, not edits. New responses notify the request author
-    // (COMMENT_REPLY + kind tag — schema is frozen, no dedicated type).
+    // with NotificationType.REFERRAL_RESPONSE.
     const prior = await prisma.referralResponse.findUnique({
         where: { requestId_responderId: { requestId, responderId } },
         select: { id: true },

@@ -52,12 +52,44 @@ const BROWSE_SELECT = {
     experienceMax: true,
     postedAt: true,
     expiresAt: true,
+    // Selected only to derive the canonical URL namespace (see listingUrl);
+    // stripped from the returned jobs below so the card shape stays lean.
+    sector: true,
+    governmentJobDetails: { select: { id: true } },
+    driveDetails: { select: { id: true } },
 } as const;
 
-export type BrowseListing = Prisma.OpportunityGetPayload<{ select: typeof BROWSE_SELECT }> & {
+export type BrowseListing = Omit<
+    Prisma.OpportunityGetPayload<{ select: typeof BROWSE_SELECT }>,
+    'sector' | 'governmentJobDetails' | 'driveDetails'
+> & {
     /** Canonical public page for the listing. */
     url: string | null;
 };
+
+/**
+ * Canonical public URL for a listing, mirroring the web detail predicate
+ * (getDetailType): government listings live under /govt, walk-in drives
+ * under /drives/walk-in, everything else under /jobs. Government wins when
+ * both predicates hold. The /jobs page permanently redirects the other two
+ * namespaces, so always-/jobs URLs resolved only via that hop.
+ */
+function listingUrl(
+    siteUrl: string,
+    row: {
+        slug: string | null;
+        sector: string;
+        governmentJobDetails: unknown;
+        recruitmentMethod: string | null;
+        driveDetails: unknown;
+    },
+): string | null {
+    if (!row.slug) return null;
+    const segment = encodeURIComponent(row.slug);
+    if (row.sector === 'GOVERNMENT' || row.governmentJobDetails) return `${siteUrl}/govt/${segment}`;
+    if (row.recruitmentMethod === 'WALK_IN' || row.driveDetails) return `${siteUrl}/drives/walk-in/${segment}`;
+    return `${siteUrl}/jobs/${segment}`;
+}
 
 export interface BrowseListingsResult {
     jobs: BrowseListing[];
@@ -110,10 +142,11 @@ export async function browseLiveListings(input: BrowseListingsInput): Promise<Br
     ]);
 
     const siteUrl = getPublicSiteUrl();
-    const jobs: BrowseListing[] = rows.map((row) => ({
-        ...row,
-        url: row.slug ? `${siteUrl}/jobs/${row.slug}` : null,
-    }));
+    const jobs: BrowseListing[] = rows.map((row) => {
+        // Derivation-only fields feed listingUrl and never reach the caller.
+        const { sector: _sector, governmentJobDetails: _governmentJobDetails, driveDetails: _driveDetails, ...rest } = row;
+        return { ...rest, url: listingUrl(siteUrl, row) };
+    });
 
     return {
         jobs,

@@ -88,6 +88,7 @@ export async function notifySavedSearchMatches(opportunityId: string): Promise<S
 
     const result: SavedSearchMatchResult = { ...empty, checked: searches.length };
     const touchedSearchIds: string[] = [];
+    const notifiedSearchIds: string[] = [];
 
     for (const search of searches) {
         const preference = search.user?.alertPreference;
@@ -97,25 +98,36 @@ export async function notifySavedSearchMatches(opportunityId: string): Promise<S
         }
 
         const filters = search.filters as unknown as SavedSearchFilters;
-        const matches = doesOpportunityMatchFilters(
-            {
-                id: opportunity.id,
-                company: opportunity.company,
-                locations: opportunity.locations,
-                tags: opportunity.tags,
-                requiredSkills: opportunity.requiredSkills,
-                allowedPassoutYears: opportunity.allowedPassoutYears,
-                salaryMin: opportunity.salaryMin,
-                salaryMax: opportunity.salaryMax,
-                expiresAt: opportunity.expiresAt,
-                category: opportunity.category as unknown as string,
-                sector: opportunity.sector as unknown as string,
-                employmentTypes: opportunity.employmentTypes as unknown as string[],
-                recruitmentMethod: opportunity.recruitmentMethod as unknown as string,
-                workMode: opportunity.workMode as unknown as string,
-            },
-            filters
-        );
+        let matches: boolean;
+        try {
+            matches = doesOpportunityMatchFilters(
+                {
+                    id: opportunity.id,
+                    company: opportunity.company,
+                    locations: opportunity.locations,
+                    tags: opportunity.tags,
+                    requiredSkills: opportunity.requiredSkills,
+                    allowedPassoutYears: opportunity.allowedPassoutYears,
+                    salaryMin: opportunity.salaryMin,
+                    salaryMax: opportunity.salaryMax,
+                    expiresAt: opportunity.expiresAt,
+                    category: opportunity.category as unknown as string,
+                    sector: opportunity.sector as unknown as string,
+                    employmentTypes: opportunity.employmentTypes as unknown as string[],
+                    recruitmentMethod: opportunity.recruitmentMethod as unknown as string,
+                    workMode: opportunity.workMode as unknown as string,
+                },
+                filters,
+            );
+        } catch (error) {
+            // Fix: one malformed stored filter (e.g. JSON null) must not kill
+            // the run for every later search.
+            logger.warn('[saved-search] Failed to evaluate search filters', {
+                searchId: search.id,
+                error: error instanceof Error ? error.message : String(error),
+            });
+            continue;
+        }
         if (!matches) continue;
 
         const searchInstitutionIds = search.institutions.map((r) => r.institutionId);
@@ -140,8 +152,10 @@ export async function notifySavedSearchMatches(opportunityId: string): Promise<S
                 metadata: { savedSearchId: search.id, correlationId },
                 correlationId,
             });
-            if (dispatch.delivered.length > 0) result.delivered += 1;
-            else result.duplicates += 1;
+            if (dispatch.delivered.length > 0) {
+                result.delivered += 1;
+                notifiedSearchIds.push(search.id);
+            } else result.duplicates += 1;
         } catch (error) {
             logger.warn('[saved-search] Dispatch failed for search', {
                 searchId: search.id,
@@ -155,8 +169,16 @@ export async function notifySavedSearchMatches(opportunityId: string): Promise<S
         try {
             await prisma.savedSearch.updateMany({
                 where: { id: { in: touchedSearchIds } },
-                data: { lastMatchedAt: now, lastNotifiedAt: now },
+                data: { lastMatchedAt: now },
             });
+            // Fix: lastNotifiedAt stamps only searches actually delivered this
+            // run — duplicates and failed dispatches were not notified now.
+            if (notifiedSearchIds.length > 0) {
+                await prisma.savedSearch.updateMany({
+                    where: { id: { in: notifiedSearchIds } },
+                    data: { lastNotifiedAt: now },
+                });
+            }
         } catch (error) {
             logger.warn('[saved-search] Failed to stamp matched searches', {
                 error: error instanceof Error ? error.message : String(error),

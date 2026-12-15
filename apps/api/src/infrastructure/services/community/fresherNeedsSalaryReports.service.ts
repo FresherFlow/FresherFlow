@@ -175,7 +175,13 @@ export async function markSalaryReportHelpful(userId: string, reportId: string) 
     if (existing) {
         await prisma.$transaction([
             prisma.salaryReportHelpful.delete({ where: { id: existing.id } }),
-            prisma.salaryReport.update({ where: { id: reportId }, data: { helpfulCount: { decrement: 1 } } }),
+            // Guard the decrement with helpfulCount > 0 (mirror rooms
+            // leaveRoom) so a drifted counter floors at 0 instead of going
+            // negative — the returned count below is floored the same way.
+            prisma.salaryReport.updateMany({
+                where: { id: reportId, helpfulCount: { gt: 0 } },
+                data: { helpfulCount: { decrement: 1 } },
+            }),
         ]);
         return { marked: false, helpfulCount: Math.max(0, report.helpfulCount - 1) };
     }

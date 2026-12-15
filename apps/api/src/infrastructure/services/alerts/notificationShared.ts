@@ -83,7 +83,11 @@ export async function resolveNewJobKind(): Promise<AlertKind> {
         const supportedKinds = new Set(labels.map((row: { enumlabel: string; }) => row.enumlabel));
         cachedNewJobKind = supportedKinds.has('NEW_JOB') ? AlertKind.NEW_JOB : AlertKind.HIGHLIGHT;
     } catch {
-        cachedNewJobKind = AlertKind.NEW_JOB;
+        // Fix: return the NEW_JOB guess for this call WITHOUT caching it —
+        // caching a transient DB failure poisoned kind resolution for the
+        // whole process lifetime (a legacy DB without NEW_JOB would then
+        // fail every dispatch until restart).
+        return AlertKind.NEW_JOB;
     }
 
     return cachedNewJobKind;

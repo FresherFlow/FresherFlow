@@ -38,7 +38,10 @@ const h = vi.hoisted(() => {
         },
     };
     const updateOnboardingRecord = vi.fn();
-    return { prismaMock, updateOnboardingRecord };
+    const uploadToR2 = vi.fn();
+    const deleteFromR2 = vi.fn();
+    const loggerWarn = vi.fn();
+    return { prismaMock, updateOnboardingRecord, uploadToR2, deleteFromR2, loggerWarn };
 });
 
 vi.mock('../infrastructure/database/prisma', () => ({
@@ -51,6 +54,21 @@ vi.mock('../infrastructure/services/platform/firebaseDb.service', () => ({
         updateOnboardingRecord: h.updateOnboardingRecord,
     },
 }));
+
+// Fix: updateProfile now deletes the stale public snapshot when the
+// resulting visibility is PRIVATE — mock the same StorageService and
+// logger boundaries as profile-public.test.ts.
+vi.mock('../infrastructure/services/platform/storage.service', () => ({
+    StorageService: {
+        uploadToR2: h.uploadToR2,
+        deleteFromR2: h.deleteFromR2,
+    },
+}));
+
+vi.mock('@fresherflow/utils', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('@fresherflow/utils')>();
+    return { ...actual, logger: { ...actual.logger, warn: h.loggerWarn } };
+});
 
 import {
     getCompletion,
@@ -114,6 +132,8 @@ beforeEach(() => {
     });
     prismaMock.user.update.mockResolvedValue({ id: USER_ID });
     h.updateOnboardingRecord.mockResolvedValue(undefined);
+    h.uploadToR2.mockResolvedValue(undefined);
+    h.deleteFromR2.mockResolvedValue(undefined);
 });
 
 describe('getProfile', () => {
@@ -740,5 +760,67 @@ describe('updateDemographics', () => {
         await updateDemographics(USER_ID, { dob: '' });
 
         expect(firstUpdateData()).toEqual({ dob: null });
+    });
+});
+
+// Fix: profile updates deliberately never push (publish-only design),
+// but privatizing must delete the previously published snapshot or it
+// stays readable at its public CDN URL. Deletion happens only when the
+// resulting visibility is PRIVATE, after the write, best-effort.
+describe('updateProfile stale profile snapshot cleanup', () => {
+    it('deletes the stale snapshot and never uploads when visibility becomes PRIVATE', async () => {
+        firebaseUser = { firebase_uid: 'fb-uid-1', fullName: 'Existing Person', username: 'testuser' };
+
+        await updateProfile(USER_ID, { visibility: 'PRIVATE' });
+
+        expect(firstUpdateData()).toEqual({ visibility: 'PRIVATE' });
+        expect(h.deleteFromR2).toHaveBeenCalledTimes(1);
+        expect(h.deleteFromR2).toHaveBeenCalledWith('profiles/testuser.json');
+        expect(h.uploadToR2).not.toHaveBeenCalled();
+        expect(h.loggerWarn).not.toHaveBeenCalled();
+    });
+
+    it.each(['PUBLIC', 'UNLISTED'] as const)('does not delete the snapshot when visibility becomes %s', async (visibility) => {
+        firebaseUser = { firebase_uid: 'fb-uid-1', fullName: 'Existing Person', username: 'testuser' };
+
+        await updateProfile(USER_ID, { visibility });
+
+        expect(h.deleteFromR2).not.toHaveBeenCalled();
+        expect(h.uploadToR2).not.toHaveBeenCalled();
+    });
+
+    it('does not delete the snapshot when visibility is not provided', async () => {
+        firebaseUser = { firebase_uid: 'fb-uid-1', fullName: 'Existing Person', username: 'testuser' };
+
+        await updateProfile(USER_ID, { headline: 'Backend fresher' });
+
+        expect(h.deleteFromR2).not.toHaveBeenCalled();
+        expect(h.uploadToR2).not.toHaveBeenCalled();
+    });
+
+    it('swallows a stale-snapshot delete failure and still returns the updated profile', async () => {
+        firebaseUser = { firebase_uid: 'fb-uid-1', fullName: 'Existing Person', username: 'testuser' };
+        const deleteError = new Error('r2 down');
+        h.deleteFromR2.mockRejectedValue(deleteError);
+
+        const result = await updateProfile(USER_ID, { visibility: 'PRIVATE' });
+
+        // The mocked second (completion) update does not echo visibility
+        // back, so only the completion outcome is pinned here.
+        expect(result.profile).toMatchObject({ completionPercentage: 40 });
+        expect(h.deleteFromR2).toHaveBeenCalledWith('profiles/testuser.json');
+        expect(h.loggerWarn).toHaveBeenCalledTimes(1);
+        expect(h.loggerWarn).toHaveBeenCalledWith(
+            '[ProfileService] stale profile snapshot delete failed — non-fatal',
+            deleteError
+        );
+    });
+
+    it('does not delete anything when the user has no username', async () => {
+        firebaseUser = { firebase_uid: 'fb-uid-1', fullName: 'Existing Person', username: null };
+
+        await updateProfile(USER_ID, { visibility: 'PRIVATE' });
+
+        expect(h.deleteFromR2).not.toHaveBeenCalled();
     });
 });

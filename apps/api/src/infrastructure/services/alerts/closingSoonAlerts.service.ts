@@ -37,8 +37,13 @@ export async function sendClosingSoonForUser(
 
         const dayKey = now.toISOString().slice(0, 10);
         const dedupeKey = `${user.id}:CLOSING_SOON:${item.opportunity.id}:${dayKey}`;
+        // Rows below are written with :APP/:EMAIL suffixed keys, so the
+        // dedupe lookup must query a suffixed key this function actually
+        // writes — the bare base key can never match. The APP row is the
+        // marker that an alert went out for this opportunity today.
+        const appDedupeKey = `${dedupeKey}:APP`;
         const correlationId = newCorrelationId();
-        const alreadySent = await prisma.alertDelivery.findUnique({ where: { dedupeKey } });
+        const alreadySent = await prisma.alertDelivery.findUnique({ where: { dedupeKey: appDedupeKey } });
         if (alreadySent) {
             await logAlertDispatch({
                 correlationId,
@@ -47,7 +52,7 @@ export async function sendClosingSoonForUser(
                 kind: 'CLOSING_SOON' as AlertKind,
                 status: AlertDispatchStatus.SKIPPED,
                 reason: AlertDispatchReason.DEDUPE_HIT,
-                dedupeKey,
+                dedupeKey: appDedupeKey,
             });
             continue;
         }
@@ -56,6 +61,7 @@ export async function sendClosingSoonForUser(
 
         const shouldSendEmail = controls.userEmailNotificationsEnabled && preference.emailEnabled;
 
+        let emailSent = false;
         if (shouldSendEmail) {
             try {
                 await EmailService.sendClosingSoonAlert(user.email, user.fullName, {
@@ -64,6 +70,7 @@ export async function sendClosingSoonForUser(
                     expiresText,
                     applyUrl: buildOpportunityUrl(frontendUrl, item.opportunity.slug, item.opportunity.category),
                 });
+                emailSent = true;
             } catch (error) {
                 await logAlertDispatch({
                     correlationId,
@@ -89,7 +96,9 @@ export async function sendClosingSoonForUser(
                     dedupeKey: `${dedupeKey}:APP`,
                     metadata: JSON.stringify({ hoursLeft: Math.round(hoursLeft), relevanceScore: item.score }),
                 },
-                ...(shouldSendEmail ? [{
+                // Only record an EMAIL delivery when the email actually sent;
+                // a failed send is already logged FAILED/CHANNEL_ERROR above.
+                ...(shouldSendEmail && emailSent ? [{
                     userId: user.id,
                     opportunityId: item.opportunity.id,
                     kind: 'CLOSING_SOON' as const,

@@ -95,22 +95,36 @@ export async function getPublicProfileByUsername(rawUsername: string) {
     };
 }
 
-/**
- * Fire-and-forget: push public profile JSON to R2 CDN after any profile update.
- * Web public page reads from /profiles/{username}.json — zero Render hits.
- */
+// Fix: shared best-effort cleanup for every path that makes a published
+// profiles/{username}.json snapshot stale (privatize, admin force-hide,
+// account deletion, username rename). Swallows and logs failures so it
+// can never fail the primary operation; no-op without a username.
+export async function deleteStaleProfileSnapshot(
+    username: string | null | undefined,
+    warnMessage = '[ProfileService] stale profile snapshot delete failed — non-fatal'
+): Promise<void> {
+    if (!username) return;
+    try {
+        await StorageService.deleteFromR2(`profiles/${username}.json`);
+    } catch (err) {
+        logger.warn(warnMessage, err);
+    }
+}
 
 /**
  * Fire-and-forget: push public profile JSON to R2 CDN after any profile update.
  * Web public page reads from /profiles/{username}.json — zero Render hits.
  */
 export async function pushProfileToR2(userId: string): Promise<void> {
+    let username: string | null = null;
     try {
         const user = await prisma.user.findUnique({
             where: { id: userId },
             select: { username: true }
         });
         if (!user?.username) return;
+
+        username = user.username;
 
         const data = await getPublicProfileByUsername(user.username);
         await StorageService.uploadToR2(
@@ -119,6 +133,18 @@ export async function pushProfileToR2(userId: string): Promise<void> {
             'application/json'
         );
     } catch (err) {
+        // Fix: a 404 from getPublicProfileByUsername means the profile is
+        // PRIVATE or its row is gone, so any previously pushed
+        // profiles/{username}.json snapshot is stale on the public CDN and
+        // must be deleted rather than left publicly readable. Only a 404
+        // triggers cleanup — a transient failure must not remove a valid
+        // snapshot. When the user row itself is gone (or username is null)
+        // no key can be derived from userId, so nothing is deleted; that
+        // residual cannot be fixed here and is documented, not guessed at.
+        if (username && err instanceof AppError && err.statusCode === 404) {
+            await deleteStaleProfileSnapshot(username, '[ProfileService] pushProfileToR2 failed — non-fatal');
+            return;
+        }
         logger.warn('[ProfileService] pushProfileToR2 failed — non-fatal', err);
     }
 }

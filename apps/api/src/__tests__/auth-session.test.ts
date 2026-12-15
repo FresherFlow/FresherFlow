@@ -26,12 +26,53 @@ const userMock = {
 
 const profileMock = {
     update: vi.fn(),
+    deleteMany: vi.fn(),
 };
+
+// Fix: account deletion deletes the stale public snapshot after the
+// scrub transaction — mock the same StorageService boundary as
+// profile-public.test.ts (plus the logger the helper warns through).
+const deleteFromR2Mock = vi.fn();
+const uploadToR2Mock = vi.fn();
+const loggerWarnMock = vi.fn();
+
+// Models whose deleteMany rows are built into the deletion transaction.
+const txDeleteManyMocks = [
+    profileMock.deleteMany,
+    vi.fn(),
+    vi.fn(),
+    vi.fn(),
+    vi.fn(),
+    vi.fn(),
+    vi.fn(),
+    vi.fn(),
+    vi.fn(),
+    vi.fn(),
+    vi.fn(),
+    vi.fn(),
+    vi.fn(),
+    vi.fn(),
+    vi.fn(),
+];
 
 const prismaMock = {
     user: userMock,
     refreshToken: refreshTokenMock,
     profile: profileMock,
+    savedSearch: { deleteMany: txDeleteManyMocks[1] },
+    alertPreference: { deleteMany: txDeleteManyMocks[2] },
+    userFollow: { deleteMany: txDeleteManyMocks[3] },
+    notification: { deleteMany: txDeleteManyMocks[4] },
+    appFeedback: { deleteMany: txDeleteManyMocks[5] },
+    opportunityApplication: { deleteMany: txDeleteManyMocks[6] },
+    savedOpportunity: { deleteMany: txDeleteManyMocks[7] },
+    pushSubscription: { deleteMany: txDeleteManyMocks[8] },
+    deviceToken: { deleteMany: txDeleteManyMocks[9] },
+    userAccessRole: { deleteMany: txDeleteManyMocks[10] },
+    authenticator: { deleteMany: txDeleteManyMocks[11] },
+    listingFeedback: { deleteMany: txDeleteManyMocks[12] },
+    userAction: { deleteMany: txDeleteManyMocks[13] },
+    referralBadgeGrant: { deleteMany: txDeleteManyMocks[14] },
     $transaction: vi.fn(),
 };
 
@@ -44,6 +85,18 @@ vi.mock('../infrastructure/services/platform/auth.service', () => authServiceMoc
 vi.mock('../infrastructure/services/alerts/email.service', () => emailServiceMock);
 
 vi.mock('../lib/firebase', () => firebaseMock);
+
+vi.mock('../infrastructure/services/platform/storage.service', () => ({
+    StorageService: {
+        deleteFromR2: deleteFromR2Mock,
+        uploadToR2: uploadToR2Mock,
+    },
+}));
+
+vi.mock('@fresherflow/utils', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('@fresherflow/utils')>();
+    return { ...actual, logger: { ...actual.logger, warn: loggerWarnMock } };
+});
 
 function activeAccount() {
     return { status: 'ACTIVE', trustLevel: 'VERIFIED' };
@@ -68,7 +121,32 @@ beforeEach(() => {
     prismaMock.$transaction.mockImplementation(async (cb: (tx: typeof prismaMock) => Promise<unknown>) =>
         cb(prismaMock)
     );
+    for (const mock of txDeleteManyMocks) {
+        mock.mockResolvedValue({ count: 0 });
+    }
+    userMock.update.mockResolvedValue({ id: 'u1' });
+    deleteFromR2Mock.mockResolvedValue(undefined);
+    uploadToR2Mock.mockResolvedValue(undefined);
 });
+
+// Fix: deletion scrubs username to null inside the transaction, so the
+// route must capture it in its pre-transaction lookup and delete
+// profiles/{username}.json only after the transaction commits.
+// requireAuth's status lookup is the other findUnique shape here.
+function setupAccountDeletion(username: string | null) {
+    userMock.findUnique.mockImplementation(async (args: { select?: Record<string, unknown> }) => {
+        if (args.select && 'username' in args.select) {
+            return { id: 'u1', firebase_uid: 'fb-uid-1', username };
+        }
+        return { status: 'ACTIVE', trustLevel: 'VERIFIED' };
+    });
+    prismaMock.$transaction.mockImplementation(async (ops: unknown) => {
+        if (Array.isArray(ops)) {
+            await Promise.all(ops as Promise<unknown>[]);
+        }
+        return undefined;
+    });
+}
 
 describe('session gates (PHASE 3)', () => {
     it('authenticated request works and exposes the 2FA flag', async () => {
@@ -175,5 +253,88 @@ describe('session gates (PHASE 3)', () => {
         }
 
         expect(lastStatus).toBe(429);
+    });
+});
+
+// Fix: account deletion scrubbed username inside the transaction, so
+// the previously published profiles/{username}.json snapshot survived
+// at its public URL forever. The route now captures the username
+// before the transaction and deletes the snapshot after it commits —
+// best-effort, so an R2 failure never fails the deletion.
+describe('DELETE /api/auth/account stale profile snapshot cleanup', () => {
+    // The session-gates rate-limit test above exhausts the shared
+    // logout-limiter bucket (same limiter guards DELETE /account);
+    // reset it as community/discussions suites do.
+    beforeEach(async () => {
+        const { resetRateLimitStoreForTests } = await import('../middleware/rateLimit');
+        resetRateLimitStoreForTests();
+    });
+
+    it('deletes the captured username snapshot after the scrub transaction commits', async () => {
+        setupAccountDeletion('alice_1');
+        const { app, generateAccessToken } = await buildApp();
+
+        const res = await request(app)
+            .delete('/api/auth/account')
+            .set('Authorization', `Bearer ${generateAccessToken('u1')}`);
+
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ deleted: true });
+        expect(userMock.findUnique).toHaveBeenCalledWith({
+            where: { id: 'u1' },
+            select: { id: true, firebase_uid: true, username: true },
+        });
+        expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+        expect(deleteFromR2Mock).toHaveBeenCalledTimes(1);
+        expect(deleteFromR2Mock).toHaveBeenCalledWith('profiles/alice_1.json');
+        expect(uploadToR2Mock).not.toHaveBeenCalled();
+        expect(
+            prismaMock.$transaction.mock.invocationCallOrder[0] ?? 0
+        ).toBeLessThan(deleteFromR2Mock.mock.invocationCallOrder[0] ?? 0);
+    });
+
+    it('does not fail the deletion when the snapshot delete fails', async () => {
+        setupAccountDeletion('alice_1');
+        const deleteError = new Error('r2 down');
+        deleteFromR2Mock.mockRejectedValue(deleteError);
+        const { app, generateAccessToken } = await buildApp();
+
+        const res = await request(app)
+            .delete('/api/auth/account')
+            .set('Authorization', `Bearer ${generateAccessToken('u1')}`);
+
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ deleted: true });
+        expect(deleteFromR2Mock).toHaveBeenCalledWith('profiles/alice_1.json');
+        expect(loggerWarnMock).toHaveBeenCalledWith(
+            '[ProfileService] stale profile snapshot delete failed — non-fatal',
+            deleteError
+        );
+    });
+
+    it('deletes nothing when the account had no username', async () => {
+        setupAccountDeletion(null);
+        const { app, generateAccessToken } = await buildApp();
+
+        const res = await request(app)
+            .delete('/api/auth/account')
+            .set('Authorization', `Bearer ${generateAccessToken('u1')}`);
+
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ deleted: true });
+        expect(deleteFromR2Mock).not.toHaveBeenCalled();
+    });
+
+    it('deletes nothing when the scrub transaction fails', async () => {
+        setupAccountDeletion('alice_1');
+        prismaMock.$transaction.mockRejectedValue(new Error('db down'));
+        const { app, generateAccessToken } = await buildApp();
+
+        const res = await request(app)
+            .delete('/api/auth/account')
+            .set('Authorization', `Bearer ${generateAccessToken('u1')}`);
+
+        expect(res.status).toBe(500);
+        expect(deleteFromR2Mock).not.toHaveBeenCalled();
     });
 });

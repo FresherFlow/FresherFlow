@@ -31,6 +31,8 @@ const prismaMock = {
         findUnique: vi.fn(),
         create: vi.fn(),
         update: vi.fn(),
+        // Toggle-off decrement is guarded via updateMany (helpfulCount > 0).
+        updateMany: vi.fn(),
         count: vi.fn(),
     },
     salaryReportHelpful: {
@@ -469,6 +471,14 @@ describe('POST /api/referral-requests/:id/respond', () => {
 
         expect(res.status).toBe(201);
         expect(prismaMock.notification.create).toHaveBeenCalledTimes(1);
+        expect(prismaMock.notification.create).toHaveBeenCalledWith({
+            data: {
+                userId: 'user-2',
+                type: 'REFERRAL_RESPONSE',
+                actorId: 'user-1',
+                payload: { kind: 'REFERRAL_RESPONSE', requestId: 'rr-1', company: 'Zoho' },
+            },
+        });
     });
 
     it('blocks responding to your own request', async () => {

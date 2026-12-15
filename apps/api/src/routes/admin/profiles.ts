@@ -6,6 +6,7 @@ import { withAdminAudit } from '../../middleware/adminAudit';
 import { AppError } from '../../middleware/errorHandler';
 import { ProfileVisibility } from '@prisma/client';
 import { getProfilePageState } from '@fresherflow/utils';
+import { deleteStaleProfileSnapshot } from '../../infrastructure/services/platform/profilePublic.service';
 
 const router: Router = Router();
 
@@ -152,7 +153,16 @@ router.patch('/:userId/visibility', requireAdmin, requirePermission('user.manage
         const profile = await prisma.profile.update({
             where: { userId: String(req.params.userId) },
             data: { visibility: visibility as ProfileVisibility },
+            // Fix: load the username so a force-hide can delete the
+            // stale public snapshot below; the response shape is unchanged.
+            include: { user: { select: { username: true } } },
         });
+        // Fix: force-hiding bypassed pushProfileToR2, leaving the
+        // published snapshot readable on the CDN. Delete it after the
+        // write, best-effort (PUBLIC/UNLISTED keep the snapshot).
+        if (profile.visibility === 'PRIVATE') {
+            await deleteStaleProfileSnapshot(profile.user?.username);
+        }
         return res.json({ success: true, data: { userId: profile.userId, visibility: profile.visibility } });
     } catch (error) {
         next(error);

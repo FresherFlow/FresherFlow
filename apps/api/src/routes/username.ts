@@ -6,6 +6,7 @@ import { validate } from '../middleware/validate';
 import { claimUsernameSchema } from '@fresherflow/types';
 import { AppError } from '../middleware/errorHandler';
 import { StaticFeedService } from '../infrastructure/services/opportunity/staticFeed.service';
+import { deleteStaleProfileSnapshot } from '../infrastructure/services/platform/profilePublic.service';
 
 const router = Router();
 
@@ -70,6 +71,14 @@ router.post('/claim', requireAuth, validate(claimUsernameSchema), async (req: Re
             throw new AppError('Username is already taken', 409);
         }
 
+        // Fix: read the current username before the rename overwrites
+        // it, so a successful rename can delete the stale snapshot.
+        const currentUser = await prisma.user.findUnique({
+            where: { id: userId },
+            select: { username: true }
+        });
+        const previousUsername = currentUser?.username ?? null;
+
         const cooldownDays = Number(env.USERNAME_COOLDOWN_DAYS || 30);
         const cooldownThreshold = new Date(Date.now() - cooldownDays * 24 * 60 * 60 * 1000);
 
@@ -100,6 +109,13 @@ router.post('/claim', requireAuth, validate(claimUsernameSchema), async (req: Re
             }
             
             throw new AppError('Failed to update username', 500);
+        }
+
+        // Fix: a rename orphans profiles/{previousUsername}.json on the
+        // public CDN — delete it after the successful update only.
+        // First claims and same-name claims have nothing stale to delete.
+        if (previousUsername && previousUsername !== username) {
+            await deleteStaleProfileSnapshot(previousUsername);
         }
 
         // Regenerate static usernames index instantly

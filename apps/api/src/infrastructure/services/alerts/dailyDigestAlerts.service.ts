@@ -43,8 +43,14 @@ export async function sendDailyDigestForUser(
     if (ranked.length === 0) return false;
 
     const dedupeKey = `${user.id}:DAILY_DIGEST:${current.dateKey}`;
+    // Rows below are written with :APP/:EMAIL suffixed keys, so the dedupe
+    // lookup must query a suffixed key this function actually writes —
+    // the bare base key can never match. The APP row is the marker that a
+    // digest went out today (it is written in the same transaction as
+    // lastDigestSentAt, which is checked above).
+    const appDedupeKey = `${dedupeKey}:APP`;
     const correlationId = newCorrelationId();
-    const existing = await prisma.alertDelivery.findUnique({ where: { dedupeKey } });
+    const existing = await prisma.alertDelivery.findUnique({ where: { dedupeKey: appDedupeKey } });
     if (existing) {
         await logAlertDispatch({
             correlationId,
@@ -52,13 +58,14 @@ export async function sendDailyDigestForUser(
             kind: 'DAILY_DIGEST' as AlertKind,
             status: AlertDispatchStatus.SKIPPED,
             reason: AlertDispatchReason.DEDUPE_HIT,
-            dedupeKey,
+            dedupeKey: appDedupeKey,
         });
         return false;
     }
 
     const shouldSendEmail = controls.userEmailNotificationsEnabled && preference.emailEnabled;
 
+    let emailSent = false;
     if (shouldSendEmail) {
         try {
             await EmailService.sendOpportunityDigest(
@@ -71,6 +78,7 @@ export async function sendDailyDigestForUser(
                     applyUrl: buildOpportunityUrl(frontendUrl, item.opportunity.slug, item.opportunity.category),
                 }))
             );
+            emailSent = true;
         } catch (error) {
             await logAlertDispatch({
                 correlationId,
@@ -106,7 +114,9 @@ export async function sendDailyDigestForUser(
         }),
     ];
 
-    if (shouldSendEmail) {
+    // Only record an EMAIL delivery when the email actually sent; a failed
+    // send is already logged FAILED/CHANNEL_ERROR above.
+    if (shouldSendEmail && emailSent) {
         operations.unshift(
             prisma.alertDelivery.create({
                 data: {

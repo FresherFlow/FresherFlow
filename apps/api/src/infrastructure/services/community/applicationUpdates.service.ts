@@ -10,7 +10,9 @@ export async function listApplicationUpdates(
     opportunityId: string,
     options: { page?: number; limit?: number } = {}
 ) {
-    const page = options.page ?? 1;
+    // Fix: clamp page like limit — page <= 0 produced a negative Prisma
+    // skip (500) for ?page=0/-3, which the route's Number(...)||1 passes through.
+    const page = Math.max(options.page ?? 1, 1);
     const limit = Math.min(Math.max(options.limit ?? 20, 1), 50);
     const skip = (page - 1) * limit;
 

@@ -1,4 +1,4 @@
-import { env } from '@fresherflow/utils';
+import { env, logger } from '@fresherflow/utils';
 import { prisma } from '@fresherflow/database';
 import { SocialPlatform, SocialPostStatus } from '@prisma/client';
 import { Sector, OpportunityCategory } from '@fresherflow/types';
@@ -145,7 +145,19 @@ async function postOnePlatform(
 export async function enqueueSocialPosts(opportunity: SocialOpportunity, delayMs = 0): Promise<void> {
   const deliveryControls = await getAdminDeliveryControls();
   const platforms: SocialPlatform[] = ['X', 'LINKEDIN', 'FACEBOOK'];
-  await Promise.allSettled(platforms.map((p) => postOnePlatform(opportunity, p, deliveryControls.socialAutoPostingEnabled, delayMs)));
+  const results = await Promise.allSettled(platforms.map((p) => postOnePlatform(opportunity, p, deliveryControls.socialAutoPostingEnabled, delayMs)));
+  // Fix: log settled rejections instead of swallowing them silently — a
+  // platform enqueue failure must be visible, while still never throwing
+  // into the publish flow.
+  results.forEach((result, index) => {
+    if (result.status === 'rejected') {
+      logger.error('[social] Failed to enqueue social post', {
+        platform: platforms[index],
+        opportunityId: opportunity.id,
+        error: result.reason instanceof Error ? result.reason.message : String(result.reason),
+      });
+    }
+  });
 }
 
 export async function retrySocialPost(socialPostId: string): Promise<void> {
@@ -169,6 +181,9 @@ export async function listSocialPosts(params: {
   page?: number;
 }) {
   const { platform, status, page = 1 } = params;
+  // Fix: clamp page like other list reads — page <= 0 produced a negative
+  // Prisma skip.
+  const safePage = Math.max(page, 1);
   const pageSize = 20;
   const where = {
     ...(platform ? { platform } : {}),
@@ -180,7 +195,7 @@ export async function listSocialPosts(params: {
       where,
       include: { opportunity: { select: { id: true, title: true, company: true } } },
       orderBy: { createdAt: 'desc' },
-      skip: (page - 1) * pageSize,
+      skip: (safePage - 1) * pageSize,
       take: pageSize,
     }),
     prisma.socialPost.count({ where }),
