@@ -91,6 +91,7 @@
     "typecheck:server": "turbo run typecheck --filter=fresherflow-api --filter=ingestion --filter=fresherflow-mcp",
     "test": "turbo run test",
     "test:parser": "tsx scripts/test-parser.ts",
+    "test:audit": "pnpm --filter fresherflow-web test:audit",
     "tree": "node scripts/update_tree.js",
     "android": "pnpm android:dev",
     "ios": "expo run:ios"
