@@ -52,4 +52,4 @@ jobs:
             echo "::error::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID secrets are not set. main will not deploy mcp to production."
             exit 1
           fi
-          pnpm --filter fresherflow-mcp deploy
+          pnpm --filter fresherflow-mcp run deploy
