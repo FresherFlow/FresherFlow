@@ -4,7 +4,7 @@ import { validate } from '../../../middleware/validate';
 import { mcpSubmitOpportunitySchema } from '../../../utils/validation';
 import { createRateLimiter } from '../../../middleware/rateLimit';
 import { submitJob, type SubmitJobInput } from '../../../infrastructure/services/community/community.service';
-import { splitSubmittedLocations, validateListingContent, describeListingIssues } from '@fresherflow/utils';
+import { deriveWalkInVenue, splitSubmittedLocations, validateListingContent, describeListingIssues } from '@fresherflow/utils';
 import { verifyAccessToken as verifyMcpAccessToken } from '../../../infrastructure/services/platform/mcpOAuth.service';
 import { getMcpPublicUrl } from '../../../utils/runtimeConfig';
 import { resolveMcpIdentity, type McpIdentityView } from '../../../application/mcp/identity';
@@ -116,6 +116,18 @@ function collectMissingSubmissionFields(body: {
     allowedDegrees?: string[];
     jobFunction?: string;
     expiresAt?: string;
+    category?: string;
+    venueCity?: string;
+    venueArea?: string;
+    pincode?: string;
+    landmark?: string;
+    venueAddress?: string | null;
+    venueLink?: string;
+    reportingTime?: string;
+    locations?: string[];
+    location?: string;
+    latitude?: number;
+    longitude?: number;
 }): string[] {
     const missing: string[] = [];
     if (!body.employmentType && !body.employmentTypes) missing.push('employmentType');
@@ -129,6 +141,29 @@ function collectMissingSubmissionFields(body: {
     if (!body.allowedDegrees?.length) missing.push('allowedDegrees');
     if (!body.jobFunction) missing.push('jobFunction');
     if (!body.expiresAt) missing.push('expiresAt');
+    // Walk-in venue detail, report-only: the server derives city/cluster/
+    // coordinates/PIN from the free-text address when it can, so these name
+    // what could not be derived or was not sent, never a rejection.
+    if (body.category === 'walkin') {
+        const derived = deriveWalkInVenue({
+            city: body.venueCity,
+            venueCity: body.venueCity,
+            venueAddress: body.venueAddress,
+            venueArea: body.venueArea,
+            landmark: body.landmark,
+            venueLink: body.venueLink,
+            latitude: body.latitude,
+            longitude: body.longitude,
+            pincode: body.pincode,
+            locations: body.locations,
+            location: body.location,
+        });
+        if (!derived.city) missing.push('venueCity');
+        if (!body.venueArea?.trim()) missing.push('venueArea');
+        if (!derived.pincode) missing.push('pincode');
+        if (!body.venueLink?.trim()) missing.push('venueLink');
+        if (!body.reportingTime?.trim()) missing.push('reportingTime');
+    }
     return missing;
 }
 
@@ -183,6 +218,12 @@ router.post(
                 dateRange?: string | null;
                 timeRange?: string | null;
                 venueAddress?: string | null;
+                venueCity?: string;
+                venueArea?: string;
+                pincode?: string;
+                landmark?: string;
+                latitude?: number;
+                longitude?: number;
                 salary?: string;
                 description?: string;
                 eligibility?: string;
@@ -313,6 +354,12 @@ router.post(
                 dates: body.dates,
                 dateRange: body.dateRange ?? null,
                 timeRange: body.timeRange ?? null,
+                venueCity: body.venueCity ?? null,
+                venueArea: body.venueArea ?? null,
+                pincode: body.pincode ?? null,
+                landmark: body.landmark ?? null,
+                latitude: body.latitude ?? null,
+                longitude: body.longitude ?? null,
                 venueAddress: body.venueAddress ?? null,
                 venueLink: body.venueLink || null,
                 reportingTime: body.reportingTime ?? null,

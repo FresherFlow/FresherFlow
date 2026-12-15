@@ -156,6 +156,7 @@ export interface AdminOpportunityRequest {
         longitude?: number | null;
         clusterName?: string | null;
         city?: string | null;
+        pincode?: string | null;
         landmark?: string | null;
         transitInfo?: string | null;
         selectionProcess?: string | null;

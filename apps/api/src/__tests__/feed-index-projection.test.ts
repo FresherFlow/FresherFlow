@@ -68,4 +68,68 @@ describe('public feed-index projection', () => {
             governmentJobDetails: { department: 'Railways' },
         });
     });
+
+    it('selects driveDetails and projects trimmed venue logistics with the drive mirrors', () => {
+        // The bulk select must fetch the relation and both mirrors, or the
+        // mapper below has nothing to emit (the original CDN omission).
+        expect(FeedGeneratorService.getFeedSelectFields()).toMatchObject({
+            driveDetails: true,
+            driveCity: true,
+            nextDriveAt: true,
+        });
+
+        const nextDriveAt = new Date('2026-12-20T00:00:00.000Z');
+        const [mapped] = FeedGeneratorService.mapFeedOpportunities([
+            {
+                id: 'walkin-1',
+                category: 'WALKIN',
+                status: 'PUBLISHED',
+                recruitmentMethod: 'WALK_IN',
+                nextDriveAt,
+                driveCity: 'Hyderabad',
+                driveDetails: {
+                    dates: ['2026-12-20'],
+                    dateRange: '20 Dec 2026',
+                    timeRange: '9:30 AM - 1:00 PM',
+                    reportingTime: '9:00 AM',
+                    venueAddress: 'HITEC City, Hyderabad',
+                    venueLink: 'https://maps.example.test/hitec',
+                    city: 'Hyderabad',
+                    clusterName: 'HITEC City / Mindspace',
+                    // Read at runtime off the selected relation; the mapper
+                    // must carry it without assuming the column's type.
+                    pincode: '500032',
+                    latitude: 17.4474,
+                    longitude: 78.3762,
+                    landmark: 'Cyber Towers',
+                    contactPerson: 'A. Recruiter',
+                    contactPhone: '+91-9000000000',
+                    requiredDocuments: ['Aadhaar', 'Resume'],
+                },
+            },
+        ]);
+        const [projected] = FeedGeneratorService.projectFeedIndex([mapped]);
+
+        expect(projected.nextDriveAt).toEqual(nextDriveAt);
+        expect(projected.driveCity).toBe('Hyderabad');
+        expect(projected.driveDetails).toMatchObject({
+            dates: ['2026-12-20'],
+            dateRange: '20 Dec 2026',
+            timeRange: '9:30 AM - 1:00 PM',
+            reportingTime: '9:00 AM',
+            venueAddress: 'HITEC City, Hyderabad',
+            venueLink: 'https://maps.example.test/hitec',
+            city: 'Hyderabad',
+            clusterName: 'HITEC City / Mindspace',
+            pincode: '500032',
+            latitude: 17.4474,
+            longitude: 78.3762,
+            landmark: 'Cyber Towers',
+        });
+        // Public bulk payload: venue logistics yes, personal contact no.
+        const details = projected.driveDetails as Record<string, unknown>;
+        expect(details).not.toHaveProperty('contactPerson');
+        expect(details).not.toHaveProperty('contactPhone');
+        expect(details).not.toHaveProperty('requiredDocuments');
+    });
 });

@@ -11,6 +11,8 @@ import { browseWalkins } from '../../application/opportunity/browseWalkins';
  */
 export const walkinsHttpQuerySchema = z.object({
     city: z.string().trim().max(80).optional(),
+    area: z.string().trim().max(80).optional(),
+    pincode: z.string().trim().regex(/^[1-9][0-9]{5}$/).optional(),
     q: z.string().trim().max(100).optional(),
     latitude: z.coerce.number().min(-90).max(90).optional(),
     longitude: z.coerce.number().min(-180).max(180).optional(),
@@ -31,7 +33,9 @@ export async function handleBrowseWalkins(req: Request, res: Response, next: Nex
         if (!parsed.success) {
             throw new AppError('Invalid query parameters. latitude and longitude must be supplied together.', 400);
         }
-        const result = await browseWalkins(parsed.data);
+        // Internal MCP surface sets req.userId (mcpSurfaceAuth); browseWalkins
+        // loads profile ranking inputs from it. Public surface leaves it unset.
+        const result = await browseWalkins({ ...parsed.data, ...((req as Request & { userId?: string }).userId ? { userId: (req as Request & { userId?: string }).userId } : {}) });
         res.json(result);
     } catch (error) {
         next(error);

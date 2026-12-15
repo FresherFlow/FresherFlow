@@ -1,9 +1,10 @@
 import crypto from 'crypto';
 import prisma from '../../database/prisma';
 import { AppError } from '../../../middleware/errorHandler';
-import { slugify, env } from '@fresherflow/utils';
+import { deriveWalkInVenue, parseDateRangeToDates, parseTimeRangeStart, slugify, env } from '@fresherflow/utils';
 import { logger } from '@fresherflow/utils';
 import { extractDegreesFromQualifications } from '@fresherflow/constants';
+import { buildDriveDiscoveryColumns } from '../../../application/opportunity/listingPayload';
 import {
     EducationLevel as DbEducationLevel,
     type OpportunityCategory,
@@ -180,6 +181,12 @@ export interface SubmitJobInput {
     dates?: string[];
     dateRange?: string | null;
     timeRange?: string | null;
+    venueCity?: string | null;
+    venueArea?: string | null;
+    pincode?: string | null;
+    landmark?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
     venueAddress?: string | null;
     venueLink?: string | null;
     reportingTime?: string | null;
@@ -388,7 +395,7 @@ export async function submitJob(input: SubmitJobInput) {
         const parsed = new Date(input.expiresAt.trim());
         if (!Number.isNaN(parsed.getTime()) && parsed.getTime() > Date.now()) expiresAt = parsed;
     }
-    const walkinDates = (input.dates ?? [])
+    const parsedWalkInDates = (input.dates ?? [])
         .map((d) => d.trim())
         .filter(Boolean)
         .slice(0, 10)
@@ -396,9 +403,28 @@ export async function submitJob(input: SubmitJobInput) {
         .filter((d) => !Number.isNaN(d.getTime()));
     const dateRange = input.dateRange?.trim() || null;
     const timeRange = input.timeRange?.trim() || null;
+    // Expand a stated range ("4th - 6th Dec 2026") when no explicit dates
+    // were sent, instead of falling back to today at create time.
+    const walkinDates = parseDateRangeToDates(dateRange, parsedWalkInDates);
     const venueAddress = input.venueAddress?.trim() || null;
     const venueLink = input.venueLink?.trim() || null;
-    const reportingTime = input.reportingTime?.trim() || timeRange;
+    const venueCity = input.venueCity?.trim() || null;
+    const venueArea = input.venueArea?.trim() || null;
+    const landmark = input.landmark?.trim() || null;
+    // Never copy the whole timeRange into reportingTime, and never invent
+    // "09:30 AM": derive the range's start when it parses like HH:mm.
+    const reportingTime = input.reportingTime?.trim() || parseTimeRangeStart(timeRange);
+    const derivedVenue = deriveWalkInVenue({
+        city: venueCity,
+        locations,
+        venueAddress,
+        venueArea,
+        landmark,
+        venueLink,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        pincode: input.pincode?.trim() || null,
+    });
     const hasDetailFields =
         Boolean(
             companyWebsite ||
@@ -474,14 +500,40 @@ export async function submitJob(input: SubmitJobInput) {
                     : undefined,
                 ...(isWalkIn
                     ? {
+                          // Denormalised discovery columns, same helper the
+                          // admin/listing write path uses, so an MCP drive is
+                          // findable by city and upcoming date like any other.
+                          ...buildDriveDiscoveryColumns(
+                              {
+                                  city: derivedVenue.city ?? undefined,
+                                  venueAddress: venueAddress || undefined,
+                                  venueLink: venueLink || undefined,
+                                  dateRange: dateRange || undefined,
+                                  pincode: derivedVenue.pincode ?? undefined,
+                              },
+                              walkinDates,
+                              locations,
+                          ),
                           driveDetails: {
                               create: {
-                                  dates: walkinDates.length > 0 ? walkinDates : [new Date()],
+                                  dates: walkinDates,
                                   dateRange,
                                   timeRange,
+                                  // NOT NULL column: sparse community submits may
+                                  // state neither; the MCP gate requires a real
+                                  // venueAddress, so this is unreachable there.
                                   venueAddress: venueAddress || locations[0] || 'Venue shared after apply',
                                   venueLink,
-                                  reportingTime: reportingTime || '09:30 AM',
+                                  city: derivedVenue.city,
+                                  clusterName: derivedVenue.clusterName,
+                                  latitude: derivedVenue.latitude,
+                                  longitude: derivedVenue.longitude,
+                                  pincode: derivedVenue.pincode,
+                                  landmark,
+                                  // DriveDetails.reportingTime is NOT NULL, so a
+                                  // genuinely absent time needs this honest
+                                  // fallback rather than an invented clock time.
+                                  reportingTime: reportingTime || 'Contact for timing',
                                   requiredDocuments: [],
                               },
                           },

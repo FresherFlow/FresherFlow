@@ -470,6 +470,31 @@ describe('POST /api/opportunities/mcp-submit: minimum completeness', () => {
         expect(res.status).toBe(201);
         expect(submittedOpportunityData().recruitmentMethod).toBe('WALK_IN');
     });
+
+    it('derives structured venue fields and discovery columns for a free-text walk-in venue', async () => {
+        const driveDate = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+        const res = await submit('member-token', {
+            title: 'Walk-in Drive',
+            companyName: 'Acme',
+            jobUrl: nextJobUrl(),
+            category: 'walkin',
+            dates: [driveDate],
+            locations: ['Hyderabad'],
+            venueAddress: 'Acme Office, HITEC City, Hyderabad, Telangana 500081',
+        });
+
+        expect(res.status).toBe(201);
+        const data = submittedOpportunityData();
+        const drive = (data.driveDetails as { create: Record<string, unknown> }).create;
+        expect(drive.city).toBe('Hyderabad');
+        expect(drive.clusterName).toBe('HITEC City / Mindspace');
+        expect(drive.latitude).toBe(17.4474);
+        expect(drive.longitude).toBe(78.3762);
+        expect(drive.pincode).toBe('500081');
+        expect(data.driveCity).toBe('Hyderabad');
+        expect(data.nextDriveAt).toBeInstanceOf(Date);
+        expect((data.nextDriveAt as Date).toISOString().slice(0, 10)).toBe(driveDate);
+    });
 });
 
 describe('every field rule is enforced, not only documented', () => {

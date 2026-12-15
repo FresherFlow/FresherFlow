@@ -1,7 +1,7 @@
 import { Prisma, OpportunityEventType, OpportunityStatus as DbOpportunityStatus, GovernmentLevel, VacancyNature, GovernmentApplicationStatus, EmploymentType, OpportunitySourceKind, type OpportunityCategory, type RecruitmentMethod, type Sector } from '@fresherflow/database';
 import { OpportunityStatus, EducationLevel } from '@fresherflow/types';
 import { extractDegreesFromQualifications, deriveGovtLocations } from '@fresherflow/constants';
-import { normalizeEducationBuckets } from '@fresherflow/utils';
+import { deriveWalkInVenue, normalizeEducationBuckets, parseDateRangeToDates, parseTimeRangeStart } from '@fresherflow/utils';
 import { AdminOpportunityRequest } from '../../types/admin';
 
 // ── Type normalisation ────────────────────────────────────────────────────────
@@ -91,7 +91,11 @@ export function normalizeWalkInDates(data: AdminOpportunityRequest): Date[] {
     else if (typeof driveDetails.date === 'string') rawDates.push(driveDetails.date);
     if (typeof data?.startDate === 'string') rawDates.push(data.startDate);
     if (typeof data?.endDate === 'string') rawDates.push(data.endDate);
-    return rawDates.map(toDateOrNull).filter((v): v is Date => Boolean(v));
+    const parsed = rawDates.map(toDateOrNull).filter((v): v is Date => Boolean(v));
+    if (parsed.length > 0) return parsed;
+    // No explicit dates: expand a stated range ("4th - 6th Dec 2026")
+    // when it is unambiguous, instead of storing an empty drive.
+    return parseDateRangeToDates(driveDetails.dateRange);
 }
 
 export function deriveOpportunityExpiryDate(data: AdminOpportunityRequest, recruitmentMethod?: RecruitmentMethod): Date | null {
@@ -164,16 +168,32 @@ export function normalizeEducationRequirements(
 export function buildDriveDiscoveryColumns(
     driveDetails: AdminOpportunityRequest['driveDetails'] | undefined,
     dates: Date[],
+    locations?: string[],
 ) {
     const now = Date.now();
-    const upcoming = dates
+    const effectiveDates = parseDateRangeToDates(driveDetails?.dateRange, dates);
+    const upcoming = effectiveDates
         .filter((d) => d instanceof Date && !Number.isNaN(d.getTime()))
         .filter((d) => d.getTime() >= now)
         .sort((a, b) => a.getTime() - b.getTime());
+    // The drive's city is derived (canonicalised, or detected from the venue
+    // text / locations) when the caller did not state a usable one, so a
+    // drive submitted with only a free-text address still lands on its city
+    // page. A caller-supplied city still wins inside deriveWalkInVenue.
+    const derived = deriveWalkInVenue({
+        city: driveDetails?.city,
+        locations,
+        venueAddress: driveDetails?.venueAddress || driveDetails?.venue || null,
+        venueLink: driveDetails?.venueLink || null,
+        latitude: driveDetails?.latitude,
+        longitude: driveDetails?.longitude,
+        pincode: driveDetails?.pincode,
+        clusterName: driveDetails?.clusterName,
+    });
     const city = String(driveDetails?.city ?? '').trim();
     return {
         nextDriveAt: upcoming[0] ?? null,
-        driveCity: city.length > 0 ? city : null,
+        driveCity: derived.city ?? (city.length > 0 ? city : null),
     };
 }
 
@@ -181,7 +201,17 @@ export function buildWalkInCreate(data: AdminOpportunityRequest) {
     const driveDetails = data.driveDetails || {};
     const dates = normalizeWalkInDates(data);
     const venueAddress = driveDetails.venueAddress || driveDetails.venue;
-    const reportingTime = driveDetails.reportingTime || driveDetails.startTime;
+    const derivedVenue = deriveWalkInVenue({
+        city: driveDetails.city,
+        locations: data.locations,
+        venueAddress: venueAddress || null,
+        venueLink: driveDetails.venueLink,
+        latitude: driveDetails.latitude,
+        longitude: driveDetails.longitude,
+        pincode: driveDetails.pincode,
+        clusterName: driveDetails.clusterName,
+    });
+    const reportingTime = driveDetails.reportingTime || driveDetails.startTime || parseTimeRangeStart(driveDetails.timeRange);
     if (!venueAddress) return undefined;
     return {
         create: {
@@ -190,10 +220,11 @@ export function buildWalkInCreate(data: AdminOpportunityRequest) {
             timeRange: driveDetails.timeRange,
             venueAddress,
             venueLink: driveDetails.venueLink,
-            latitude: driveDetails.latitude,
-            longitude: driveDetails.longitude,
-            clusterName: driveDetails.clusterName,
-            city: driveDetails.city,
+            latitude: driveDetails.latitude ?? derivedVenue.latitude,
+            longitude: driveDetails.longitude ?? derivedVenue.longitude,
+            clusterName: driveDetails.clusterName || derivedVenue.clusterName,
+            city: derivedVenue.city ?? driveDetails.city,
+            pincode: driveDetails.pincode ?? derivedVenue.pincode,
             landmark: driveDetails.landmark,
             transitInfo: driveDetails.transitInfo,
             selectionProcess: driveDetails.selectionProcess,
@@ -210,7 +241,17 @@ export function buildWalkInUpsert(data: AdminOpportunityRequest) {
     const driveDetails = data.driveDetails || {};
     const dates = normalizeWalkInDates(data);
     const venueAddress = driveDetails.venueAddress || driveDetails.venue;
-    const reportingTime = driveDetails.reportingTime || driveDetails.startTime;
+    const derivedVenue = deriveWalkInVenue({
+        city: driveDetails.city,
+        locations: data.locations,
+        venueAddress: venueAddress || null,
+        venueLink: driveDetails.venueLink,
+        latitude: driveDetails.latitude,
+        longitude: driveDetails.longitude,
+        pincode: driveDetails.pincode,
+        clusterName: driveDetails.clusterName,
+    });
+    const reportingTime = driveDetails.reportingTime || driveDetails.startTime || parseTimeRangeStart(driveDetails.timeRange);
     // Fix: mirror buildWalkInCreate's venue guard — no venue, no upsert row
     // (previously this built a row with an undefined venueAddress).
     if (!venueAddress) return undefined;
@@ -220,10 +261,11 @@ export function buildWalkInUpsert(data: AdminOpportunityRequest) {
         timeRange: driveDetails.timeRange,
         venueAddress: venueAddress!,
         venueLink: driveDetails.venueLink,
-        latitude: driveDetails.latitude,
-        longitude: driveDetails.longitude,
-        clusterName: driveDetails.clusterName,
-        city: driveDetails.city,
+        latitude: driveDetails.latitude ?? derivedVenue.latitude,
+        longitude: driveDetails.longitude ?? derivedVenue.longitude,
+        clusterName: driveDetails.clusterName || derivedVenue.clusterName,
+        city: derivedVenue.city ?? driveDetails.city,
+        pincode: driveDetails.pincode ?? derivedVenue.pincode,
         landmark: driveDetails.landmark,
         transitInfo: driveDetails.transitInfo,
         selectionProcess: driveDetails.selectionProcess,

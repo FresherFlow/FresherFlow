@@ -373,6 +373,7 @@ export const opportunitySchema = z.object({
         longitude: z.number().min(-180).max(180).optional().nullable(),
         clusterName: z.string().optional().nullable(),
         city: z.string().optional().nullable(),
+        pincode: z.string().trim().regex(/^[1-9][0-9]{5}$/, 'pincode must be a 6-digit Indian PIN code').optional().nullable(),
         landmark: z.string().optional().nullable(),
         transitInfo: z.string().optional().nullable(),
         selectionProcess: z.string().optional().nullable(),
@@ -606,6 +607,12 @@ export const mcpSubmitOpportunitySchema = z.object({
     dateRange: z.string().trim().max(120).optional(),
     timeRange: z.string().trim().max(120).optional(),
     venueAddress: z.string().trim().max(500).optional(),
+    venueCity: z.string().trim().max(120).optional(),
+    venueArea: z.string().trim().max(120).optional(),
+    pincode: z.string().trim().regex(/^[1-9][0-9]{5}$/, 'pincode must be a 6-digit Indian PIN code').optional(),
+    landmark: z.string().trim().max(200).optional(),
+    latitude: z.number().min(-90).max(90).optional(),
+    longitude: z.number().min(-180).max(180).optional(),
     salary: z.string().trim().max(60).optional(),
     // Required and long enough to be a real posting: a title and a URL are not
     // a listing, and a stub cannot be reviewed or shown to candidates.
