@@ -1,9 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { View, Text } from 'react-native';
 import { Image } from 'expo-image';
-import * as FileSystem from 'expo-file-system';
-import { Platform } from 'react-native';
-import { storage } from '@fresherflow/frontend-core';
 import { useUITheme } from './theme';
 import { BRAND_DOMAINS, getRootDomain } from '@fresherflow/utils';
 
@@ -20,9 +17,20 @@ interface Props {
     isGovernment?: boolean;
 }
 
-export const CompanyLogo = ({ website, name, logoUrl: explicitLogoUrl, applyLink, size = 40, isGovernment }: Props) => {
+const FALLBACK_INITIAL = 'C';
+
+/**
+ * Single-candidate logo (audit suspect 6 / Wave 2 Task C):
+ * resolution picks exactly ONE url — explicit logoUrl, else the
+ * government CDN acronym logo, else ONE favicon for the best domain —
+ * and expo-image (memory-disk cache) is the only fetcher. There is no
+ * candidate waterfall, no per-mount AsyncStorage lookup of a joined
+ * candidate key, and no second manual file download after expo-image
+ * fetched the bytes. On error (or the Google-globe sentinel) the
+ * initial/TCS tile renders; nothing else is probed.
+ */
+export const CompanyLogo = React.memo(function CompanyLogo({ website, name, logoUrl: explicitLogoUrl, applyLink, size = 40, isGovernment }: Props) {
     const { colors } = useUITheme();
-    const [attemptIndex, setAttemptIndex] = useState(0);
     const [imgError, setImgError] = useState(false);
 
     const normalizedName = (name || '').toLowerCase().trim();
@@ -37,126 +45,55 @@ export const CompanyLogo = ({ website, name, logoUrl: explicitLogoUrl, applyLink
         return !!(hasGovKeyword || hasGovDomain);
     }, [isGovernment, normalizedName, website, applyLink]);
 
-    const candidates = useMemo(() => {
-        const urls: string[] = [];
-        if (explicitLogoUrl) urls.push(`${explicitLogoUrl}${explicitLogoUrl.includes('?') ? '&' : '?'}size=80`);
-
-        if (isGovDetected && !explicitLogoUrl) {
-            // Check for acronym in parentheses: e.g. "Railway Recruitment Board (RRB)" -> "rrb"
-            const match = name.match(/\(([a-zA-Z\s]+)\)/);
-            if (match && match[1]) {
-                const acronym = match[1].toLowerCase().trim();
-                if (/^[a-z]+$/.test(acronym)) {
-                    const cdnBase = process.env.NEXT_PUBLIC_CDN_URL || process.env.EXPO_PUBLIC_CDN_URL || 'https://cdn.fresherflow.in';
-                    urls.push(`${cdnBase}/logos/${acronym}.png`);
-                }
-            } else {
-                // Check if name itself is a short acronym
-                const cleanName = name.toLowerCase().trim();
-                if (/^[a-z]+$/.test(cleanName) && cleanName.length <= 6) {
-                    const cdnBase = process.env.NEXT_PUBLIC_CDN_URL || process.env.EXPO_PUBLIC_CDN_URL || 'https://cdn.fresherflow.in';
-                    urls.push(`${cdnBase}/logos/${cleanName}.png`);
-                }
-            }
-            return urls;
+    const primaryUrl = useMemo<string | null>(() => {
+        if (explicitLogoUrl) {
+            return `${explicitLogoUrl}${explicitLogoUrl.includes('?') ? '&' : '?'}size=80`;
         }
 
-        const websiteDomain = website ? getRootDomain(website) : null;
-        const applyDomain = applyLink ? getRootDomain(applyLink) : null;
+        if (isGovDetected) {
+            // Check for acronym in parentheses: e.g. "Railway Recruitment Board (RRB)" -> "rrb"
+            const match = name.match(/\(([a-zA-Z\s]+)\)/);
+            const acronym = match && match[1] ? match[1].toLowerCase().trim() : null;
+            if (acronym && /^[a-z]+$/.test(acronym)) {
+                const cdnBase = process.env.NEXT_PUBLIC_CDN_URL || process.env.EXPO_PUBLIC_CDN_URL || 'https://cdn.fresherflow.in';
+                return `${cdnBase}/logos/${acronym}.png`;
+            }
+            // Check if name itself is a short acronym
+            const cleanName = name.toLowerCase().trim();
+            if (/^[a-z]+$/.test(cleanName) && cleanName.length <= 6) {
+                const cdnBase = process.env.NEXT_PUBLIC_CDN_URL || process.env.EXPO_PUBLIC_CDN_URL || 'https://cdn.fresherflow.in';
+                return `${cdnBase}/logos/${cleanName}.png`;
+            }
+            return null;
+        }
 
         const cleanName = normalizedName.replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
         const knownDomain = BRAND_DOMAINS[cleanName] ||
             Object.entries(BRAND_DOMAINS).find(([key]) => cleanName.includes(key))?.[1];
 
-        const domainsToTry = Array.from(new Set([
-            websiteDomain,
-            applyDomain,
-            knownDomain,
-            // Heuristic fallback: try company-name.com if no other domain is found
-            !knownDomain && cleanName.length > 2 && cleanName.length < 15 && !cleanName.includes(' ') ? `${cleanName}.com` : null
-        ].filter((d): d is string => !!d)));
+        // Single best domain, in priority order: curated BRAND_DOMAINS,
+        // then the company website, then the apply link, then the
+        // existing single-word name.com heuristic. Only this one domain
+        // is ever fetched (Google favicon sz=128: the previous primary
+        // candidate; the other favicon services are no longer probed).
+        const domain =
+            knownDomain ||
+            (website ? getRootDomain(website) : null) ||
+            (applyLink ? getRootDomain(applyLink) : null) ||
+            (!knownDomain && cleanName.length > 2 && cleanName.length < 15 && !cleanName.includes(' ') ? `${cleanName}.com` : null);
 
-        domainsToTry.forEach(d => {
-            // Google Favicon (Best fallback, usually has high-res)
-            urls.push(`https://www.google.com/s2/favicons?domain=${d}&sz=128`);
-            // Clearbit (Cleanest logos when available)
-            urls.push(`https://logo.clearbit.com/${d}`);
-            // DuckDuckGo (Reliable)
-            urls.push(`https://icons.duckduckgo.com/ip3/${d}.ico`);
-        });
-
-        return Array.from(new Set(urls));
+        if (!domain) return null;
+        return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
     }, [explicitLogoUrl, website, applyLink, name, normalizedName, isGovDetected]);
 
-    // Global in-memory cache for instant resolution
-    const memCache = useMemo(() => {
-        const g = global as unknown as { _logoCache?: Map<string, string> };
-        return g._logoCache || (g._logoCache = new Map<string, string>());
-    }, []);
-
-    // Cache key based on the candidates or name if no candidates
-    const cacheKey = useMemo(() => {
-        if (candidates.length === 0) return `name_${normalizedName}`;
-        return candidates.join('|');
-    }, [candidates, normalizedName]);
-
-    const [currentSrc, setCurrentSrc] = useState<string | null>(() => memCache.get(cacheKey) || candidates[0] || null);
-    const [prevCacheKey, setPrevCacheKey] = useState<string | null>(cacheKey);
-
-    // Synchronous reset when company/cacheKey changes to avoid recycling artifacts
-    // and provide instant cached resolution (the "use cached" request)
-    if (cacheKey !== prevCacheKey) {
-        setPrevCacheKey(cacheKey);
-        setCurrentSrc(memCache.get(cacheKey) || candidates[0] || null);
-        setAttemptIndex(0);
+    // Recycled rows render a different company into the same component:
+    // reset the error flag synchronously when the resolved url changes
+    // so the previous company's initial-tile cannot bleed through.
+    const [prevPrimaryUrl, setPrevPrimaryUrl] = useState<string | null>(primaryUrl);
+    if (primaryUrl !== prevPrimaryUrl) {
+        setPrevPrimaryUrl(primaryUrl);
         setImgError(false);
     }
-
-    React.useEffect(() => {
-        let mounted = true;
-        const initCache = async () => {
-            // Memory cache check for instant resolution
-            if (memCache.has(cacheKey)) {
-                if (mounted) setCurrentSrc(memCache.get(cacheKey)!);
-                return;
-            }
-
-            // Persistent storage check
-            try {
-                const persistent = await storage.getItem(`logo_${cacheKey}`);
-                if (persistent && mounted) {
-                    if (persistent.startsWith('file://')) {
-                        try {
-                            const fileInfo = await FileSystem.getInfoAsync(persistent);
-                            if (fileInfo.exists) {
-                                memCache.set(cacheKey, persistent);
-                                setCurrentSrc(persistent);
-                                return;
-                            }
-                        } catch {
-                            // ignore file system errors, fall through
-                        }
-                    } else {
-                        // Old remote URL
-                        memCache.set(cacheKey, persistent);
-                        setCurrentSrc(persistent);
-                        return;
-                    }
-                }
-            } catch (err) {
-                console.warn('[CompanyLogo] Failed to read persistent logo cache:', err);
-            }
-
-            // Fallback to first candidate (expo-image will handle disk check automatically)
-            if (mounted) {
-                setAttemptIndex(0);
-                setImgError(false);
-                setCurrentSrc(candidates[0]);
-            }
-        };
-        void initCache();
-        return () => { mounted = false; };
-    }, [cacheKey, candidates, memCache]);
 
     const radius = Math.round(size * 0.25);
 
@@ -172,68 +109,33 @@ export const CompanyLogo = ({ website, name, logoUrl: explicitLogoUrl, applyLink
         borderColor: 'rgba(0, 0, 0, 0.08)',
     };
 
-    const handleLoadError = () => {
-        if (attemptIndex < candidates.length - 1) {
-            const nextIndex = attemptIndex + 1;
-            setAttemptIndex(nextIndex);
-            setCurrentSrc(candidates[nextIndex]);
-        } else {
+    const handleLoadError = () => setImgError(true);
+
+    const handleLoad = (e: { source: { width: number; height: number } }) => {
+        if (!primaryUrl) return;
+        // Google 16px globe sentinel: a miss, not a logo — fall back to
+        // the initial tile instead of showing the globe.
+        let isGoogle = false;
+        try {
+            const host = new URL(primaryUrl).hostname.toLowerCase();
+            isGoogle = host === 'google.com' || host.endsWith('.google.com');
+        } catch { /* URL parse failed — treat as non-Google host */ }
+        if (e.source.width <= 16 && isGoogle) {
             setImgError(true);
         }
     };
 
-
-    if (currentSrc && !imgError) {
+    if (primaryUrl && !imgError) {
         return (
             <View style={containerStyle}>
                 <Image
-                    source={{ uri: currentSrc }}
+                    source={{ uri: primaryUrl }}
                     style={{ width: size, height: size }}
                     contentFit="contain"
-                    cachePolicy="disk"
+                    cachePolicy="memory-disk"
+                    recyclingKey={primaryUrl}
                     onError={handleLoadError}
-                    onLoad={(e: { source: { width: number; height: number } }) => {
-                        // Google 16px globe check (fallback sentinel)
-                        let isGoogle = false;
-                        try {
-                            if (currentSrc) {
-                                const parsed = new URL(currentSrc);
-                                const host = parsed.hostname.toLowerCase();
-                                isGoogle = host === 'google.com' || host.endsWith('.google.com');
-                            }
-                        } catch { /* URL parse failed — treat as non-Google host */ }
-
-                        if (e.source.width <= 16 && isGoogle) {
-                            handleLoadError();
-                        } else {
-                            memCache.set(cacheKey, currentSrc!);
-                            
-                            const fsWithDir = FileSystem as unknown as { documentDirectory?: string };
-                            if (Platform.OS === 'web' || !fsWithDir.documentDirectory) {
-                                void storage.setItem(`logo_${cacheKey}`, currentSrc!).catch(() => {});
-                                return;
-                            }
-                            
-                            if (currentSrc?.startsWith('file://')) {
-                                return; // Already cached locally
-                            }
-                            
-                            // Download for offline permanence
-                            const ext = currentSrc?.split('?')[0].split('.').pop()?.substring(0, 4) || 'png';
-                            const safeKey = cacheKey.replace(/[^a-z0-9]/gi, '_');
-                            const localUri = `${fsWithDir.documentDirectory}logo_${safeKey}.${ext}`;
-                            
-                            FileSystem.downloadAsync(currentSrc!, localUri)
-                                .then(({ uri }) => {
-                                    memCache.set(cacheKey, uri);
-                                    void storage.setItem(`logo_${cacheKey}`, uri);
-                                })
-                                .catch((err) => {
-                                    console.warn('[CompanyLogo] Failed to download logo:', err);
-                                    void storage.setItem(`logo_${cacheKey}`, currentSrc!);
-                                });
-                        }
-                    }}
+                    onLoad={handleLoad}
                 />
             </View>
         );
@@ -254,8 +156,8 @@ export const CompanyLogo = ({ website, name, logoUrl: explicitLogoUrl, applyLink
                 fontSize: Math.round(size * 0.4),
                 fontWeight: '900'
             }}>
-                {name ? name.charAt(0).toUpperCase() : 'C'}
+                {name ? name.charAt(0).toUpperCase() : FALLBACK_INITIAL}
             </Text>
         </View>
     );
-};
+});

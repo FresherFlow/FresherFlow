@@ -129,13 +129,69 @@ export async function enqueue(
 }
 
 /**
+ * Coalescing contract for feed rebuilds (Slice A).
+ *
+ * A rebuild is a full O(N) snapshot + one R2 PUT per shard, so a burst of
+ * publishes must collapse into ONE rebuild, not one per listing. BullMQ
+ * 5.x deduplication (see DeduplicationOptions in the installed bullmq
+ * types) gives exactly that, per target:
+ *
+ *   - `delay` (default 5s, FEED_REFRESH_DEBOUNCE_MS — the same window the
+ *     old in-process debounce in @fresherflow/feed used): enqueues landing
+ *     while the job is delayed/waiting are deduplicated away, so the single
+ *     rebuild starts AFTER the burst and its DB read sees every commit.
+ *   - `keepLastIfActive`: an enqueue landing while the rebuild is running
+ *     stores only its (latest) data and creates exactly one follow-up job
+ *     when the active one finishes — at most 2 jobs per dedup id exist at
+ *     any time, and a publish committed mid-rebuild is never lost. The dedup
+ *     key is cleaned up on completion/failure, so the next publish after a
+ *     finished rebuild always enqueues a fresh job. (`ttl` is ignored in
+ *     this mode, per the installed type docs.)
+ *
+ * Per-target ids: 'bootstrap' (every publish path) and 'resources' (admin
+ * resources route) coalesce independently — a resources refresh can never
+ * be swallowed by a pending bootstrap rebuild or vice versa.
+ *
+ * The worker-side Redis lock in apps/worker/src/feed.handler.ts stays as a
+ * second guard for the cross-target/multi-process case; it is no longer
+ * the coalescing mechanism.
+ */
+export const FEED_REFRESH_DEDUPLICATION_PREFIX = 'feed-refresh:';
+
+export function feedRefreshDeduplicationId(target: string): string {
+    return `${FEED_REFRESH_DEDUPLICATION_PREFIX}${target || 'bootstrap'}`;
+}
+
+export function parseFeedRefreshDebounceMs(raw: string | undefined): number {
+    const parsed = parseInt(raw || '', 10);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 5000;
+}
+
+export function buildFeedRefreshJobOptions(target: string, debounceMs: number): JobsOptions {
+    return {
+        delay: debounceMs,
+        deduplication: {
+            id: feedRefreshDeduplicationId(target),
+            keepLastIfActive: true,
+        },
+    };
+}
+
+/**
  * Queue a static feed rebuild. The API must never run one in the request
  * process: it reads the whole live set and uploads the bootstrap feed, shards,
  * sitemaps and hub lists, which under a bulk publish stalls or OOMs the web
- * service. The worker owns that work.
+ * service. The worker owns that work. Bursts coalesce via the dedup/delay
+ * contract above; this still never throws into the publish path (callers in
+ * apps/api catch and log, as before).
  */
 export async function enqueueFeedRefresh(reason: string, target: string = 'bootstrap') {
-    await enqueue(QUEUE_NAMES.feed, 'refresh', { reason, target });
+    await enqueue(
+        QUEUE_NAMES.feed,
+        'refresh',
+        { reason, target },
+        buildFeedRefreshJobOptions(target, parseFeedRefreshDebounceMs(env.FEED_REFRESH_DEBOUNCE_MS)),
+    );
 }
 
 /**
