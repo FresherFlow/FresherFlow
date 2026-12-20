@@ -86,6 +86,28 @@ jobs:
           fi
           pnpm --filter fresherflow-web cf:deploy
 
+      # Bust the feed tags right after deploy, automatically. Prerendered
+      # pages live in the shared R2 incremental cache across deploys, so a
+      # deploy alone does not refresh them: without this call the homepage
+      # and detail pages keep serving the build-time snapshot until the
+      # next publish announcement happens to land. No manual step, no admin
+      # UI — the deploy itself tells the new worker to re-read the feed.
+      # Skips with a warning when the secret is not configured in CI.
+      - name: Bust feed tags on the deployed worker
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        continue-on-error: true
+        env:
+          REVALIDATE_SECRET_TOKEN: ${{ secrets.REVALIDATE_SECRET_TOKEN }}
+        run: |
+          if [ -z "$REVALIDATE_SECRET_TOKEN" ]; then
+            echo "::warning::REVALIDATE_SECRET_TOKEN secret is not set in CI; deployed pages will refresh on the next publish announcement instead."
+            exit 0
+          fi
+          curl --fail-with-body --retry 3 --retry-delay 5 --max-time 30 \
+            -X POST "https://fresherflow.in/api/revalidate" \
+            -H "Content-Type: application/json" \
+            -d "{\"secret\":\"$REVALIDATE_SECRET_TOKEN\",\"tags\":[\"feed-version\",\"homepage-feed\",\"feed-index\",\"government-feed\",\"expired-feed\",\"companies-metadata\",\"company-slug-history\",\"category-shards\",\"company-shards\",\"skills-metadata\",\"education-metadata\",\"sitemap-data\",\"feed-stats\"]}"
+
       - name: Locate startup CPU profile on failure
         if: failure()
         run: find . -path ./node_modules -prune -o -name worker.cpuprofile -print
