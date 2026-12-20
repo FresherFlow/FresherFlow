@@ -194,7 +194,7 @@ These are the rules that stop a year repeating. They apply to humans and agents.
 ## 6. Do not
 
 - Do not put a second cache in front of the app (D-2). Cloudflare is the origin now, so the Worker is the cache — there is no second layer in front of it.
-- Do not add `export const revalidate = <number>` or a tag list to a public route.
+- Do not add a `revalidate` timer to a public route other than the D-5 five-minute TTL (`300`), and do not rely on the `/api/revalidate` webhook as a freshness guarantee — verified Dec 2026: it does not deliver, and pages served stale HITs until the TTL landed.
 - Do not call `revalidatePath()` for a hub or list page.
 - Do not keep a free instance alive with a ping. Pay for the instance (D-6).
 - Do not migrate the platform and change the app in the same release.

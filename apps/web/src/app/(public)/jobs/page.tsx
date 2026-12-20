@@ -31,7 +31,7 @@ import type { FeedOpportunityRow } from '@fresherflow/types';
 // which marks the feed tags stale, and the next request regenerates this
 // page once. A worker sweep re-sends those tags if that call was lost.
 // A number here would make every visitor and crawler pay for a full render.
-export const revalidate = false;
+export const revalidate = 300;
 
 export const metadata: Metadata = {
     // Generic hub title: /jobs is the unfiltered all-jobs feed. It must NOT

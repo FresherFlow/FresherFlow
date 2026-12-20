@@ -1,7 +1,7 @@
 import { buildCategoryMetadata, CategoryFeedPage } from '@/features/jobs/components/CategoryFeedPage';
 import { matchesFeedType } from '@/features/jobs/utils/walkinMapUtils';
 
-export const revalidate = false;
+export const revalidate = 300;
 
 export const metadata = buildCategoryMetadata({
     title: 'Full-Time Jobs for Freshers in India',

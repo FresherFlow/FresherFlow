@@ -9,10 +9,9 @@ import { fetchFeedIndex } from '@/lib/api/feedServer';
 import { toOpportunityCardDTO } from '@fresherflow/types';
 import { isDriveOpportunity, isGovernmentOpportunity, isInternshipOpportunity, isWalkinOpportunity } from '@/features/jobs/utils/walkinMapUtils';
 
-// No timer, by design — see `lib/api/feedCache.ts` for the full policy.
-// Freshness arrives when the API says so: a rebuild calls /api/revalidate,
-// which marks the feed tags stale, and the next request regenerates this
-// page once. A worker sweep re-sends those tags if that call was lost.
+// DECISIONS.md D-5 five-minute TTL. Freshness must not depend on the
+// /api/revalidate webhook arriving — see `lib/api/feedCache.ts`.
+export const revalidate = 300;
 
 const LANDING_TITLE = SITE_TITLE;
 const LANDING_DESCRIPTION =

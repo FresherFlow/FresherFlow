@@ -65,11 +65,11 @@ function getCDNFetchOptions(options: CDNFetchOptions = {}): CDNFetchOptions {
 /**
  * Feed cache policy for `next.revalidate`.
  *
- * Feed reads carry NO timer. Freshness is event-driven: the API rebuilds the
- * CDN snapshot, then calls the web's /api/revalidate, which marks the feed
- * tags stale. The next request to a page re-reads the new feed version and
- * regenerates that page once. A worker sweep re-sends the same tags if a call
- * was ever lost, so a missed webhook costs minutes, not days.
+ * Feed reads carry the DECISIONS.md D-5 five-minute TTL. Freshness used to be
+ * event-driven only (rebuild, then /api/revalidate marks tags stale), but that
+ * webhook does not deliver in production: verified Dec 2026, pages still served
+ * cached HITs minutes after a rebuild and its announcement. The TTL is the
+ * guarantee; tag busts remain as an opportunistic early refresh when they land.
  *
  * A numeric bound here is NOT a small cache tweak. Next takes the LOWEST
  * revalidate found on a route as the route's ISR period (see `patch-fetch`:
@@ -79,35 +79,32 @@ function getCDNFetchOptions(options: CDNFetchOptions = {}): CDNFetchOptions {
  * renders are expensive (feed index, companies metadata, an opportunity
  * shard, Firebase). That is the machine that exhausted the Vercel plan.
  *
- * - CDN mode: `false`. The URL is version-addressed AND the read is tagged,
- *   so the tag bust is the invalidation. An unbounded read used to pin /jobs
- *   to a two-job snapshot for eight days — but the cause was that the version
- *   manifest was cached UNTRACKED, so no tag could reach it. It is tracked
- *   now; that was the fix, not the timer.
- * - DB mode: also `false`. Public listing pages use event-driven invalidation;
- *   a numeric value here would turn every dependent page into a timed render.
+ * - CDN mode: `300`. The URL is version-addressed AND the read is tagged, so a
+ *   delivered bust still refreshes early; the TTL bounds staleness when it is not.
+ * - DB mode: also `300`, for the same reason. Every public route carries the
+ *   matching `revalidate = 300`, so this fetch timer and the route ISR period agree.
  */
 /**
- * No timer on the version manifest either.
+ * The version manifest carries the same D-5 TTL.
  *
  * This read is the one thing that is NOT version-addressed, so it is the read
- * a stale site depends on. The tag is what makes that safe: /api/revalidate
- * sends `feed-version`, the entry is marked stale, and the next render reads
- * the live manifest and derives new signed URLs. Untracked (the old
- * `cache: 'force-cache'` without a tag) is the failure mode that pinned the
- * site to one snapshot for eight days.
+ * a stale site depends on. It stays tagged (`feed-version`) so a delivered
+ * bust refreshes it immediately, and the 300s bound re-reads the live manifest
+ * when no bust arrives. Untracked (the old `cache: 'force-cache'` without a
+ * tag) is the failure mode that pinned the site to one snapshot for eight days.
  */
-const FEED_VERSION_REVALIDATE_SECONDS: false | number = false;
+const FEED_VERSION_REVALIDATE_SECONDS: false | number = 300;
 
 /**
  * How long a feed body may be served from the Next Data Cache in CDN mode.
  *
- * `false`: the body is version-addressed and tagged. A rebuild changes the
- * URL, and the tag makes the old entry reachable. A timer here would add no
- * freshness and would re-render every page that reads the feed, every tick.
+ * `300` (DECISIONS D-5): the body is version-addressed and tagged, so a
+ * delivered bust refreshes early; the TTL bounds how long a missed webhook
+ * can leave a page stale. Pages render at most once per visitor per window
+ * after expiry (stale-while-revalidate), not once per hit.
  */
 function feedRevalidate(): false | number {
-    return false;
+    return 300;
 }
 
 export {

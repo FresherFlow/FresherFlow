@@ -1,7 +1,7 @@
 import { buildCategoryMetadata, loadWalkInCategoryData } from '@/features/jobs/components/CategoryFeedPage';
 import { WalkInsClient } from './WalkInsClient';
 
-export const revalidate = false;
+export const revalidate = 300;
 
 export const metadata = buildCategoryMetadata({
     title: 'Walk-in Interviews for Freshers | India',

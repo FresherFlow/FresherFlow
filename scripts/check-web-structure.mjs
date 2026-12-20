@@ -64,16 +64,35 @@ const PERMANENT_BARRELS = new Set(['apps/web/src/ui/cn.ts', 'apps/web/src/lib/ap
 /**
  * Public routes allowed to carry a numeric `revalidate`, and the ceiling for each.
  *
- * Profile data is the only content with no invalidation channel: no publish rebuild
- * busts a tag for it and nothing tells the web when a profile is saved, so `false`
- * would pin an edit until the next deploy. The ceiling is what stops those two files
- * from drifting back to a job-feed-style 60s timer.
+ * Profile data has no invalidation channel: no publish rebuild busts a tag for it
+ * and nothing tells the web when a profile is saved, so `false` would pin an edit
+ * until the next deploy.
  *
- * Job or feed data must never be added here — it has tags, so it has no excuse.
+ * Job/feed routes also carry an allowlisted numeric `revalidate`: the DECISIONS.md
+ * D-5 five-minute TTL. The tag-webhook path (rebuild -> /api/revalidate -> tag bust)
+ * was verified not delivering in production in Dec 2026 — pages served cached HITs
+ * minutes after a rebuild and its announcement — so freshness cannot depend on it.
+ * The ceiling is what stops those files from drifting to a shorter timer.
  */
 const REVALIDATE_ALLOWLIST = new Map([
     ['apps/web/src/app/(public)/u/[username]/page.tsx', { max: 300, reason: 'profile page, no invalidation channel' }],
     ['apps/web/src/app/(public)/u/page.tsx', { max: 3600, reason: 'profile directory, no invalidation channel' }],
+    ['apps/web/src/app/(public)/companies/[slug]/page.tsx', { max: 300, reason: 'DECISIONS D-5 five-minute TTL; tag webhook does not deliver in production' }],
+    ['apps/web/src/app/(public)/companies/page.tsx', { max: 300, reason: 'DECISIONS D-5 five-minute TTL; tag webhook does not deliver in production' }],
+    ['apps/web/src/app/(public)/drives/off-campus/page.tsx', { max: 300, reason: 'DECISIONS D-5 five-minute TTL; tag webhook does not deliver in production' }],
+    ['apps/web/src/app/(public)/drives/page.tsx', { max: 300, reason: 'DECISIONS D-5 five-minute TTL; tag webhook does not deliver in production' }],
+    ['apps/web/src/app/(public)/drives/walk-in/[segment]/page.tsx', { max: 300, reason: 'DECISIONS D-5 five-minute TTL; tag webhook does not deliver in production' }],
+    ['apps/web/src/app/(public)/drives/walk-in/page.tsx', { max: 300, reason: 'DECISIONS D-5 five-minute TTL; tag webhook does not deliver in production' }],
+    ['apps/web/src/app/(public)/govt/[slug]/page.tsx', { max: 300, reason: 'DECISIONS D-5 five-minute TTL; tag webhook does not deliver in production' }],
+    ['apps/web/src/app/(public)/govt/page.tsx', { max: 300, reason: 'DECISIONS D-5 five-minute TTL; tag webhook does not deliver in production' }],
+    ['apps/web/src/app/(public)/jobs/[slug]/page.tsx', { max: 300, reason: 'DECISIONS D-5 five-minute TTL; tag webhook does not deliver in production' }],
+    ['apps/web/src/app/(public)/jobs/browse/page.tsx', { max: 300, reason: 'DECISIONS D-5 five-minute TTL; tag webhook does not deliver in production' }],
+    ['apps/web/src/app/(public)/jobs/full-time/page.tsx', { max: 300, reason: 'DECISIONS D-5 five-minute TTL; tag webhook does not deliver in production' }],
+    ['apps/web/src/app/(public)/jobs/internships/page.tsx', { max: 300, reason: 'DECISIONS D-5 five-minute TTL; tag webhook does not deliver in production' }],
+    ['apps/web/src/app/(public)/jobs/page.tsx', { max: 300, reason: 'DECISIONS D-5 five-minute TTL; tag webhook does not deliver in production' }],
+    ['apps/web/src/app/(public)/jobs/part-time/page.tsx', { max: 300, reason: 'DECISIONS D-5 five-minute TTL; tag webhook does not deliver in production' }],
+    ['apps/web/src/app/(public)/jobs/remote/page.tsx', { max: 300, reason: 'DECISIONS D-5 five-minute TTL; tag webhook does not deliver in production' }],
+    ['apps/web/src/app/(public)/page.tsx', { max: 300, reason: 'DECISIONS D-5 five-minute TTL; tag webhook does not deliver in production' }],
 ]);
 
 /** `export const revalidate = 60` — the segment config that starts an ISR clock. */

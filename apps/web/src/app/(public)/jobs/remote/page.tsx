@@ -1,7 +1,7 @@
 import { buildCategoryMetadata, CategoryFeedPage } from '@/features/jobs/components/CategoryFeedPage';
 import { isRemoteOpportunity } from '@/features/jobs/utils/walkinMapUtils';
 
-export const revalidate = false;
+export const revalidate = 300;
 
 export const metadata = buildCategoryMetadata({
     title: 'Remote Jobs for Freshers | Work From Home Jobs',

@@ -1,7 +1,7 @@
 import CategoryPage from '@/features/jobs/components/CategoryPage';
 import { buildCategoryMetadata, loadGovernmentCategoryData } from '@/features/jobs/components/CategoryFeedPage';
 
-export const revalidate = false;
+export const revalidate = 300;
 
 export const metadata = buildCategoryMetadata({
     title: 'Government Jobs in India | Govt Jobs & Recruitment',
